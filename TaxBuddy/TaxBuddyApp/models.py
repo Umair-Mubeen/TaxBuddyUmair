@@ -987,6 +987,36 @@ class PropertyFMVRule(models.Model):
 
 
 
+class VerifiedAnswer(models.Model):
+    """Sawal + jawab jo Umair ne check kiya — TaxBuddy Umair AI inhein pehle dekhta hai."""
+    STATUS = [("draft", "Draft (not checked)"),
+              ("verified", "Verified ✔ — AI uses this"),
+              ("rejected", "Rejected ✘ — AI ignores")]
+
+    golden_no = models.PositiveIntegerField(null=True, blank=True, unique=True,
+                                            help_text="Row # in the Golden Set Excel")
+    category = models.CharField(max_length=120, blank=True)
+    scope = models.CharField(max_length=20, blank=True,
+                             help_text="LAW-ITO, LAW-STA, DB-RATE, PROC, OUT-PROV ...")
+    question = models.TextField()
+    answer = models.TextField(help_text="Verified jawab (short, Roman Urdu ya English)")
+    section_ref = models.CharField(max_length=200, blank=True,
+                                   help_text="e.g. Section 236K, ITO 2001")
+    key_points = models.TextField(blank=True, help_text="Test runner checks these points")
+    status = models.CharField(max_length=10, choices=STATUS, default="draft", db_index=True)
+    last_test = models.CharField(max_length=10, blank=True, help_text="PASS / FAIL from ai_test")
+    last_test_note = models.TextField(blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["golden_no", "id"]
+        verbose_name = "AI verified answer"
+        verbose_name_plural = "AI verified answers"
+
+    def __str__(self):
+        return f"#{self.golden_no or self.pk} {self.question[:70]}"
+
+
 class AIUsage(models.Model):
     """One row per TaxBuddy Umair AI answer — tokens, cost and speed (Phase 0).
     Stores no question text, IP or session key: only hashes and a length."""
