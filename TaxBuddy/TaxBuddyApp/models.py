@@ -1063,3 +1063,25 @@ class AIMessage(models.Model):
 
     def __str__(self):
         return f"{self.role}: {self.content[:60]}"
+
+# models.py ke END me paste karein. Phir: makemigrations + migrate
+
+class AIEvalRun(models.Model):
+    """One run of `manage.py ai_test` (Golden Set exam) — the accuracy trend for TaxBuddy Umair AI."""
+    created = models.DateTimeField(auto_now_add=True, db_index=True)
+    model = models.CharField(max_length=60)
+    scope = models.CharField(max_length=40, blank=True, default="")
+    total = models.PositiveIntegerField(default=0)
+    passed = models.PositiveIntegerField(default=0)
+    score = models.DecimalField(max_digits=5, decimal_places=1, default=0)
+    no_tool = models.PositiveIntegerField(default=0)
+    cost_usd = models.DecimalField(max_digits=10, decimal_places=4, default=0)
+    details = models.TextField(blank=True, default="")      # JSON: [{"no", "scope", "result", "reason", "tools"}]
+    note = models.CharField(max_length=200, blank=True, default="")
+
+    class Meta:
+        ordering = ["-created"]
+        verbose_name = "AI test run"
+
+    def __str__(self):
+        return f"{self.created:%Y-%m-%d %H:%M} · {self.model} · {self.passed}/{self.total} ({self.score}%)"

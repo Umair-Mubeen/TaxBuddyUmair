@@ -32,6 +32,7 @@ from . import ai_chats
 from . import cite_check
 from . import ai_cards
 from . import ai_attach
+from . import ai_router
 
 # ── Agent instructions ──
 SYSTEM_PROMPT = """You are "TaxBuddy Umair AI", the Pakistan tax assistant on taxbuddyumair.com, a free tax-education platform by Umair Mubeen (a Pakistani tax educator).
@@ -165,8 +166,9 @@ MAX_HISTORY_TURNS = 8           # cap conversation memory sent to API
 # Rate limits, daily caps, usage logging and server-side history: see ai_guard.py
 
 
-def _run_agent(system_prompt, messages, max_tokens=900, usage=None):
+def _run_agent(system_prompt, messages, max_tokens=900, usage=None, model=None):
     """Claude tool-use loop. Returns (reply_text, tools_used). Adds token use to `usage`."""
+    model = model or AI_MODEL
     client = _client()
     tools = [dict(t) for t in agent_tools.TOOLS]
     tools[-1]["cache_control"] = {"type": "ephemeral"}          # cache tools + system
@@ -182,7 +184,7 @@ def _run_agent(system_prompt, messages, max_tokens=900, usage=None):
         return clean, used
 
     for _ in range(MAX_AGENT_STEPS):
-        resp = client.messages.create(model=AI_MODEL, max_tokens=max_tokens,
+        resp = client.messages.create(model=model, max_tokens=max_tokens,
                                       system=system, tools=tools, messages=msgs)
         if usage is not None:
             usage.add(resp.usage)
@@ -204,7 +206,7 @@ def _run_agent(system_prompt, messages, max_tokens=900, usage=None):
         msgs.append({"role": "user", "content": results})
     # out of steps: ask for a final answer without tools
     msgs.append({"role": "user", "content": "Give your final answer now from what the tools returned."})
-    resp = client.messages.create(model=AI_MODEL, max_tokens=max_tokens, system=system,
+    resp = client.messages.create(model=model, max_tokens=max_tokens, system=system,
                                   tools=tools, tool_choice={"type": "none"}, messages=msgs)
     if usage is not None:
         usage.add(resp.usage)
@@ -215,11 +217,17 @@ def _sse(obj):
     return "data: " + json.dumps(obj, ensure_ascii=False) + "\n\n"
 
 
-def _stream_agent(system_prompt, messages, max_tokens=1800, request=None, conv=None, user_msg=""):
+def _stream_agent(system_prompt, messages, max_tokens=1800, request=None, conv=None, user_msg="",
+                  route=None):
     """Same tool loop as _run_agent, but yields SSE events while it works:
     status (tool running), delta (answer text), sources, done / error.
-    When it finishes it saves the answer to the conversation and logs usage."""
-    usage = ai_guard.Usage(AI_MODEL)
+    When it finishes it saves the answer to the conversation and logs usage.
+    route = (model, price_in, price_out, reason) from ai_router.pick, or None for AI_MODEL."""
+    model, p_in, p_out, why = route or (AI_MODEL, None, None, "")
+    model = model or AI_MODEL
+    usage = ai_guard.Usage(model, p_in, p_out)
+    if why and model != AI_MODEL:
+        usage.tools.append("routed:" + why.replace(" ", "_"))
     answer = []
     status = "error"
     try:
@@ -254,7 +262,7 @@ def _stream_agent(system_prompt, messages, max_tokens=1800, request=None, conv=N
     try:
         for step in range(MAX_AGENT_STEPS + 1):
             last = step == MAX_AGENT_STEPS
-            kwargs = dict(model=AI_MODEL, max_tokens=max_tokens, system=system, tools=tools, messages=msgs)
+            kwargs = dict(model=model, max_tokens=max_tokens, system=system, tools=tools, messages=msgs)
             if last:   # out of tool rounds: force a final answer
                 msgs[-1] = {"role": "user", "content": list(msgs[-1]["content"]) + [
                     {"type": "text", "text": "Give your final answer now from what the tools returned."}]}
@@ -401,7 +409,8 @@ def ai_chat_stream(request):
         note = ("[The user attached: " if new_names else "[Files attached earlier in this chat: ") + ", ".join(label) + "]"
         msgs[-1] = {"role": "user", "content": files + [{"type": "text", "text": note + "\n\n" + msgs[-1]["content"]}]}
     resp = StreamingHttpResponse(
-        _stream_agent(CHAT_PAGE_PROMPT, msgs, request=request, conv=conv, user_msg=user_msg),
+        _stream_agent(CHAT_PAGE_PROMPT, msgs, request=request, conv=conv, user_msg=user_msg,
+                      route=ai_router.pick(user_msg, bool(files), AI_MODEL)),
         content_type="text/event-stream")
     resp["Cache-Control"] = "no-cache"
     resp["X-Accel-Buffering"] = "no"      # tell nginx not to buffer the stream

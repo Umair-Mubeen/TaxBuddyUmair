@@ -120,8 +120,12 @@ def check_limits(request):
 # ── usage + cost ─────────────────────────────────────────────────────────────
 class Usage:
     """Adds up token usage over every Claude call in one answer."""
-    def __init__(self, model):
+    def __init__(self, model, price_in=None, price_out=None):
+        """price_in / price_out: USD per million tokens when the model is not AI_MODEL
+        (routing); None = the AI_PRICE_* settings."""
         self.model = model
+        self.price_in = PRICE_IN if price_in is None else float(price_in)
+        self.price_out = PRICE_OUT if price_out is None else float(price_out)
         self.input = self.output = self.cache_write = self.cache_read = 0
         self.calls = 0
         self.tools = []
@@ -142,11 +146,12 @@ class Usage:
 
     @property
     def cost_usd(self):
-        if not PRICE_IN:
+        pin, pout = self.price_in, self.price_out
+        if not pin:
             return 0.0
-        return (self.input * PRICE_IN + self.output * PRICE_OUT
-                + self.cache_write * PRICE_IN * CACHE_WRITE_X
-                + self.cache_read * PRICE_IN * CACHE_READ_X) / 1_000_000
+        return (self.input * pin + self.output * pout
+                + self.cache_write * pin * CACHE_WRITE_X
+                + self.cache_read * pin * CACHE_READ_X) / 1_000_000
 
 
 def record(request, endpoint, usage, status="ok", question=""):
