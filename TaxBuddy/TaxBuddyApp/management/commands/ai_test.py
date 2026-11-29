@@ -23,7 +23,6 @@ import time
 from django.core.management.base import BaseCommand
 
 from TaxBuddyApp import ai_views
-from TaxBuddyApp.models import VerifiedAnswer
 
 JUDGE_PROMPT = """You grade a Pakistan tax assistant. Compare the ASSISTANT ANSWER with the EXPECTED KEY POINTS.
 PASS if the answer states the expected facts correctly (rates, amounts, sections, yes/no) and contains no
@@ -50,6 +49,12 @@ class Command(BaseCommand):
         parser.add_argument("--note", default="", help="label saved with the run")
 
     def handle(self, *a, **o):
+        try:
+            from TaxBuddyApp.models import VerifiedAnswer
+        except ImportError:
+            self.stderr.write("VerifiedAnswer model is missing in this copy of models.py. "
+                              "Run ai_test on the server, where the Golden Set questions are saved.")
+            return
         qs = VerifiedAnswer.objects.exclude(status="rejected").order_by("golden_no")
         if o["ids"]:
             qs = qs.filter(golden_no__in=o["ids"])
