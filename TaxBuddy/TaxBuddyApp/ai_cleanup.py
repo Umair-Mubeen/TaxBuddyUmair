@@ -28,4 +28,6 @@ class Command(BaseCommand):
         if o["usage_days"]:
             n3, _ = AIUsage.objects.filter(created__lt=timezone.now() - timedelta(days=o["usage_days"])).delete()
             msg += f" Removed {n3} usage rows."
+        from TaxBuddyApp import ai_attach
+        msg += f" Removed {ai_attach.cleanup()} expired upload files."
         self.stdout.write(msg)

@@ -140,7 +140,7 @@ def start_turn(request, data, max_input_chars):
             last[0].delete()
             last = last[1:]
         if not (data.get("regen") and last and last[0].role == "user"
-                and last[0].content == mask_pii(user_msg)):
+                and last[0].content.split("\n\n📎 ")[0] == mask_pii(user_msg)):
             AIMessage.objects.create(conversation=conv, role="user", content=mask_pii(user_msg))
         conv.save(update_fields=["updated"])
 
@@ -162,6 +162,16 @@ def start_turn(request, data, max_input_chars):
     else:
         msgs.append({"role": "user", "content": user_msg})
     return conv, user_msg, msgs
+
+
+def add_note(conv, note):
+    """Append a line (e.g. the attached file names) to the latest user message."""
+    if conv is None or not note:
+        return
+    m = conv.messages.filter(role="user").order_by("-id").first()
+    if m and note not in m.content:
+        m.content = (m.content + "\n\n" + note)[:6000]
+        m.save(update_fields=["content"])
 
 
 def finish_turn(conv, answer, sources, status, cards=None, followups=None, lang=""):

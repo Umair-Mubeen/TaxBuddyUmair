@@ -11,7 +11,7 @@ from .sitemaps import (
 )
 from . import views
 from . import ai_views
-
+from . import ai_chats, ai_attach
 # urls.py: upar imports me ye line add karein:
 from . import ai_chats
 
@@ -188,6 +188,7 @@ urlpatterns = [
     path('api/ai/chats/<str:cid>/share/', ai_chats.chat_share, name='ai_chat_share'),
     path('api/ai/messages/<int:mid>/feedback/', ai_chats.message_feedback, name='ai_message_feedback'),
     path('ai-chat/s/<str:token>/', ai_chats.shared_chat, name='ai_shared_chat'),
+    path('api/ai/upload/', ai_attach.upload, name='ai_upload'),
 ]
 
 if settings.DEBUG:

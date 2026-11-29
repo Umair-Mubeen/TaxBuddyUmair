@@ -214,6 +214,17 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
 [dir="rtl"].ta-md blockquote{border-left:0;border-right:3px solid var(--ta-green)}
 [dir="rtl"].ta-md th,[dir="rtl"].ta-md td{text-align:right}
 .ta-foot{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+.ta-clip{flex-shrink:0;width:36px;height:36px;border:0;background:transparent;color:var(--ta-mute);border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;margin-left:-8px}
+.ta-clip:hover{background:var(--ta-side);color:var(--ta-green)}
+.ta-tray{max-width:780px;margin:0 auto 6px;display:flex;flex-wrap:wrap;gap:6px}
+.ta-tray:empty{display:none}
+.ta-file{display:inline-flex;align-items:center;gap:6px;max-width:260px;font-size:12.5px;border:1px solid var(--ta-line);background:var(--ta-bg);border-radius:10px;padding:5px 6px 5px 9px;color:var(--ta-text)}
+.ta-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ta-file small{color:var(--ta-mute)}
+.ta-file button{border:0;background:transparent;color:var(--ta-mute);cursor:pointer;font-size:14px;line-height:1;padding:2px 4px;border-radius:6px}
+.ta-file button:hover{background:var(--ta-side);color:#B91C1C}
+.ta-file.up{opacity:.6}.ta-file.bad{border-color:#FCA5A5;color:#B91C1C}
+.ta-box.drag{border-color:var(--ta-green);box-shadow:0 0 0 3px var(--ta-green-soft)}
 @media (max-width:860px){
   .ta-box textarea{font-size:16px}
   .ta-foot{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
@@ -273,7 +284,12 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
     </div>
 
     <div class="ta-foot">
+      <div class="ta-tray" id="taTray" aria-live="polite"></div>
       <form class="ta-box" id="taForm">
+        <button class="ta-clip" id="taClip" type="button" aria-label="Attach PDF or image" title="Attach PDF or image (notice, return, salary slip)">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg>
+        </button>
+        <input type="file" id="taFile" accept="application/pdf,image/png,image/jpeg,image/webp" multiple hidden>
         <textarea id="taInput" rows="1" maxlength="1500" dir="auto" placeholder="Apna tax ka sawal likhein… (English, Roman Urdu ya اردو)" aria-label="Your question"></textarea>
         <button class="ta-send" id="taSend" type="submit" aria-label="Send" disabled>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -303,7 +319,8 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
 <script>
 (function(){
   var API = "{% url 'ai_chat_stream' %}";
-  var CHATS = "{% url 'ai_chats_list' %}";           // /api/ai/chats/
+  var CHATS = "{% url 'ai_chats_list' %}";
+  var UPLOAD = "{% url 'ai_upload' %}";           // /api/ai/chats/
   var IMPORT = "{% url 'ai_chats_import' %}";
   var CSRF = "{{ csrf_token }}";
   var OLD_KEY = "tbai_chats_v1";                      // pre-Phase-1 browser storage
@@ -582,22 +599,29 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
     send.setAttribute('aria-label', b?'Stop':'Send');
     send.innerHTML = b ? '<svg width="14" height="14" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>'
                        : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
-    send.disabled = !b && !input.value.trim();
+    send.disabled = !b && ((!input.value.trim() && !(typeof readyFiles==='function' && readyFiles().length)) || (typeof uploading==='function' && uploading()));
   }
   function stop(){ if(ctrl){ try{ ctrl.abort(); }catch(e){} } }
 
   function ask(text){
-    text=(text||'').trim(); if(!text || busy) return;
+    text=(text||'').trim();
+    var att = (typeof readyFiles==='function') ? readyFiles() : [];
+    if(busy || uploading()) return;
+    if(!text && att.length) text='Is document ko samjhayein — ye kya hai aur mujhe kya karna chahiye?';
+    if(!text) return;
     if(!cur){
       cur={ id:uid(), title:text.length>60?text.slice(0,60)+'…':text, updated:Date.now(), messages:[], local:true };
       chats.unshift(cur); col.innerHTML=''; titleEl.textContent=cur.title;
     }
     col.querySelectorAll('.ta-follow').forEach(function(f){ f.remove(); });
-    cur.messages.push({role:'user', content:text});
+    var shown = att.length ? text+'\n\n📎 '+att.map(function(f){ return f.name; }).join(', ') : text;
+    cur.messages.push({role:'user', content:shown});
     cur.updated=Date.now(); moveTop(cur);
-    userRow(text);
+    userRow(shown);
+    var ids = att.map(function(f){ return f.id; });
+    files=[]; drawTray();
     input.value=''; grow();
-    run(text, false);
+    run(text, false, ids);
   }
   function regenerate(){
     if(busy || !cur) return;
@@ -605,11 +629,11 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
     ms.pop();
     var q=ms[ms.length-1]; if(!q || q.role!=='user') return;
     renderChat();
-    run(q.content, true);
+    run(q.content.replace(/\n\n📎 [^\n]*$/, ''), true);
   }
   function moveTop(c){ chats=[c].concat(chats.filter(function(x){ return x!==c; })); renderList(); }
 
-  function run(text, regen){
+  function run(text, regen, ids){
     var v=aiRow(), m={role:'assistant', content:'', sources:[]};
     var chat=cur;
     v.status.hidden=false; v.status.lastChild.textContent='Thinking…';
@@ -630,7 +654,7 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
     }
     fetch(API, { method:'POST', credentials:'same-origin', signal: ctrl ? ctrl.signal : undefined,
       headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
-      body: JSON.stringify({ message:text, cid:chat.id, regen:!!regen }) })
+      body: JSON.stringify({ message:text, cid:chat.id, regen:!!regen, attachments: ids||[] }) })
     .then(function(r){
       var ct=r.headers.get('content-type')||'';
       if(!r.ok || ct.indexOf('text/event-stream')<0){
@@ -669,7 +693,47 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
   }
 
   /* ── input ── */
-  function grow(){ input.style.height='auto'; input.style.height=Math.min(input.scrollHeight,180)+'px'; if(!busy) send.disabled=!input.value.trim(); }
+  /* ── attachments ── */
+  var files=[], tray=$('taTray'), fileIn=$('taFile');
+  function fmtSize(n){ return n>1048576 ? (n/1048576).toFixed(1)+' MB' : Math.max(1,Math.round(n/1024))+' KB'; }
+  function drawTray(){
+    tray.innerHTML='';
+    files.forEach(function(f,i){
+      var d=document.createElement('div'); d.className='ta-file'+(f.state==='up'?' up':'')+(f.state==='bad'?' bad':'');
+      d.innerHTML='<span></span><small></small><button type="button" aria-label="Remove">✕</button>';
+      d.firstChild.textContent=(f.kind==='image'?'🖼️ ':'📄 ')+f.name;
+      d.children[1].textContent= f.state==='up' ? 'uploading…' : f.state==='bad' ? f.error : (f.pages? f.pages+' pages · ':'')+fmtSize(f.size);
+      d.lastChild.addEventListener('click', function(){ files.splice(i,1); drawTray(); grow(); });
+      tray.appendChild(d);
+    });
+  }
+  function addFiles(list){
+    Array.prototype.slice.call(list||[]).forEach(function(file){
+      if(files.filter(function(f){ return f.state!=='bad'; }).length>=3){ return; }
+      var f={name:file.name||'image.png', size:file.size, kind:/^image\//.test(file.type)?'image':'pdf', state:'up'};
+      files.push(f); drawTray(); grow();
+      var fd=new FormData(); fd.append('file', file);
+      fetch(UPLOAD,{method:'POST',credentials:'same-origin',headers:{'X-CSRFToken':CSRF},body:fd})
+        .then(function(r){ return r.json().catch(function(){ return {ok:false,error:'Upload failed'}; }); })
+        .then(function(d){
+          if(d.ok){ f.id=d.id; f.state='ok'; f.kind=d.kind; f.pages=d.pages; f.size=d.size; f.name=d.name; }
+          else { f.state='bad'; f.error=d.error||'Upload failed'; }
+          drawTray(); grow();
+        }, function(){ f.state='bad'; f.error='Upload failed'; drawTray(); grow(); });
+    });
+  }
+  $('taClip').addEventListener('click', function(){ if(!busy) fileIn.click(); });
+  fileIn.addEventListener('change', function(){ addFiles(fileIn.files); fileIn.value=''; });
+  form.addEventListener('dragover', function(e){ e.preventDefault(); form.classList.add('drag'); });
+  form.addEventListener('dragleave', function(){ form.classList.remove('drag'); });
+  form.addEventListener('drop', function(e){ e.preventDefault(); form.classList.remove('drag'); if(e.dataTransfer) addFiles(e.dataTransfer.files); });
+  input.addEventListener('paste', function(e){
+    var it=(e.clipboardData&&e.clipboardData.files)||[]; if(it.length){ e.preventDefault(); addFiles(it); }
+  });
+  function readyFiles(){ return files.filter(function(f){ return f.state==='ok'; }); }
+  function uploading(){ return files.some(function(f){ return f.state==='up'; }); }
+
+  function grow(){ input.style.height='auto'; input.style.height=Math.min(input.scrollHeight,180)+'px'; if(!busy) send.disabled=(!input.value.trim() && !readyFiles().length) || uploading(); }
   input.addEventListener('input', grow);
   input.addEventListener('keydown', function(e){ if(e.key==='Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); if(!busy) ask(input.value); } });
   form.addEventListener('submit', function(e){ e.preventDefault(); if(busy) stop(); else ask(input.value); });
