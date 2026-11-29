@@ -1,0 +1,48 @@
+"""Tests for ai_cards.py.
+    python manage.py test TaxBuddyApp.tests_ai_cards --settings=TaxBuddy.settings.local
+"""
+from django.test import SimpleTestCase
+
+from . import ai_cards as C, tax_engine as T
+
+
+class LangTests(SimpleTestCase):
+    def test_detect(self):
+        self.assertEqual(C.detect_lang("Meri salary 2 lakh hai, kitna tax banega?"), "roman")
+        self.assertEqual(C.detect_lang("What is the tax on a salary of 2 lakh?"), "en")
+        self.assertEqual(C.detect_lang("میری تنخواہ پر کتنا ٹیکس ہے؟"), "ur")
+        self.assertEqual(C.detect_lang("Super tax?"), "en")
+
+
+class CardTests(SimpleTestCase):
+    def calls(self):
+        a1 = {"kind": "registration", "engine_cc": 1800, "value": 9_000_000, "on_atl": False}
+        a2 = dict(a1, on_atl=True)
+        return [("calculate_vehicle_tax", a1, T.run("calculate_vehicle_tax", a1)),
+                ("calculate_vehicle_tax", a2, T.run("calculate_vehicle_tax", a2)),
+                ("get_law_section", {"book": "ito", "number": "231B"},
+                 {"unit": "Section", "section": "231B", "title": "Advance tax on purchase of motor vehicles",
+                  "book": "Income Tax Ordinance, 2001", "text": "231B. ... (1) Every motor vehicle registering authority ..."})]
+
+    def test_compare_and_law(self):
+        cards = C.build(self.calls(), "roman")
+        self.assertEqual([c["type"] for c in cards], ["compare", "law"])
+        cmp = cards[0]
+        self.assertEqual(cmp["rows"][0][1], 270_000)       # filer 3%
+        self.assertEqual(cmp["rows"][1][1], 810_000)       # non-filer 9%
+        self.assertEqual(cmp["saving"], 540_000)
+        self.assertEqual(cards[1]["ref"], "Section 231B")
+
+    def test_calc_card_numbers_come_from_engine(self):
+        a = {"side": "purchase", "amount": 40_000_000, "on_atl": False}
+        c = C.build([("calculate_property_advance_tax", a, T.run("calculate_property_advance_tax", a))])[0]
+        self.assertEqual((c["type"], c["amount"], c["nature"]["type"]), ("calc", 4_200_000, "adjustable"))
+        self.assertIn("s.236K", c["law"])
+
+    def test_errors_make_no_card(self):
+        self.assertEqual(C.build([("calculate_super_tax", {}, {"error": "bad"})]), [])
+
+    def test_followups_language(self):
+        self.assertTrue(C.followups(self.calls(), "roman")[0].startswith("Is gaari"))
+        self.assertTrue(C.followups(self.calls(), "en")[0].startswith("What is"))
+        self.assertEqual(C.followups([], "en"), [])

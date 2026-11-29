@@ -30,6 +30,7 @@ from . import agent_tools
 from . import ai_guard
 from . import ai_chats
 from . import cite_check
+from . import ai_cards
 
 # ── Agent instructions ──
 SYSTEM_PROMPT = """You are "TaxBuddy Umair AI", the Pakistan tax assistant on taxbuddyumair.com, a free tax-education platform by Umair Mubeen (a Pakistani tax educator).
@@ -73,6 +74,7 @@ CHAT_PAGE_PROMPT = SYSTEM_PROMPT + """
 THIS IS THE FULL-PAGE TAXBUDDY AI CHAT.
 - TAX ONLY: answer questions on Pakistan income tax, sales tax, withholding / advance tax, FBR procedures (NTN, IRIS, ATL, returns, notices), FED and customs basics, and the TaxBuddy site's own tools. For anything else (coding, general knowledge, homework in other subjects, chit-chat beyond a greeting), reply in one friendly line that you only help with Pakistan tax, and suggest one tax question they could ask.
 - Do not write any text before calling tools; call the tools first, then write the answer once.
+- Under your answer the page shows a card for every calculator result (amount, tax nature, working, law) and every section you read. So keep the text short: bold bottom line, the 2-4 points that matter (conditions, what it means for the user), no full step-by-step working table — one line of working is enough.
 - Use markdown: a short bold bottom line, then bullets or a small table where it helps. No headings larger than ###.
 - When you used a law section, end with a line "**Reference:** Section X, <book>"."""
 
@@ -237,6 +239,10 @@ def _stream_agent(system_prompt, messages, max_tokens=1800, request=None, conv=N
         except Exception:
             earlier = []
     tracker = cite_check.Tracker(earlier)
+    calls = []                                   # (tool, args, result) for the answer cards
+    lang = ai_cards.detect_lang(user_msg)
+    if msgs and msgs[-1].get("role") == "user" and isinstance(msgs[-1].get("content"), str):
+        msgs[-1] = {"role": "user", "content": msgs[-1]["content"] + "\n\n" + ai_cards.LANG_HINT[lang]}
     try:
         for step in range(MAX_AGENT_STEPS + 1):
             last = step == MAX_AGENT_STEPS
@@ -263,6 +269,7 @@ def _stream_agent(system_prompt, messages, max_tokens=1800, request=None, conv=N
                 usage.tools.append(b.name)
                 res = agent_tools.run_tool(b.name, b.input)
                 tracker.add_tool(b.name, b.input, res)
+                calls.append((b.name, b.input, res))
                 for s in _tool_sources(b.name, b.input, res):
                     k = (s["label"], s.get("url"))
                     if k not in seen:
@@ -283,8 +290,15 @@ def _stream_agent(system_prompt, messages, max_tokens=1800, request=None, conv=N
                    or x["url"] in clean]
         if sources:
             yield _sse({"t": "sources", "items": sources[:6]})
+        cards, follow = [], []
+        try:
+            cards, follow = ai_cards.build(calls, lang), ai_cards.followups(calls, lang)
+        except Exception:
+            logger.exception("AI cards failed")
+        if cards or follow:
+            yield _sse({"t": "cards", "items": cards, "followups": follow, "lang": lang})
         status = "ok"
-        mid = ai_chats.finish_turn(conv, clean, sources[:6], "ok")
+        mid = ai_chats.finish_turn(conv, clean, sources[:6], "ok", cards=cards, followups=follow, lang=lang)
         yield _sse({"t": "done", "mid": mid})
     except GeneratorExit:      # user pressed Stop / closed the tab
         status = "stopped"

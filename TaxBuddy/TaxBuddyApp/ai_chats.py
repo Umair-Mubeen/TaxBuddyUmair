@@ -99,12 +99,19 @@ def _get_conv(request, cid):
 
 
 def _msg_dict(m):
+    """sources is stored as a JSON list of chips (Phase 1) or, from Phase 4, as
+    {"chips": [...], "cards": [...], "followups": [...], "lang": "en"}."""
     try:
-        sources = json.loads(m.sources) if m.sources else []
+        data = json.loads(m.sources) if m.sources else []
     except ValueError:
-        sources = []
-    return {"id": m.id, "role": m.role, "content": m.content, "sources": sources,
-            "status": m.status, "feedback": m.feedback}
+        data = []
+    if isinstance(data, dict):
+        chips, cards, follow, lang = (data.get("chips") or [], data.get("cards") or [],
+                                      data.get("followups") or [], data.get("lang") or "")
+    else:
+        chips, cards, follow, lang = data, [], [], ""
+    return {"id": m.id, "role": m.role, "content": m.content, "sources": chips, "cards": cards,
+            "followups": follow, "lang": lang, "status": m.status, "feedback": m.feedback}
 
 
 # ── used by the chat stream (ai_views.ai_chat_stream) ────────────────────────
@@ -157,13 +164,16 @@ def start_turn(request, data, max_input_chars):
     return conv, user_msg, msgs
 
 
-def finish_turn(conv, answer, sources, status):
+def finish_turn(conv, answer, sources, status, cards=None, followups=None, lang=""):
     """Save the assistant answer. Returns its id (for 👍 / 👎) or None."""
     if conv is None or not (answer or "").strip():
         return None
+    data = sources or []
+    if cards or followups or lang:
+        data = {"chips": sources or [], "cards": cards or [], "followups": followups or [], "lang": lang}
     m = AIMessage.objects.create(conversation=conv, role="assistant",
                                  content=mask_pii(answer), status=status,
-                                 sources=json.dumps(sources or [], ensure_ascii=False))
+                                 sources=json.dumps(data, ensure_ascii=False, default=str))
     AIConversation.objects.filter(pk=conv.pk).update(updated=timezone.now())
     return m.id
 

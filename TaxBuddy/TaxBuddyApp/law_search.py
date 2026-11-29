@@ -261,6 +261,7 @@ def _parse(book):
     for n, (num, i, title) in enumerate(heads):
         end = heads[n + 1][1] if n + 1 < len(heads) else sched_at
         title = re.split(r"\s*[.\-–—―:]\s*[—–\-―]|\.\s*$|\.\s+\(", title)[0].strip(" .-–—―[]")
+        title = re.sub(r"\s{2,}", " ", re.sub(r"\[\s*\.*\s*\]|[\[\]]", " ", title)).strip()
         sections[num] = {"start": i, "end": end, "title": title[:90]}
 
     # label every line: section for the body, schedule/part/division after it

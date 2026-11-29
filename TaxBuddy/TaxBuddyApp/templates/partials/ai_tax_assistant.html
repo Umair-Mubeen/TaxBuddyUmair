@@ -172,7 +172,70 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
   .ta-msg.user .ta-bub{max-width:90%}
   .ta-av{display:none}
 }
+/* ── Phase 4: answer cards, follow-ups, Urdu ── */
+.ta-cards{display:grid;gap:10px;margin:12px 0 4px}
+.ta-cc{border:1px solid var(--ta-line);border-radius:14px;background:var(--ta-bg);padding:14px 16px;box-shadow:0 1px 2px rgba(10,38,71,.04)}
+.ta-cc-h{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}
+.ta-cc-t{font-size:13px;font-weight:700;color:var(--ta-text);line-height:1.35}
+.ta-cc-t small{display:block;font-weight:500;color:var(--ta-mute);font-size:12px;margin-top:2px}
+.ta-nat{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;background:var(--ta-user);color:var(--ta-mid);cursor:help}
+.ta-nat.final{background:#E8EEF7;color:#0A2647}.ta-nat.minimum{background:#FEF3C7;color:#92400E}
+.ta-nat.adjustable{background:var(--ta-green-soft);color:#047857}.ta-nat.separate{background:#EDE9FE;color:#5B21B6}
+.ta-amt-l{font-size:12px;color:var(--ta-mute);margin-top:10px}
+.ta-amt{font-size:26px;font-weight:800;letter-spacing:-.01em;color:var(--ta-text);line-height:1.2;font-variant-numeric:tabular-nums}
+.ta-ext{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:12.5px;color:var(--ta-mid)}
+.ta-ext b{color:var(--ta-text);font-weight:600;font-variant-numeric:tabular-nums}
+.ta-cc details{margin-top:10px;border-top:1px dashed var(--ta-line);padding-top:8px}
+.ta-cc summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--ta-mid);list-style:none}
+.ta-cc summary::-webkit-details-marker{display:none}
+.ta-cc summary::before{content:"▸ ";color:var(--ta-mute)}
+.ta-cc details[open] summary::before{content:"▾ "}
+.ta-cc ol{margin:8px 0 0;padding-left:20px;font-size:13px;line-height:1.6;color:var(--ta-text)}
+.ta-cc ol li{margin-bottom:2px;font-variant-numeric:tabular-nums}
+.ta-cc-f{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
+.ta-law{font-size:11.5px;color:var(--ta-mid);background:var(--ta-code);border-radius:6px;padding:2px 7px}
+.ta-cc-f a{margin-left:auto;font-size:12.5px;font-weight:600;color:var(--ta-green);text-decoration:none;white-space:nowrap}
+.ta-cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ta-cmp div{border-radius:10px;padding:10px 12px;background:var(--ta-side)}
+.ta-cmp div.good{background:var(--ta-green-soft)}
+.ta-cmp span{display:block;font-size:12px;color:var(--ta-mute)}
+.ta-cmp b{display:block;font-size:19px;font-weight:800;color:var(--ta-text);font-variant-numeric:tabular-nums}
+.ta-cmp i{font-style:normal;font-size:12px;color:var(--ta-mid)}
+.ta-save{margin-top:8px;font-size:13px;color:#047857;font-weight:600}
+.ta-lc{border-left:3px solid var(--ta-navy2)}
+.ta-lc .ta-cc-t{font-size:13.5px}
+.ta-lc p{margin:8px 0 0;font-size:12.8px;line-height:1.6;color:var(--ta-mid);font-family:Georgia,'Times New Roman',serif}
+.ta-follow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ta-follow button{border:1px solid var(--ta-line);background:var(--ta-bg);color:var(--ta-text);border-radius:999px;padding:7px 13px;font-size:13px;cursor:pointer;text-align:left;line-height:1.35}
+.ta-follow button:hover{border-color:var(--ta-green);color:var(--ta-green)}
+.ta-follow button::before{content:"↳ ";color:var(--ta-green)}
+[dir="rtl"].ta-md,[dir="rtl"].ta-bub{font-family:'Noto Nastaliq Urdu','Jameel Noori Nastaleeq',serif;line-height:2.2;font-size:15.5px;text-align:right}
+[dir="rtl"].ta-md ul,[dir="rtl"].ta-md ol{padding-left:0;padding-right:22px}
+[dir="rtl"].ta-md blockquote{border-left:0;border-right:3px solid var(--ta-green)}
+[dir="rtl"].ta-md th,[dir="rtl"].ta-md td{text-align:right}
+.ta-foot{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+@media (max-width:860px){
+  .ta-box textarea{font-size:16px}
+  .ta-foot{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  .ta-amt{font-size:23px}
+  .ta-cc{padding:12px 13px}
+}
+@media (max-width:420px){ .ta-cmp{grid-template-columns:1fr} }
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) .ta-nat.final{background:#1B2B44;color:#A9C4EA}
+  :root:not([data-theme="light"]) .ta-nat.minimum{background:#3A2A0C;color:#FCD34D}
+  :root:not([data-theme="light"]) .ta-nat.adjustable{color:#6EE7B7}
+  :root:not([data-theme="light"]) .ta-nat.separate{background:#2A2147;color:#C4B5FD}
+  :root:not([data-theme="light"]) .ta-save{color:#6EE7B7}
+}
+:root[data-theme="dark"] .ta-nat.final{background:#1B2B44;color:#A9C4EA}
+:root[data-theme="dark"] .ta-nat.minimum{background:#3A2A0C;color:#FCD34D}
+:root[data-theme="dark"] .ta-nat.adjustable{color:#6EE7B7}
+:root[data-theme="dark"] .ta-nat.separate{background:#2A2147;color:#C4B5FD}
+:root[data-theme="dark"] .ta-save{color:#6EE7B7}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600&display=swap" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
@@ -211,7 +274,7 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
 
     <div class="ta-foot">
       <form class="ta-box" id="taForm">
-        <textarea id="taInput" rows="1" maxlength="1500" placeholder="Apna tax ka sawal likhein… (English ya Roman Urdu)" aria-label="Your question"></textarea>
+        <textarea id="taInput" rows="1" maxlength="1500" dir="auto" placeholder="Apna tax ka sawal likhein… (English, Roman Urdu ya اردو)" aria-label="Your question"></textarea>
         <button class="ta-send" id="taSend" type="submit" aria-label="Send" disabled>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
         </button>
@@ -260,6 +323,38 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
   function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
   function find(id){ for(var i=0;i<chats.length;i++) if(chats[i].id===id) return chats[i]; return null; }
   function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':s; return d.innerHTML; }
+  function isUrdu(t){ var s=String(t||''), u=(s.match(/[\u0600-\u06FF]/g)||[]).length, a=(s.match(/[A-Za-z]/g)||[]).length; return u>8 && u>a; }
+  function rs(n){ return (typeof n==='number') ? 'Rs '+Math.round(n).toLocaleString('en-US') : esc(n); }
+  function natClass(t){ t=String(t||'').toLowerCase(); return t.indexOf('final')===0?'final':t.indexOf('minimum')===0?'minimum':(t.indexOf('adjust')>=0||t.indexOf('advance')===0)?'adjustable':t.indexOf('separate')===0?'separate':''; }
+  function cardsHtml(cards){
+    if(!cards || !cards.length) return '';
+    var h='<div class="ta-cards">';
+    cards.forEach(function(c){
+      var law=(c.law||[]).map(function(x){ return '<span class="ta-law">'+esc(x)+'</span>'; }).join('');
+      var link=c.link ? '<a href="'+esc(c.link)+'">Open calculator →</a>' : '';
+      if(c.type==='calc'){
+        h+='<div class="ta-cc"><div class="ta-cc-h"><div class="ta-cc-t">'+esc(c.title)+(c.subtitle?'<small>'+esc(c.subtitle)+'</small>':'')+'</div>'+
+           (c.nature&&c.nature.type?'<span class="ta-nat '+natClass(c.nature.type)+'" title="'+esc(c.nature.why||'')+'">'+esc(c.nature.label||c.nature.type)+'</span>':'')+'</div>'+
+           '<div class="ta-amt-l">'+esc(c.label)+'</div><div class="ta-amt">'+rs(c.amount)+'</div>';
+        if(c.extra && c.extra.length) h+='<div class="ta-ext">'+c.extra.map(function(e){ return '<span>'+esc(e[0])+': <b>'+rs(e[1])+'</b></span>'; }).join('')+'</div>';
+        if(c.working && c.working.length) h+='<details><summary>Working ('+c.working.length+')</summary><ol>'+c.working.map(function(w){ return '<li>'+esc(w)+'</li>'; }).join('')+'</ol>'+
+           (c.nature&&c.nature.why?'<p style="margin:8px 0 0;font-size:12.5px;color:var(--ta-mid)">'+esc(c.nature.why)+'</p>':'')+'</details>';
+        if(law||link) h+='<div class="ta-cc-f">'+law+link+'</div>';
+        h+='</div>';
+      } else if(c.type==='compare'){
+        var f=c.rows[0], n=c.rows[1];
+        h+='<div class="ta-cc"><div class="ta-cc-h"><div class="ta-cc-t">'+esc(c.title)+(c.subtitle?'<small>'+esc(c.subtitle)+'</small>':'')+'</div></div>'+
+           '<div class="ta-cmp"><div class="good"><span>'+esc(f[0])+'</span><b>'+rs(f[1])+'</b>'+(f[2]?'<i>'+esc(f[2])+'</i>':'')+'</div>'+
+           '<div><span>'+esc(n[0])+'</span><b>'+rs(n[1])+'</b>'+(n[2]?'<i>'+esc(n[2])+'</i>':'')+'</div></div>'+
+           (c.saving>0?'<div class="ta-save">'+esc(c.saving_label)+': '+rs(c.saving)+'</div>':'')+
+           ((law||link)?'<div class="ta-cc-f">'+law+link+'</div>':'')+'</div>';
+      } else if(c.type==='law'){
+        h+='<div class="ta-cc ta-lc"><div class="ta-cc-t">📘 '+esc(c.ref)+(c.title?' — '+esc(c.title):'')+'<small>'+esc(c.book||'')+(c.edition?' · '+esc(c.edition):'')+'</small></div>'+
+           (c.excerpt?'<details><summary>Law text</summary><p>'+esc(c.excerpt)+'</p></details>':'')+'</div>';
+      }
+    });
+    return h+'</div>';
+  }
   function chatUrl(id, action){ return CHATS + encodeURIComponent(id) + '/' + (action ? action + '/' : ''); }
 
   /* ── server calls ── */
@@ -361,7 +456,9 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
   }
   function userRow(text){
     var r=document.createElement('div'); r.className='ta-msg user';
-    r.innerHTML='<div class="ta-bub"></div>'; r.firstChild.textContent=text; col.appendChild(r);
+    r.innerHTML='<div class="ta-bub"></div>'; r.firstChild.textContent=text;
+    if(isUrdu(text)) r.firstChild.setAttribute('dir','rtl');
+    col.appendChild(r);
   }
   function aiRow(){
     var r=document.createElement('div'); r.className='ta-msg ai';
@@ -370,7 +467,7 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
     return { row:r, status:r.querySelector('.ta-status'), body:r.querySelector('.ta-md'), extra:r.querySelector('.ta-extra') };
   }
   function finishRow(v, m, isLast){
-    var h='';
+    var h=cardsHtml(m.cards);
     if(m.sources && m.sources.length){
       h+='<div class="ta-src-h">Checked from</div><div class="ta-src">';
       m.sources.forEach(function(s){
@@ -385,7 +482,13 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
     }
     if(isLast) h+='<button class="ta-act" type="button" data-a="retry">↻ Regenerate</button>';
     h+='</div><div class="ta-fbbox"></div>';
+    if(isLast && m.followups && m.followups.length && !busy){
+      h+='<div class="ta-follow">'+m.followups.map(function(q,i){ return '<button type="button" data-q="'+i+'">'+esc(q)+'</button>'; }).join('')+'</div>';
+    }
     v.extra.innerHTML=h;
+    v.extra.querySelectorAll('.ta-follow button').forEach(function(b){
+      b.addEventListener('click', function(){ ask(m.followups[+b.dataset.q]); });
+    });
     v.extra.querySelectorAll('.ta-act').forEach(function(b){
       b.addEventListener('click', function(){
         var a=b.dataset.a;
@@ -421,6 +524,7 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
       else {
         var v=aiRow();
         v.body.innerHTML = m.error ? '<span class="ta-err">'+esc(m.content)+'</span>' : md(m.content);
+        if(m.lang==='ur' || isUrdu(m.content)) v.body.setAttribute('dir','rtl');
         finishRow(v,m,i===cur.messages.length-1);
       }
     });
@@ -488,6 +592,7 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
       cur={ id:uid(), title:text.length>60?text.slice(0,60)+'…':text, updated:Date.now(), messages:[], local:true };
       chats.unshift(cur); col.innerHTML=''; titleEl.textContent=cur.title;
     }
+    col.querySelectorAll('.ta-follow').forEach(function(f){ f.remove(); });
     cur.messages.push({role:'user', content:text});
     cur.updated=Date.now(); moveTop(cur);
     userRow(text);
@@ -511,15 +616,16 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
     toBottom(true); setBusy(true);
     ctrl = ('AbortController' in window) ? new AbortController() : null;
     var paint=null;
-    function repaint(){ if(paint) return; paint=requestAnimationFrame(function(){ paint=null; v.body.innerHTML=md(m.content); v.body.classList.add('ta-caret'); toBottom(false); }); }
+    function repaint(){ if(paint) return; paint=requestAnimationFrame(function(){ paint=null; v.body.innerHTML=md(m.content); v.body.classList.add('ta-caret'); if(isUrdu(m.content)) v.body.setAttribute('dir','rtl'); toBottom(false); }); }
     function end(errText){
       v.status.hidden=true; v.body.classList.remove('ta-caret');
       if(errText && !m.content){ m.content=errText; m.error=true; v.body.innerHTML='<span class="ta-err">'+esc(errText)+'</span>'; }
       else v.body.innerHTML=md(m.content);
       chat.messages.push(m);
       if(chat.local && !m.error){ chat.local=false; }
+      setBusy(false); ctrl=null;
       if(chat===cur){ finishRow(v,m,true); shareBtn.hidden = chat.local; }
-      chat.updated=Date.now(); setBusy(false); ctrl=null; toBottom(false);
+      chat.updated=Date.now(); toBottom(false);
       if(!query) renderList(); else loadList();
     }
     fetch(API, { method:'POST', credentials:'same-origin', signal: ctrl ? ctrl.signal : undefined,
@@ -537,6 +643,7 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
         else if(ev.t==='status'){ v.status.hidden=false; v.status.lastChild.textContent=ev.text; toBottom(false); }
         else if(ev.t==='fix'){ m.content=ev.text||m.content; repaint(); }
         else if(ev.t==='sources'){ m.sources=ev.items||[]; }
+        else if(ev.t==='cards'){ m.cards=ev.items||[]; m.followups=ev.followups||[]; m.lang=ev.lang||''; }
         else if(ev.t==='done'){ if(ev.mid) m.id=ev.mid; }
         else if(ev.t==='error'){ failed=ev.text; }
       }
