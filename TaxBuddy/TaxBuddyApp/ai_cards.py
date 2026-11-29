@@ -190,45 +190,72 @@ def build(calls, lang="en"):
 _FOLLOW = {
     "calculate_income_tax": {
         "en": ["How can I reduce my salary tax legally?", "What if I also have rental income?"],
-        "roman": ["Salary tax legally kaise kam karun?", "Agar rent ki income bhi ho to?"]},
+        "roman": ["Salary tax legally kaise kam karun?", "Agar rent ki income bhi ho to?"],
+        "ur": ["تنخواہ پر ٹیکس قانونی طور پر کیسے کم کروں؟", "اگر کرائے کی آمدنی بھی ہو تو؟"]},
     "calculate_cgt_property": {
         "en": ["How much advance tax (236C) will the seller pay?", "What if I am a non-filer?"],
-        "roman": ["Seller ka 236C advance tax kitna hoga?", "Non-filer ho to kya farq padega?"]},
+        "roman": ["Seller ka 236C advance tax kitna hoga?", "Non-filer ho to kya farq padega?"],
+        "ur": ["بیچنے والے کا 236C ایڈوانس ٹیکس کتنا ہوگا؟", "نان فائلر ہوں تو کیا فرق پڑے گا؟"]},
     "calculate_property_advance_tax": {
-        "en": ["What is the FBR value of my property?", "Is this tax adjustable or final?"],
-        "roman": ["Meri property ki FBR value kitni hai?", "Ye tax adjust kaise hota hai?"]},
+        "en": ["What is the FBR value of my property?", "How much capital gains tax on the sale?"],
+        "roman": ["Meri property ki FBR value kitni hai?", "Bechne par capital gain tax kitna hoga?"],
+        "ur": ["میری جائیداد کی ایف بی آر ویلیو کتنی ہے؟", "بیچنے پر کیپیٹل گین ٹیکس کتنا ہوگا؟"]},
     "calculate_vehicle_tax": {
-        "en": ["What is the annual token tax for this car?", "How do I become a filer?"],
-        "roman": ["Is gaari ka saalana token tax kitna hai?", "Filer kaise banun?"]},
+        "en": ["What is the annual token tax for this car?", "Tax on transferring this car?", "How do I become a filer?"],
+        "roman": ["Is gaari ka saalana token tax kitna hai?", "Gaari transfer karne par tax kitna hai?", "Filer kaise banun?"],
+        "ur": ["اس گاڑی کا سالانہ ٹوکن ٹیکس کتنا ہے؟", "گاڑی ٹرانسفر کرنے پر ٹیکس کتنا ہے؟", "فائلر کیسے بنوں؟"]},
     "calculate_super_tax": {
         "en": ["What counts as income for super tax?", "When is advance tax under s.147 due?"],
-        "roman": ["Super tax ke liye income me kya shamil hai?", "Advance tax (147) kab jama karna hai?"]},
+        "roman": ["Super tax ke liye income me kya shamil hai?", "Advance tax (147) kab jama karna hai?"],
+        "ur": ["سپر ٹیکس کے لیے آمدنی میں کیا شامل ہے؟", "ایڈوانس ٹیکس (147) کب جمع کرنا ہے؟"]},
     "calculate_advance_tax_147": {
         "en": ["What happens if I don't pay advance tax?", "Who is exempt from s.147?"],
-        "roman": ["Advance tax na dun to kya hoga?", "147 kin logon par lagu nahi?"]},
+        "roman": ["Advance tax na dun to kya hoga?", "147 kin logon par lagu nahi?"],
+        "ur": ["ایڈوانس ٹیکس نہ دوں تو کیا ہوگا؟", "147 کن لوگوں پر لاگو نہیں؟"]},
     "calculate_cgt_securities": {
         "en": ["Is dividend tax final?", "How is CGT on mutual funds taxed?"],
-        "roman": ["Dividend ka tax final hai?", "Mutual fund ke CGT ka kya hukam hai?"]},
+        "roman": ["Dividend ka tax final hai?", "Mutual fund ke CGT ka kya hukam hai?"],
+        "ur": ["کیا ڈیویڈنڈ کا ٹیکس فائنل ہے؟", "میوچل فنڈ کے کیپیٹل گین پر ٹیکس کیسے ہے؟"]},
     "find_wht_rates": {
         "en": ["Calculate it on my amount", "Is this tax final or adjustable?"],
-        "roman": ["Meri raqam par calculate karein", "Ye tax final hai ya adjustable?"]},
+        "roman": ["Meri raqam par calculate karein", "Ye tax final hai ya adjustable?"],
+        "ur": ["میری رقم پر حساب لگائیں", "یہ ٹیکس فائنل ہے یا ایڈجسٹ ایبل؟"]},
     "get_law_section:182": {
         "en": ["How do I calculate my late-filing penalty?", "How do I get back on the ATL?"],
-        "roman": ["Meri late filing penalty kitni banegi?", "ATL me wapas kaise aaun?"]},
+        "roman": ["Meri late filing penalty kitni banegi?", "ATL me wapas kaise aaun?"],
+        "ur": ["میری لیٹ فائلنگ پینلٹی کتنی بنے گی؟", "اے ٹی ایل میں واپس کیسے آؤں؟"]},
     "check_atl": {
         "en": ["How do I become active on the ATL?", "What are the disadvantages of a non-filer?"],
-        "roman": ["ATL me active kaise banun?", "Non-filer ke kya nuqsanat hain?"]},
+        "roman": ["ATL me active kaise banun?", "Non-filer ke kya nuqsanat hain?"],
+        "ur": ["اے ٹی ایل میں ایکٹو کیسے بنوں؟", "نان فائلر کے کیا نقصانات ہیں؟"]},
 }
 _GENERIC = {"en": ["Show me the calculation for my own figures", "Which section of the law covers this?"],
-            "roman": ["Meri apni figures par hisaab lagayein", "Ye kis section me likha hai?"]}
+            "roman": ["Meri apni figures par hisaab lagayein", "Ye kis section me likha hai?"],
+            "ur": ["میرے اپنے اعداد پر حساب لگائیں", "یہ قانون کی کس سیکشن میں ہے؟"]}
+
+_SKIP_BY_ARGS = {   # suggestion index to drop when it repeats what was just calculated
+    ("calculate_vehicle_tax", "token"): 0, ("calculate_vehicle_tax", "token_lump_sum"): 0,
+    ("calculate_vehicle_tax", "transfer"): 1,
+}
 
 
-def followups(calls, lang="en"):
-    key_lang = "en" if lang == "en" else "roman"
+def _norm_q(t):
+    return re.sub(r"[^\w]+", " ", str(t or "").lower()).strip()
+
+
+def followups(calls, lang="en", asked=""):
+    """Two follow-up questions in the user's language, never the one just asked."""
+    key_lang = lang if lang in ("en", "roman", "ur") else "en"
+    asked_n = _norm_q(asked)
     for name, args, res in calls:
         k = name
         if name == "get_law_section" and str((args or {}).get("number", "")).upper() in ("182", "182A"):
             k = "get_law_section:182"
         if k in _FOLLOW and not (isinstance(res, dict) and res.get("error")):
-            return _FOLLOW[k][key_lang]
-    return _GENERIC[key_lang] if calls else []
+            items = list(_FOLLOW[k][key_lang])
+            skip = _SKIP_BY_ARGS.get((name, str((args or {}).get("kind", ""))))
+            if skip is not None and skip < len(items):
+                items.pop(skip)
+            items = [q for q in items if _norm_q(q) != asked_n]
+            return items[:2]
+    return [q for q in _GENERIC[key_lang] if _norm_q(q) != asked_n] if calls else []

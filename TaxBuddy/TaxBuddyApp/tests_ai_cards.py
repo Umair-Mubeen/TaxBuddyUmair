@@ -46,3 +46,11 @@ class CardTests(SimpleTestCase):
         self.assertTrue(C.followups(self.calls(), "roman")[0].startswith("Is gaari"))
         self.assertTrue(C.followups(self.calls(), "en")[0].startswith("What is"))
         self.assertEqual(C.followups([], "en"), [])
+
+    def test_followups_urdu_and_no_repeat(self):
+        self.assertTrue(C.followups(self.calls(), "ur")[0].startswith("اس گاڑی"))
+        tok = {"kind": "token", "engine_cc": 1800}
+        calls = [("calculate_vehicle_tax", tok, T.run("calculate_vehicle_tax", tok))]
+        fu = C.followups(calls, "roman", "Is gaari ka saalana token tax kitna hai?")
+        self.assertNotIn("Is gaari ka saalana token tax kitna hai?", fu)
+        self.assertEqual(len(fu), 2)
