@@ -115,3 +115,22 @@ class OldTextTests(SimpleTestCase):
     def test_no_old_division_vi_property_rates(self):
         r = L.get_schedule("ito", "First", "I", division="V")
         self.assertNotIn("Rs.12,500 plus 7.5", " ".join((r or {}).get("text", "").split()))
+
+
+class HistoryTests(SimpleTestCase):
+    def test_7e_omitted_by_fa2026(self):
+        h = L.history("ito", "7E")
+        self.assertIn("Section 7E omitted by the Finance Act, 2026.", h)
+
+    def test_tool_reports_omitted(self):
+        from . import agent_tools
+        r = agent_tools.get_law_section("ito", "7E")
+        self.assertTrue(r.get("omitted"))
+
+    def test_65e_without_old_65d_text(self):
+        t = L.get_section("ito", "65E")["text"]
+        self.assertNotIn("65D. Tax credit for newly established", t)
+
+    def test_153_without_old_section_text(self):
+        self.assertNotIn("fifty million rupees or above in tax", " ".join(L.get_section("ito", "153")["text"].split()))
+        self.assertIn("making the payment, deduct tax from the gross amount", " ".join(L.get_section("ito", "153")["text"].split()))

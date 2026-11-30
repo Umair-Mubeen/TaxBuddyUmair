@@ -59,7 +59,7 @@ _FN_WORDS = re.compile(
     r"^[\[\.\s]*(?:Substituted|Inserted|Added|Omitted|Deleted|Renumbered|Re-numbered|Amended|Modified|Replaced|"
     r"Restored|Came into force|For the words?|For Statements|In (?:section|rule|sub-section|clause|the)|"
     r"(?:The\s+)?(?:words?|expressions?|figures?|brackets?|full[- ]?stops?|commas?|colons?|semi[- ]?colons?|provisos?|"
-    r"clauses?|sub-clauses?|sub-sections?|sections?|explanations?|tables?|entry|entries|paragraphs?|"
+    r"clauses?|claude|sub-clauses?|sub-sections?|sections?|explanations?|tables?|entry|entries|paragraphs?|"
     r"rules?|sub-rules?|schedules?|serial|chapters?|parts?|divisions?|items?|S\.\s?Nos?|columns?|"
     r"heading|definition|letter|numerals?|paras?|sub-paras?|paragraphs?|sub-paragraphs?|Sr\.?\s?Nos?\.?|follows)\b|Earlier|Vide|Through|Corrigendum|Notification|"
     r"(?:First|Second|Third|Fourth|Fifth|Sixth|Seventh|Eighth|Ninth|Tenth|New)\b)", re.I)
@@ -100,7 +100,16 @@ def _old_text_continues(block):
         return True          # "... read as follows:" is the page's last line: old text is on the next page
     quoting = re.search(r"read\s+as\s+(?:follows|under)|as\s+follows\s*:", tail, re.I)
     unbalanced = sum(ln.count(OPEN) - ln.count(CLOSE) for ln in lines) > 0
-    return bool(quoting or unbalanced) and not _TERMINAL.search(last)
+    if bool(quoting or unbalanced) and not _TERMINAL.search(last):
+        return True
+    # A long quoted section ("Section 153 substituted ... read as follows:") that has
+    # not reached its closing quote may run on: "maybe" allows only the safest cut.
+    starts = [i for i in range(len(block)) if _footnote_start(block, i)]
+    last_fn = " ".join(ln.strip() for ln in block[starts[-1]:]) if starts else ""
+    m = re.search(r"read\s+as\s+(?:follows|under)\s*:?", last_fn, re.I)
+    if m and CLOSE not in last_fn[m.end():] and len(last_fn) - m.end() > 200:
+        return "maybe"
+    return False
 
 
 _HEADER = re.compile(r"_{4,}|^(?:Income Tax Ordinance|Income Tax Rules|Sales Tax Act|Sales Tax Rules)[^a-z]{0,8}\d{0,4}\s*$"
@@ -124,7 +133,41 @@ def _clean_page(page, carry):
     body = lines if start is None else lines[:start]
     block = [] if start is None else lines[start:]
 
-    if carry and start is not None:
+    if carry is True and start is None:
+        # a page with no footnotes of its own, where the previous page's quoted old
+        # text runs on below the live text and closes (”) on this page: drop from
+        # the end of the live insertion ("...]") to the closing quote
+        qs = [k for k, ln in enumerate(body) if "\u201d" in ln]
+        if qs:
+            q = qs[-1]
+            j = next((k for k in range(q - 1, -1, -1)
+                      if body[k].rstrip().endswith("]") and k + 1 < len(body) and not body[k + 1].strip()), None)
+            # the live cell may run on below "...]" in lower case ("exceeding Rs. 500 million")
+            k = None if j is None else next(
+                (i for i in range(j + 1, q + 1) if body[i].strip() and not body[i - 1].strip()
+                 and re.match(r"[A-Z\d(\u201c]", body[i].strip())), None)
+            if k is not None and q - k > 2:
+                body = body[:k] + body[q + 1:]
+        return body, False
+    if carry == "maybe" and start is not None:
+        # only: text after a gap below a mid-sentence line, with no live markers in it
+        j, blanks = len(body) - 1, 0
+        while j >= 0 and len(body) - j < 60:
+            t = body[j].strip()
+            if t and t != "..":
+                if blanks >= 1 and not re.search(r"[.;:\]\u201d,\u2014\-]\s*$", t):
+                    cut = j + 1
+                    rest = [ln for ln in body[cut:] if ln.strip() and ln.strip() != ".."]
+                    if (len(rest) >= 2 and re.match(r"\(\d+[A-Z]*\)\s", rest[0].strip())
+                            and not any(_LIVE_MARK.search(ln) for ln in rest)):
+                        block = body[cut:] + block
+                        body = body[:cut]
+                    break
+                blanks = 0
+            else:
+                blanks += 1
+            j -= 1
+    elif carry and start is not None:
         # old text from the previous page's footnote sits just above this page's
         # footnotes, after a blank line; the body line above that gap is usually
         # mid-sentence (the body runs on to the next page), so cut at the nearest
@@ -147,11 +190,16 @@ def _clean_page(page, carry):
         # markers below it, is the previous page's footnote running on.
         def _only_marks(k):          # nothing but markers ("1[ ] 2[ ]") above line k
             return all(_EMPTY.match(_MARKER.sub("", ln)) for ln in body[:k])
+        def _above(k):               # the nearest text line above line k
+            return next((body[i].strip() for i in range(k - 1, -1, -1) if body[i].strip()), "")
+        quoted = False
         for q in range(len(body) - 1, 0, -1):
             if (body[q].lstrip()[:1] == "“" and not body[q - 1].strip()
                     and (q >= 2 and not body[q - 2].strip() or _only_marks(q))
-                    and not any(_MARKER.search(ln) for ln in body[q:])):
-                cut = q
+                    and (not any(_MARKER.search(ln) for ln in body[q:])
+                         or (q >= 2 and not body[q - 2].strip()
+                             and not re.search(r"[.;:\]”]\s*$", _above(q))))):
+                cut, quoted = q, True
                 break
         # Live statute text carries footnote markers ("3[five hundred]", "5[(iv)");
         # old text quoted inside a footnote does not. Never drop a block with markers.
@@ -160,7 +208,7 @@ def _clean_page(page, carry):
         gap = 0           # blank lines between the kept text and the cut block
         while cut is not None and cut + gap < len(body) and not body[cut + gap].strip():
             gap += 1
-        if cut is not None and gap < 3 and any(_LIVE_MARK.search(ln) for ln in body[cut:]):
+        if cut is not None and not quoted and gap < 3 and any(_LIVE_MARK.search(ln) for ln in body[cut:]):
             m = max(k for k in range(cut, len(body)) if _LIVE_MARK.search(body[k]))
             k = next((k for k in range(m + 1, len(body)) if body[k].strip()), None)
             cut = k if (k is not None and k - m > 2 and body[k].lstrip()[:1] in "“\"") else None
@@ -181,13 +229,37 @@ _LIVE_MARK = re.compile(r"(?<![\w.(/,-])\d{1,3}\s*\[\s*[^\]\s]")   # "3[five hun
 _EMPTY = re.compile(r"^[\s\[\]\.\*]*$")
 
 
+def _drop_sandwich(body, next_body):
+    """Old text a long footnote quoted, sitting between a live sentence and its
+    continuation on the next page (s.153: "... shall, at the time of" / old
+    "(6A) ... (9) ..." / next page "making the payment ..."). Dropped when the
+    next page starts in lower case, this page ends on a finished sentence, and the
+    dropped part starts with a sub-section label."""
+    nxt = next((ln.strip() for ln in next_body if ln.strip() and ln.strip() != ".."), "")
+    txt = [i for i, ln in enumerate(body) if ln.strip() and ln.strip() != ".."]
+    if not nxt or not nxt[0].islower() or len(txt) < 3:
+        return body
+    if not re.search(r"[.;:\]\u201d]\s*$", body[txt[-1]].strip()):
+        return body                       # this page's own last line runs on
+    for a, b in zip(txt, txt[1:]):
+        line, after = body[a].strip(), body[b].strip()
+        gap = b - a > 1 or any(body[k].strip() == ".." for k in range(a + 1, b))
+        if (gap and not re.search(r"[.;:\]\u201d,\u2014\-]\s*$", line)
+                and re.match(r"\(\d+[A-Z]*\)\s", after)):
+            return body[:a + 1]
+    return body
+
+
 def _clean_lines(raw_lines):
     """Full cleaned text of a book as a list of lines (footnotes, headers removed)."""
     text = "\n".join(raw_lines)
     pages = text.split("\f")
-    out, carry = [], False
+    out, carry, bodies = [], False, []
     for p in pages:
         body, carry = _clean_page(p.split("\n"), carry)
+        bodies.append(body)
+    for n, body in enumerate(bodies):
+        body = _drop_sandwich(body, bodies[n + 1] if n + 1 < len(bodies) else [])
         for ln in body:
             t = _MARKER.sub("", ln.strip())
             t = re.sub(r"[ \t]{2,}", " ", t)
@@ -198,7 +270,7 @@ def _clean_lines(raw_lines):
 
 
 # ── sections ─────────────────────────────────────────────────────────────────
-_HEAD = re.compile(r"^\[?\s*[“\"]?\s*0?(\d{1,3}[A-Z]{0,4})\.\s*[-–]?\s*(?:\[\s*\*+\s*\]\s*)?"
+_HEAD = re.compile(r"^\[{0,2}\s*[“\"]?\s*0?(\d{1,3}[A-Z]{0,4})(?:\.|\](?=\s+[A-Z]))\s*[-–]?\s*(?:\[\s*\*+\s*\]\s*)?"
                    r"\[?\d{0,3}\s*\[?\s*[“\"]?\s*([A-Z][^\n]{1,160}|$)")
 _BODY_START = re.compile(r"^\s*\[?\s*0?1\.\s*\[?\s*Short title", re.I)
 _TOC_NUM = re.compile(r"^\s*\[?\s*0*(\d{1,3}[A-Z]{0,4})\.?(?=\s|$)")
@@ -320,6 +392,32 @@ def _parse(book):
 
 def sections_in(book):
     return list(_parse(book)["sections"]) if book in BOOKS else []
+
+
+_HISTORY = {}
+
+
+def history(book, number):
+    """Footnotes on when a section / rule was inserted, substituted or omitted,
+    e.g. ["Section 7E inserted by the Finance Act, 2022.",
+          "Section 7E omitted by the Finance Act, 2026."]. Used when a section is
+    not in the current text, so the answer can say it was omitted and when."""
+    if book not in BOOKS:
+        return []
+    if book not in _HISTORY:
+        with open(os.path.join(LAW_DIR, BOOKS[book][0]), encoding="utf-8", errors="ignore") as f:
+            _HISTORY[book] = f.read()
+    num = re.escape(str(number).strip().upper())
+    word = "Rule" if book.endswith("rules") else "Section"
+    pat = re.compile(rf"\b{word}s?\s+(?:[\dA-Z]+\s*(?:,|and|&)\s*)*{num}(?![\dA-Z])[^\n.]*?"
+                     rf"\b(?:inserted|substituted|omitted|added|deleted|renumbered|re-numbered)\b[^\n]*", re.I)
+    out = []
+    for m in pat.finditer(_HISTORY[book]):
+        line = re.split(r"(?<=\d{4}[.)])\s", m.group(0).strip())[0].strip()
+        line = re.sub(r"\s*The (?:omitted|substituted).*$", "", line, flags=re.I).strip()
+        if line and line not in out:
+            out.append(line)
+    return out[:6]
 
 
 def _window(text, focus, limit):

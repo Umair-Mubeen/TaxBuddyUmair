@@ -62,11 +62,16 @@ def _flat(text):
     return re.sub(r"\s*\n\s*", " ", str(text or ""))
 
 
+# Sections stated in the system prompt's "settled points" (checked against the
+# amended text), so mentioning them is not an unconfirmed citation.
+SETTLED = {("ito", n) for n in ("114", "137", "138", "155", "182", "183")} | {("it_rules", "5")}
+
+
 class Tracker:
     """Collects what the model was allowed to cite during one answer."""
 
     def __init__(self, earlier_answers=(), question=""):
-        self.allowed = set()          # (book, number)
+        self.allowed = set(SETTLED)   # (book, number)
         for t in earlier_answers or ():
             for book, num, _u, _l in extract(t):
                 self.allowed.add((book, num))

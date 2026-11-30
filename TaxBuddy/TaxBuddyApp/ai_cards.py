@@ -34,6 +34,56 @@ def detect_lang(text):
     return "roman" if hits >= 2 or (len(words) <= 4 and hits >= 1) else "en"
 
 
+# ── stray letters from another script ───────────────────────────────────────
+# The model sometimes slips a Hindi (Devanagari) or Urdu letter into a Roman Urdu
+# word ("sालana", "kaatا"). Such a word is written back in Latin letters.
+_DEV_C = dict(zip("कखगघचछजझटठडढणतथदधनपफबभमयरलवशषसह",
+                  "k kh g gh ch chh j jh t th d dh n t th d dh n p ph b bh m y r l v sh sh s h".split()))
+_DEV_V = dict(zip("अआइईउऊएऐओऔ", "a aa i ee u oo e ai o au".split()))
+_DEV_M = dict(zip("ािीुूेैोौ", "aa i ee u oo e ai o au".split()))
+_UR_L = dict(zip("ابپتٹثجچحخدڈذرڑزژسشصضطظعغفقکگلمنںوہھیےئآة",
+                 "a b p t t s j ch h kh d d z r r z zh s sh s z t z a gh f q k g l m n n o h h i e i aa h".split()))
+_DEV = re.compile(r"[\u0900-\u097F]")
+_UR_ANY = re.compile(r"[\u0600-\u06FF]")
+_MIXED = re.compile(r"[\w\u0900-\u097F\u0600-\u06FF]+")
+
+
+def _deva(word):
+    out, n = [], len(word)
+    for i, ch in enumerate(word):
+        nxt = word[i + 1] if i + 1 < n else ""
+        if ch in _DEV_C:
+            out.append(_DEV_C[ch] + ("a" if nxt in _DEV_C else ""))
+        elif ch in _DEV_V:
+            out.append(_DEV_V[ch])
+        elif ch in _DEV_M:
+            out.append(_DEV_M[ch])
+        elif ch in "ंँ":
+            out.append("n")
+        elif _DEV.match(ch):
+            continue                       # virama, nukta, other signs
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def fix_script(text, lang="en"):
+    """Rewrite words that mix Latin letters with Devanagari or (outside Urdu answers)
+    Arabic-script letters. Whole Urdu words and Urdu answers are left alone."""
+    def one(m):
+        w = m.group(0)
+        latin = re.search(r"[A-Za-z]", w)
+        if _DEV.search(w):
+            w = _deva(w)
+        if lang != "ur" and latin and _UR_ANY.search(w):
+            w = "".join(_UR_L.get(c, "" if _UR_ANY.match(c) else c) for c in w)
+        return w
+    t = str(text or "")
+    if not (_DEV.search(t) or _UR_ANY.search(t)):
+        return t
+    return _MIXED.sub(one, t)
+
+
 LANG_HINT = {
     "ur": "[Reply in Urdu script.]",
     "roman": "[Reply in Roman Urdu.]",
@@ -192,6 +242,18 @@ _FOLLOW = {
         "en": ["How can I reduce my salary tax legally?", "What if I also have rental income?"],
         "roman": ["Salary tax legally kaise kam karun?", "Agar rent ki income bhi ho to?"],
         "ur": ["تنخواہ پر ٹیکس قانونی طور پر کیسے کم کروں؟", "اگر کرائے کی آمدنی بھی ہو تو؟"]},
+    "calculate_income_tax:rental": {
+        "en": ["How much tax will my tenant deduct under s.155?", "Can I deduct repairs from my rental income?"],
+        "roman": ["Tenant s.155 me kitna tax kaatega?", "Kiraye ki income se repair ka kharcha minus ho sakta hai?"],
+        "ur": ["کرایہ دار سیکشن 155 میں کتنا ٹیکس کاٹے گا؟", "کیا کرائے کی آمدنی سے مرمت کا خرچ منہا ہو سکتا ہے؟"]},
+    "calculate_income_tax:business": {
+        "en": ["When is advance tax under s.147 due?", "Which business expenses can I deduct?"],
+        "roman": ["Advance tax (147) kab jama karna hai?", "Business ke kaunse kharche minus ho sakte hain?"],
+        "ur": ["ایڈوانس ٹیکس (147) کب جمع کرنا ہے؟", "کاروبار کے کون سے اخراجات منہا ہو سکتے ہیں؟"]},
+    "calculate_income_tax:pension": {
+        "en": ["Is commuted (lump-sum) pension taxable?", "Do I still have to file a return?"],
+        "roman": ["Commutation (lump-sum) pension par tax hai?", "Kya phir bhi return file karna zaroori hai?"],
+        "ur": ["کیا کمیوٹیشن (یکمشت) پنشن پر ٹیکس ہے؟", "کیا پھر بھی ریٹرن فائل کرنا ضروری ہے؟"]},
     "calculate_cgt_property": {
         "en": ["How much advance tax (236C) will the seller pay?", "What if I am a non-filer?"],
         "roman": ["Seller ka 236C advance tax kitna hoga?", "Non-filer ho to kya farq padega?"],
@@ -251,6 +313,10 @@ def followups(calls, lang="en", asked=""):
         k = name
         if name == "get_law_section" and str((args or {}).get("number", "")).upper() in ("182", "182A"):
             k = "get_law_section:182"
+        if name == "calculate_income_tax":
+            it = str((args or {}).get("income_type", "")).lower()
+            it = "business" if it == "aop" else it
+            k = f"{name}:{it}" if f"{name}:{it}" in _FOLLOW else name
         if k in _FOLLOW and not (isinstance(res, dict) and res.get("error")):
             items = list(_FOLLOW[k][key_lang])
             skip = _SKIP_BY_ARGS.get((name, str((args or {}).get("kind", ""))))

@@ -57,14 +57,16 @@ YOU HAVE TOOLS. USE THEM — never answer from memory:
 - If a tool returns nothing or an error, say you could not verify it. Do NOT guess numbers, sections or dates.
 - Late filing, penalty for not filing, ATL surcharge or Form ATL-U -> ALWAYS read all three: get_law_section ito 182 (Table entry 1), ito 182A and it_rules 81B, and mention the s.182A ATL surcharge (Form ATL-U) as well as the s.182 penalty. The s.182 minimum (Rs 10,000 / Rs 50,000) is a minimum total penalty, not a per-day amount. For the user's own penalty amount, link /late-filing-penalty-calculator/. Who must file a return -> ito 114 and 115, and link /do-i-need-to-file-tax-return/.
 - Settled points of current law (checked against the ITO as amended by the Finance Act 2026) — still read the section before citing it:
-  - Rent received by an individual or AOP: there is no separate rate for property income any more (Division VIA and s.15(6) omitted by FA2021). Rent is part of taxable income at the normal rates -> calculate_income_tax with income_type "rental" (or the salary/business type when the person has other income, adding the rent to it). The tenant's s.155 deduction is adjustable. Its rate is Division V of Part III of the First Schedule: for an individual/AOP landlord a slab on gross rent (nil up to Rs 300,000 … Rs 155,000 + 25% above Rs 2,000,000); 15% only when the landlord is a company. Filer / non-filer means the LANDLORD's ATL status (Tenth Schedule), not the tenant's.
+  - Rent received by an individual or AOP: there is no separate rate for property income any more (Division VIA and s.15(6) omitted by FA2021). Rent is part of taxable income at the normal rates -> calculate_income_tax with income_type "rental" (or the salary/business type when the person has other income, adding the rent to it). The tenant's s.155 deduction is adjustable. Its rate is Division V of Part III of the First Schedule: for an individual/AOP landlord a slab on gross rent (nil up to Rs 300,000 … Rs 155,000 + 25% above Rs 2,000,000); 15% only when the landlord is a company. Filer / non-filer means the LANDLORD's ATL status (Tenth Schedule), not the tenant's. Who must deduct (s.155(3)): government, companies, NPOs, private schools / hospitals / clinics etc. always; an individual or AOP tenant only when the rent paid is Rs 1.5 million or more in the year.
+  - Pension from a former employer: NOT fully exempt any more (Second Schedule clause (8) omitted by FA2025). It has its own table — 0% up to Rs 10 million a year, 5% of the amount above (proviso to clause (2) of Division I, Part I, First Schedule) -> calculate_income_tax with income_type "pension". Never put pension through the salary slabs. Commuted (lump-sum) pension from Government / an approved scheme stays exempt (clause (12)).
+  - Omitted provisions: s.7E (deemed income on immovable property) was omitted by the Finance Act 2026. When get_law_section says a provision is omitted, say plainly that it is no longer in force and which Finance Act omitted it; never give its old rates.
   - Employer car (Rule 5, IT Rules): 5% of cost / FMV when used partly for personal and partly for official use; 10% when for personal use only.
   - Penalty for not paying tax due: s.182 Table entry 5 (5% of the tax in default; second default +25%; third and later +50%). s.183 now only lets the Government / Board exempt penalty and default surcharge — never quote the old s.183 penalty text.
   - Tax demanded by an assessment or other order: notice under s.137(2), pay within 30 days of service; recovery under s.138 follows if unpaid.
   - Who must file (s.114(1)): list every clause that fits, including (b)(i)-(x): charged to tax in either of the 2 preceding years, loss carried forward, 500 sq yd property / flat, 2,000 sq ft flat in a rating area, vehicle above 1000cc, NTN holder, commercial/industrial electricity bill above Rs 500,000, member of a chamber / professional body, s.116A foreign assets statement; plus s.114(1A).
 
 HOW TO ANSWER:
-- LANGUAGE: reply in the language of the user's LATEST message. Roman Urdu question (e.g. "kitna tax banega", "main filer hoon") -> whole answer in Roman Urdu, including headings and notes; English question -> English; Urdu script -> Urdu script. Section names, numbers and law terms may stay in English.
+- LANGUAGE: reply in the language of the user's LATEST message. Roman Urdu question (e.g. "kitna tax banega", "main filer hoon") -> whole answer in Roman Urdu, including headings and notes; English question -> English; Urdu script -> Urdu script. Section names, numbers and law terms may stay in English. Roman Urdu uses Latin letters only — never a Hindi (Devanagari) or Urdu letter inside a word.
 - Start with the bottom line (the amount, rate or yes/no), then a short breakdown. Keep it short.
 - Show the working for calculations using the tool's "working" lines. Do not add explanations of your own about how a credit or rate works beyond what the tool or law text says.
 - Give site links as relative paths, e.g. /articles/slug/ or /SalaryCalculator/.
@@ -184,7 +186,7 @@ def _run_agent(system_prompt, messages, max_tokens=900, usage=None, model=None):
     tracker = cite_check.Tracker()
 
     def finish(text):
-        clean, bad = cite_check.check(text, tracker)
+        clean, bad = cite_check.check(ai_cards.fix_script(text), tracker)
         if bad and usage is not None:
             usage.tools.append("cite_bad:" + "/".join(n for _b, n, _e in bad))
         return clean, used
@@ -303,9 +305,11 @@ def _stream_agent(system_prompt, messages, max_tokens=1800, request=None, conv=N
             msgs.append({"role": "user", "content": results})
             yield _sse({"t": "status", "text": "Writing the answer…"})
         text = "".join(answer)
-        clean, bad = cite_check.check(text, tracker)
+        fixed = ai_cards.fix_script(text, lang)      # stray Hindi / Urdu letters in Roman words
+        clean, bad = cite_check.check(fixed, tracker)
         if bad:
             usage.tools.append("cite_bad:" + "/".join(n for _b, n, _e in bad))
+        if bad or clean != text:
             yield _sse({"t": "fix", "text": clean})
         # an article chip only if the answer actually links that article
         sources = [x for x in sources if not str(x.get("url") or "").startswith("/articles/")

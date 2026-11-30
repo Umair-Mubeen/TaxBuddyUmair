@@ -413,6 +413,7 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
       list.innerHTML='<div class="ta-empty-list">'+(query ? 'No chats match “'+esc(query)+'”.' : 'Aapki chats yahan dikhengi.')+'</div>';
       return;
     }
+    titleEl.dir='auto';
     var today=new Date().toDateString(), grp=null;
     chats.forEach(function(c){
       var g = new Date(c.updated).toDateString()===today ? 'Today' : 'Earlier';
@@ -421,7 +422,7 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
       it.innerHTML='<span></span>'+(c.shared?'<b class="ta-shared-dot" title="Shared">●</b>':'')+
         '<button class="ta-ibtn" data-a="rename" type="button" title="Rename" aria-label="Rename chat">✎</button>'+
         '<button class="ta-ibtn del" data-a="delete" type="button" title="Delete" aria-label="Delete chat">✕</button>';
-      it.firstChild.textContent=c.title||'New chat';
+      it.firstChild.textContent=c.title||'New chat'; it.firstChild.dir='auto';   // Urdu titles cut on the correct side
       it.addEventListener('click', function(e){
         var a=e.target.dataset && e.target.dataset.a;
         if(a==='rename'){ e.stopPropagation(); rename(c, it); return; }

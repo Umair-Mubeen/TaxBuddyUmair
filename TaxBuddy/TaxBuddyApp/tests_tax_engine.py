@@ -182,3 +182,13 @@ class ToolWiringTests(SimpleTestCase):
     def test_bad_input_is_error_not_exception(self):
         self.assertIn("error", agent_tools.run_tool("calculate_super_tax", {"income_under_4c": "abc"}))
         self.assertIn("error", agent_tools.run_tool("calculate_vehicle_tax", {"kind": "boat", "engine_cc": 1}))
+
+
+class PensionTests(SimpleTestCase):
+    def test_pension_below_10m_is_nil(self):
+        r = T.income_tax("pension", 1_500_000)
+        self.assertEqual(r["result"]["annual_tax"], 0)
+        self.assertIn("clause (8) omitted", " ".join(r["law"]))
+
+    def test_pension_above_10m_5pct(self):
+        self.assertEqual(T.income_tax("pension", 12_000_000)["result"]["annual_tax"], 100_000)

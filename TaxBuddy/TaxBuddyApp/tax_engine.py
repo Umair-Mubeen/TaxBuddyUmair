@@ -159,11 +159,43 @@ def _load_slabs(income_type, tax_year):
              float(s.rate), float(s.base_income), float(s.base_tax)) for s in rows]
 
 
+PENSION_FREE = 10_000_000
+
+
+def pension_tax(amount, tax_year=CURRENT_TAX_YEAR):
+    """Pension from a former employer: its own table (proviso to clause (2) of
+    Division I, Part I, First Schedule, Finance Act 2025): 0% up to Rs 10 million,
+    5% of the amount above. The old full exemption (Second Schedule clause (8))
+    was omitted by the Finance Act 2025."""
+    amount = _num(amount, "Pension amount")
+    tax = round(max(0, amount - PENSION_FREE) * 0.05)
+    working = [f"Pension {_rs(amount)}: 0% up to {_rs(PENSION_FREE)}"]
+    if tax:
+        working.append(f"5% × ({_rs(amount)} − {_rs(PENSION_FREE)}) = {_rs(tax)}")
+    else:
+        working.append("Pension does not exceed Rs 10 million → tax Rs 0")
+    return {
+        "result": {"income_type": "pension", "tax_year": tax_year, "taxable_income": amount,
+                   "annual_tax": tax, "monthly_tax": round(tax / 12), "effective_rate_pct": round(tax * 100 / amount, 2) if amount else 0},
+        "working": working,
+        "law": ["Proviso to clause (2) of Division I of Part I of the First Schedule (pension table)",
+                "Second Schedule Part I clause (8) omitted by the Finance Act 2025",
+                "Second Schedule Part I clause (12) (commutation of pension exempt)"],
+        "tax_nature": {"type": "separate table",
+                       "why": "Pension from a former employer is taxed under its own table, not the salary slabs. "
+                              "A commuted (lump-sum) pension from Government or an approved scheme stays exempt."},
+        "notes": ["This table applies to the pension amount itself. For other income in the same year "
+                  "(salary, rent, business), calculate it separately with its own income_type."],
+    }
+
+
 def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
                vps_contribution=0, slabs=None):
-    if income_type not in ("salary", "business", "aop", "rental"):
-        raise EngineError("income_type must be salary, business, aop or rental.")
+    if income_type not in ("salary", "business", "aop", "rental", "pension"):
+        raise EngineError("income_type must be salary, business, aop, rental or pension.")
     income = _num(annual_taxable_income, "Annual taxable income")
+    if income_type == "pension":
+        return pension_tax(income, tax_year)
     vps = _num(vps_contribution or 0, "VPS contribution")
     slabs = slabs if slabs is not None else _load_slabs(income_type, tax_year)
     tax, slab = slab_tax(income, slabs)
@@ -193,7 +225,7 @@ def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
 
     law = ["Division I of Part I of the First Schedule (rates)"]
     if income_type == "salary":
-        law = ["Paragraph (1A) of Division I of Part I of the First Schedule (salary rates)", "s.149 (employer deduction)"]
+        law = ["Clause (2) of Division I of Part I of the First Schedule (salary rates)", "s.149 (employer deduction)"]
     if income_type == "rental":
         law = ["s.15 (income from property)", "Division I of Part I of the First Schedule (rates)",
                "s.155 (tenant's withholding, Division V of Part III — adjustable)"]
@@ -595,9 +627,9 @@ _TY = {"type": "string", "description": "e.g. 2026-2027 (default)"}
 
 SCHEMAS = [
     {"name": "calculate_income_tax",
-     "description": "Annual income tax on slab rates for salary, business individual, AOP or rental income, with the s.63 VPS pension credit and s.4AB surcharge. Returns working, law and tax nature.",
+     "description": "Annual income tax on slab rates for salary, business individual, AOP or rental income (and pension from a former employer: its own 0%/5% table), with the s.63 VPS pension credit and s.4AB surcharge. Returns working, law and tax nature.",
      "input_schema": {"type": "object", "properties": {
-         "income_type": {"type": "string", "enum": ["salary", "business", "aop", "rental"]},
+         "income_type": {"type": "string", "enum": ["salary", "business", "aop", "rental", "pension"]},
          "annual_taxable_income": {"type": "number", "description": "Yearly PKR. Multiply monthly by 12."},
          "tax_year": _TY,
          "vps_contribution": {"type": "number", "description": "Yearly VPS pension contribution, if any (individuals)."}},

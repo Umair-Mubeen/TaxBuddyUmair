@@ -54,3 +54,26 @@ class CardTests(SimpleTestCase):
         fu = C.followups(calls, "roman", "Is gaari ka saalana token tax kitna hai?")
         self.assertNotIn("Is gaari ka saalana token tax kitna hai?", fu)
         self.assertEqual(len(fu), 2)
+
+
+class ScriptTests(SimpleTestCase):
+    def test_hindi_letters_in_roman_word(self):
+        self.assertEqual(C.fix_script("value **sालana Rs 2,50,000**", "roman"), "value **saalana Rs 2,50,000**")
+
+    def test_urdu_letter_glued_to_roman_word(self):
+        self.assertEqual(C.fix_script("tenant ne jo tax kaatا hai", "roman"), "tenant ne jo tax kaata hai")
+
+    def test_urdu_answer_untouched(self):
+        t = "نان فائلر ہوں تو s.236C کا ٹیکس"
+        self.assertEqual(C.fix_script(t, "ur"), t)
+        self.assertEqual(C.fix_script("Urdu: ٹیکس ok", "roman"), "Urdu: ٹیکس ok")
+
+
+class FollowupByIncomeTypeTests(SimpleTestCase):
+    def test_rental_followups_not_salary(self):
+        f = C.followups([("calculate_income_tax", {"income_type": "rental"}, {"result": {}})], "roman")
+        self.assertTrue(f and not any("Salary" in q or "rent ki income bhi" in q for q in f))
+
+    def test_pension_followups(self):
+        f = C.followups([("calculate_income_tax", {"income_type": "pension"}, {"result": {}})], "en")
+        self.assertIn("Is commuted (lump-sum) pension taxable?", f)

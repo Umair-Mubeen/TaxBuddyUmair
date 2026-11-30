@@ -8,6 +8,8 @@ in law_texts/. The agent is told never to compute tax from memory.
 TOOLS     - the JSON schemas sent to Claude
 run_tool  - runs one tool call and returns a JSON-safe dict
 """
+import re
+
 from django.db.models import Q
 
 from . import law_search, tax_engine
@@ -241,7 +243,15 @@ def search_law(query, book=None):
 
 def get_law_section(book, number, focus=None):
     res = law_search.get_section(book, number, focus=focus)
-    return res or {"error": f"Section/rule {number} not found in {book}. It may be omitted or the number is wrong."}
+    if res:
+        return res
+    hist = law_search.history(book, number)
+    if any(re.search(r"\b(?:omitted|deleted)\b", h, re.I) for h in hist):
+        return {"section": str(number), "omitted": True, "history": hist,
+                "note": "This provision is NOT in force: it was omitted (see history). Say so, with the Finance Act "
+                        "that omitted it, and do not give its old rates."}
+    return {"error": f"Section/rule {number} not found in {book}. It may be omitted or the number is wrong.",
+            "history": hist}
 
 
 def get_law_schedule(book, schedule, part=None, division=None, clause=None, focus=None):
