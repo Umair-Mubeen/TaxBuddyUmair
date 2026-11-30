@@ -190,17 +190,25 @@ def pension_tax(amount, tax_year=CURRENT_TAX_YEAR):
 
 
 def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
-               vps_contribution=0, slabs=None):
+               vps_contribution=0, slabs=None, rent_is_gross=True, property_expenses=0):
     if income_type not in ("salary", "business", "aop", "rental", "pension"):
         raise EngineError("income_type must be salary, business, aop, rental or pension.")
     income = _num(annual_taxable_income, "Annual taxable income")
     if income_type == "pension":
         return pension_tax(income, tax_year)
     vps = _num(vps_contribution or 0, "VPS contribution")
+    working = []
+    if income_type == "rental" and str(rent_is_gross).strip().lower() not in ("false", "0", "no"):
+        # s.15A: one-fifth of the rent for repairs (no proof needed) + other actual expenses
+        gross = income
+        repairs = round(gross / 5)
+        other = _num(property_expenses or 0, "Property expenses")
+        income = max(0, gross - repairs - other)
+        working.append(f"Gross rent {_rs(gross)} − repairs allowance 1/5 s.15A(1)(a) {_rs(repairs)}"
+                       + (f" − other s.15A expenses {_rs(other)}" if other else "") + f" = {_rs(income)} taxable")
     slabs = slabs if slabs is not None else _load_slabs(income_type, tax_year)
     tax, slab = slab_tax(income, slabs)
 
-    working = []
     if slab:
         lo, hi, rate, base_income, base_tax = slab
         band = f"{_rs(lo)} – {_rs(hi)}" if hi is not None else f"above {_rs(lo)}"
@@ -227,7 +235,8 @@ def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
     if income_type == "salary":
         law = ["Clause (2) of Division I of Part I of the First Schedule (salary rates)", "s.149 (employer deduction)"]
     if income_type == "rental":
-        law = ["s.15 (income from property)", "Division I of Part I of the First Schedule (rates)",
+        law = ["s.15 (income from property)", "s.15A (deductions: 1/5 repairs allowance)",
+               "Division I of Part I of the First Schedule (rates)",
                "s.155 (tenant's withholding, Division V of Part III — adjustable)"]
     if credit:
         law.append("s.63 (VPS pension contribution credit)")
@@ -632,7 +641,9 @@ SCHEMAS = [
          "income_type": {"type": "string", "enum": ["salary", "business", "aop", "rental", "pension"]},
          "annual_taxable_income": {"type": "number", "description": "Yearly PKR. Multiply monthly by 12."},
          "tax_year": _TY,
-         "vps_contribution": {"type": "number", "description": "Yearly VPS pension contribution, if any (individuals)."}},
+         "vps_contribution": {"type": "number", "description": "Yearly VPS pension contribution, if any (individuals)."},
+         "rent_is_gross": {"type": "boolean", "description": "rental only: true (default) = the amount is the yearly gross rent; the 1/5 repairs allowance of s.15A is deducted. false = the amount is already the net property income."},
+         "property_expenses": {"type": "number", "description": "rental only: other yearly s.15A expenses (insurance, local taxes, ground rent, mortgage profit, collection costs up to 4%)."}},
          "required": ["income_type", "annual_taxable_income"]}},
     {"name": "calculate_super_tax",
      "description": "Super tax under s.4C on high earning persons.",

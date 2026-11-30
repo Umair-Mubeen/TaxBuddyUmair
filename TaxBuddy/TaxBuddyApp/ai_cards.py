@@ -101,6 +101,21 @@ _CALC = {   # tool -> (title EN, title Roman Urdu, headline key, headline label 
     "calculate_vehicle_tax": ("Vehicle tax", "Gaari ka tax", "advance_tax", "Advance tax", "Advance tax"),
     "calculate_karachi_fmv": ("FBR value — Karachi", "FBR value — Karachi", "fmv", "Fair market value", "Fair market value"),
 }
+_CALC_UR = {   # tool -> (title, headline label) for Urdu-script answers
+    "calculate_income_tax": ("انکم ٹیکس", "سالانہ ٹیکس"),
+    "calculate_super_tax": ("سپر ٹیکس (4C)", "سپر ٹیکس"),
+    "calculate_advance_tax_147": ("ایڈوانس ٹیکس (147)", "اس سہ ماہی کی قسط"),
+    "calculate_cgt_property": ("جائیداد پر کیپیٹل گین ٹیکس", "کیپیٹل گین ٹیکس"),
+    "calculate_cgt_securities": ("شیئرز پر کیپیٹل گین ٹیکس", "کیپیٹل گین ٹیکس"),
+    "calculate_property_advance_tax": ("جائیداد ایڈوانس ٹیکس", "ایڈوانس ٹیکس"),
+    "calculate_vehicle_tax": ("گاڑی کا ٹیکس", "ایڈوانس ٹیکس"),
+    "calculate_karachi_fmv": ("ایف بی آر ویلیو — کراچی", "فیئر مارکیٹ ویلیو"),
+}
+_EXTRA_UR = {"Mahana": "ماہانہ", "Rate": "شرح", "Munafa": "منافع", "Aakhri tareekh": "آخری تاریخ"}
+_NATURE_UR = {"final": "حتمی ٹیکس", "minimum": "کم از کم ٹیکس", "adjustable": "قابلِ ایڈجسٹ",
+              "separate block": "الگ بلاک", "separate tax": "الگ ٹیکس", "separate table": "الگ ٹیبل",
+              "advance tax (adjustable)": "ایڈوانس ٹیکس (قابلِ ایڈجسٹ)", "normal tax regime": "عام سلیب ٹیکس",
+              "valuation": "ویلیوایشن"}
 _NATURE_RU = {"final": "Final tax", "minimum": "Minimum tax", "adjustable": "Adjustable",
               "separate block": "Separate block", "separate tax": "Alag tax",
               "advance tax (adjustable)": "Advance tax (adjustable)", "normal tax regime": "Normal slab tax",
@@ -160,12 +175,18 @@ def calc_card(name, args, result, lang="en"):
     if name in ("calculate_property_advance_tax", "calculate_vehicle_tax", "calculate_cgt_property",
                 "calculate_cgt_securities"):
         sub = (sub + " · " if sub else "") + (("Filer" if _atl(args) else "Non-filer"))
+    title, label = (title_ru, lab_ru) if ru else (title_en, lab_en)
+    nlabel = _NATURE_RU.get(ntype, ntype.title()) if ru else ntype.title()
+    if lang == "ur":
+        title, label = _CALC_UR.get(name, (title, label))
+        extra = [[_EXTRA_UR.get(k, k), v] for k, v in extra]
+        nlabel = _NATURE_UR.get(ntype, nlabel)
     return {
         "type": "calc", "tool": name,
-        "title": title_ru if ru else title_en, "subtitle": sub,
-        "label": lab_ru if ru else lab_en, "amount": head,
+        "title": title, "subtitle": sub,
+        "label": label, "amount": head,
         "extra": [e for e in extra if e[1] not in (None, "")],
-        "nature": {"type": ntype, "label": (_NATURE_RU.get(ntype, ntype.title()) if ru else ntype.title()),
+        "nature": {"type": ntype, "label": nlabel,
                    "why": nature.get("why", "")},
         "working": [str(w) for w in (result.get("working") or [])][:8],
         "law": [str(x) for x in (result.get("law") or []) if x][:5],
@@ -192,10 +213,13 @@ def compare_cards(calls, lang="en"):
             ru = lang != "en"
             out.append({
                 "type": "compare", "title": filer["title"], "subtitle": re.sub(r"\s·\s(Filer|Non-filer)$", "", filer["subtitle"]),
-                "rows": [["Filer (ATL)", filer["amount"], next((e[1] for e in filer["extra"] if e[0] == "Rate"), "")],
-                         ["Non-filer", non["amount"], next((e[1] for e in non["extra"] if e[0] == "Rate"), "")]],
+                "rows": [["Filer (ATL)" if lang != "ur" else "فائلر (اے ٹی ایل)", filer["amount"],
+                          next((e[1] for e in filer["extra"] if e[0] in ("Rate", "شرح")), "")],
+                         ["Non-filer" if lang != "ur" else "نان فائلر", non["amount"],
+                          next((e[1] for e in non["extra"] if e[0] in ("Rate", "شرح")), "")]],
                 "saving": non["amount"] - filer["amount"],
-                "saving_label": "Filer banne se bachat" if ru else "Saving by filing",
+                "saving_label": ("فائلر بننے سے بچت" if lang == "ur" else
+                                 "Filer banne se bachat" if ru else "Saving by filing"),
                 "law": sorted(set(filer["law"]) | set(non["law"]))[:5], "link": filer["link"],
             })
             used |= {i, j}

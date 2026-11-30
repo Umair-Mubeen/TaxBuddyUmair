@@ -38,12 +38,14 @@ class IncomeTaxTests(SimpleTestCase):
         self.assertEqual(r["result"]["vps_credit"], 0)
 
     def test_rental_at_normal_rates_not_division_via(self):
-        # Division I non-salaried rates: 30 lakh rent -> 170,000 + 30% x 1,400,000 = 590,000
+        # 30 lakh gross rent - 1/5 repairs (s.15A) = 24 lakh; Division I: 170,000 + 30% x 800,000 = 410,000
         div1 = [(0, 600_000, 0, 0, 0), (600_001, 1_200_000, .15, 600_000, 0),
                 (1_200_001, 1_600_000, .20, 1_200_000, 90_000), (1_600_001, 3_200_000, .30, 1_600_000, 170_000),
                 (3_200_001, 5_600_000, .40, 3_200_000, 650_000), (5_600_001, None, .45, 5_600_000, 1_610_000)]
         r = T.income_tax("rental", 3_000_000, "2026-2027", slabs=div1)
-        self.assertEqual(r["result"]["annual_tax"], 590_000)
+        self.assertEqual(r["result"]["annual_tax"], 410_000)
+        net = T.income_tax("rental", 3_000_000, "2026-2027", slabs=div1, rent_is_gross=False)
+        self.assertEqual(net["result"]["annual_tax"], 590_000)
         self.assertNotIn("VIA", " ".join(r["law"]))
         self.assertIn("s.155", " ".join(r["law"]))
 

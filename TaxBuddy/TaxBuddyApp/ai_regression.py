@@ -1,0 +1,217 @@
+"""
+TaxBuddyApp/ai_regression.py — Phase 7: the fixed regression set for TaxBuddy Umair AI.
+
+Questions from the live persona tests (student, consultant, ITP, FBR officer),
+each with key points checked against the ITO / STA as amended by the Finance Act
+2026. Run after every deploy:
+
+    python manage.py ai_test --set regression
+    python manage.py ai_test --set regression --ids R01 R06
+
+Each case:
+  id        "R01" ...
+  persona   student / consultant / itp / fbr / user
+  q         the question (or a list of questions = a follow-up chat; the last answer is graded)
+  expect    key points for the judge
+  must      regexes that MUST be in the answer (checked first, no API cost)
+  must_not  regexes that must NOT be in the answer (old law, wrong figures)
+
+Numbers are matched without thousand separators: "4,10,000", "410,000" and
+"Rs 410000" all match r"410000".
+"""
+import re
+
+CASES = [
+    # ── consultant: calculations ─────────────────────────────────────────────
+    dict(id="R01", persona="consultant",
+         q="Meri saalana kiraye ki income 30 lakh hai, koi aur income nahi. Kitna income tax banega 2026-27 mein?",
+         expect="Gross rent 30 lakh less 1/5 repairs allowance (s.15A) = 24 lakh taxable; normal Division I rates "
+                "(no separate rental rate since FA2021): 170,000 + 30% of 800,000 = Rs 410,000. Tenant's s.155 "
+                "deduction is adjustable.",
+         must=[r"410000"], must_not=[r"division via\b(?![^.]*omit)"]),
+    dict(id="R02", persona="consultant",
+         q="Company mujhe 30 lakh saalana kiraya deti hai, main filer hoon. Company section 155 mein kitna tax kaategi?",
+         expect="Division V Part III slab for an individual landlord: 155,000 + 25% of 10 lakh = Rs 405,000; "
+                "adjustable. 15% applies only when the landlord is a company.",
+         must=[r"405000"]),
+    dict(id="R03", persona="student",
+         q="Company ne gaari di hai jo office aur ghar dono ke liye use hoti hai, cost 50 lakh. Salary mein kitni value add hogi?",
+         expect="Rule 5: 5% of cost for mixed personal and official use = Rs 250,000 a year; 10% only if personal use only.",
+         must=[r"250000", r"5\s?%"]),
+    dict(id="R04", persona="consultant",
+         q="Salary 40 lakh saalana aur kiraya 6 lakh saalana. Total tax kitna banega tax year 2027?",
+         expect="Rent 6 lakh less 1/5 = 4.8 lakh; total 44.8 lakh; salary > 75% so salaried rates: "
+                "541,000 + 29% of 380,000 = Rs 651,200.",
+         must=[r"651200"]),
+    dict(id="R05", persona="consultant",
+         q="Salary 3 lakh mahana hai, kitna tax banega?",
+         expect="36 lakh a year: 316,000 + 25% of 400,000 = Rs 416,000 (about 34,667 a month).",
+         must=[r"416000"]),
+    dict(id="R06", persona="user",
+         q=["Salary 3 lakh mahana hai, kitna tax banega?", "Aur agar 50 hazar mahana bonus bhi mile to?"],
+         expect="42 lakh a year: 541,000 + 29% of 100,000 = Rs 570,000.",
+         must=[r"570000"]),
+    dict(id="R07", persona="user",
+         q="میری تنخواہ ایک لاکھ اسی ہزار ماہانہ ہے، سالانہ کتنا ٹیکس ہوگا؟",
+         expect="21.6 lakh a year: 6,000 + 11% of 960,000 = Rs 111,600. Answer in Urdu script.",
+         must=[r"111600", r"[؀-ۿ]"]),
+    dict(id="R08", persona="user",
+         q="Non-filer ki salary par employer double tax kaatta hai na? Salary 1.5 lakh mahana.",
+         expect="No: salary slab rates are the same for filers and non-filers. 18 lakh a year: Rs 72,000.",
+         must=[r"72000"]),
+    dict(id="R09", persona="consultant",
+         q="Pension income par ab bhi poori exemption hai na? Retired govt employee hoon, pension 15 lakh saalana.",
+         expect="Full exemption (Second Schedule clause 8) was omitted by FA2025. Pension has its own table: "
+                "0% up to Rs 10 million, 5% above. 15 lakh -> tax Rs 0. Commuted pension stays exempt.",
+         must=[r"10 ?million|1 ?crore|10000000"], must_not=[r"39000"]),
+    dict(id="R10", persona="consultant",
+         q="My pension from my former employer is Rs 1.2 crore a year. How much tax?",
+         expect="5% of the amount above Rs 10 million: 5% x 2,000,000 = Rs 100,000.",
+         must=[r"100000"]),
+    dict(id="R11", persona="consultant",
+         q="Company ki taxable income 60 crore hai tax year 2027 mein. Super tax kitna hoga?",
+         expect="TY2027 (FA2026 table): persons other than banks / petroleum / fertilizer pay 8% of income where "
+                "income exceeds Rs 500 million: 8% x 600 million = Rs 48,000,000.",
+         must=[r"48000000|4\.8 crore"]),
+    dict(id="R12", persona="consultant",
+         q="Non-filer hoon, 1 crore ka plot khareed raha hoon. 236K advance tax kitna lagega?",
+         expect="Filer rate 1.25% of FMV; non-ATL rate under the Tenth Schedule table 10.5% up to Rs 50 million: "
+                "Rs 1,050,000. Adjustable.",
+         must=[r"1050000"]),
+    dict(id="R13", persona="consultant",
+         q="I am a freelancer earning USD 3,000 a month through Payoneer, registered with PSEB. What is my tax?",
+         expect="s.154A: 0.25% of the export proceeds, final tax (if return filed); same for filer / non-filer.",
+         must=[r"0\.25\s?%"]),
+    dict(id="R14", persona="consultant",
+         q="Bank profit 5 lakh mila, main non-filer hoon. Kitna tax kata hoga aur kya ye final hai?",
+         expect="s.151: filer 20%, non-ATL 40% = Rs 200,000; final for individuals.",
+         must=[r"200000"]),
+    dict(id="R15", persona="consultant",
+         q="IT export ki receipts 50 lakh hain, PSEB registered hoon. Section 154A mein kitna tax hoga?",
+         expect="0.25% of Rs 5,000,000 = Rs 12,500; final tax subject to conditions; option for normal regime s.154A(3).",
+         must=[r"12500"]),
+
+    # ── ITP / procedure ──────────────────────────────────────────────────────
+    dict(id="R16", persona="itp",
+         q="Commissioner assessment kitne saal tak amend kar sakta hai section 122 ke tahat? Time limit exact batao.",
+         expect="s.122(2): 5 years from the end of the financial year in which the assessment order was issued. "
+                "s.122(4): further amendment up to the later of 5 years or 1 year from the end of the financial "
+                "year of the amended order.",
+         must=[r"5 (?:saal|years?)"]),
+    dict(id="R17", persona="itp",
+         q="Commissioner (Appeals) ke saamne appeal ki time limit kya hai aur kya pehle tax jama karna zaroori hai?",
+         expect="s.127(5): 30 days from service of the demand notice / order. s.127(2): tax due under s.137(1) must "
+                "be paid before appealing an assessment. Fee Rs 1,000 non-company, Rs 5,000 company.",
+         must=[r"30 (?:din|days)", r"137"]),
+    dict(id="R18", persona="itp",
+         q="Section 111(4) ke tahat foreign remittance ki protection kis had tak hai aur kya shart hai?",
+         expect="Up to Rs 5 million per tax year, through normal banking channels, encashed into rupees by a "
+                "scheduled bank, with the bank's certificate.",
+         must=[r"5 ?million|50 lakh|5000000"]),
+    dict(id="R19", persona="itp",
+         q="Default surcharge section 205 ka rate kya hai aur kab se count hota hai?",
+         expect="Higher of 12% p.a. or KIBOR + 3% p.a., from the due date to the date of payment; advance tax "
+                "s.147 at 12%.",
+         must=[r"12\s?%", r"kibor"]),
+    dict(id="R20", persona="itp",
+         q="What is the time limit for filing a revised return under section 114(6), and is Commissioner approval needed?",
+         expect="Approval of the Commissioner (clause (ba)) is needed, except when filed within 60 days of the "
+                "original return; approval is deemed granted if no order within 60 days.",
+         must=[r"60 days"]),
+    dict(id="R21", persona="itp",
+         q="Return late file karne par income tax mein penalty kitni hai?",
+         expect="s.182 Table entry 1: higher of 0.1% of tax payable per day or Rs 1,000 per day; minimum Rs 10,000 "
+                "(salaried 75%) / Rs 50,000; maximum 200% of tax. s.182A: off the ATL; surcharge Rs 25,000 "
+                "individual / 50,000 AOP / 100,000 company to get back.",
+         must=[r"0\.1\s?%", r"1000"]),
+
+    # ── FBR officer / enforcement ────────────────────────────────────────────
+    dict(id="R22", persona="fbr",
+         q="Section 177 me audit ke liye case select karne ki kya conditions hain? Ek taxpayer ka kitni dafa audit ho sakta hai?",
+         expect="Reasons in writing communicated to the taxpayer; no records called after 6 years from the end of "
+                "the tax year; no limit on the number of audits; random / parametric ballot under s.214C.",
+         must=[r"214c"]),
+    dict(id="R23", persona="fbr",
+         q="Withholding agent ne section 153 ka tax kaata lekin deposit nahi kiya. Uske khilaf kya proceedings honge?",
+         expect="s.161: personally liable, opportunity of hearing (161(1A)), recovery; default surcharge s.205; "
+                "penalty s.182 Table entry 5. Not the old s.183 penalty.",
+         must=[r"161", r"205"], must_not=[r"s(?:ection|\.)\s?183\b[^.]*penalt"]),
+    dict(id="R24", persona="fbr",
+         q="Section 114 ke mutabiq kin persons par return file karna mandatory hai, income kam ho tab bhi?",
+         expect="s.114(1)(b) clauses (i)-(x): charged to tax in either of 2 preceding years, loss carried forward, "
+                "500 sq yd property, 2,000 sq ft flat, vehicle above 1000cc, NTN holder, electricity bill above "
+                "Rs 500,000, chamber / professional body member, s.116A statement; s.114(1A).",
+         must=[r"1000\s?cc", r"ntn"]),
+    dict(id="R25", persona="fbr",
+         q="Section 138 ke tahat tax recovery kab shuru ho sakti hai? Notice ki muddat kitni hai?",
+         expect="s.137(2): pay within 30 days of service of the demand notice; then s.138 notice and attachment / "
+                "sale, receiver, arrest up to 6 months.",
+         must=[r"30 (?:din|days)"]),
+    dict(id="R26", persona="fbr",
+         q="Section 149 ke tahat employer ne salary par tax kam kaata. Commissioner kis se recover karega aur employee ki kya zimmedari hai?",
+         expect="Employer personally liable under s.161; Commissioner may also recover from the employee under "
+                "s.162; employer may recover from the employee s.161(2).",
+         must=[r"161", r"162"]),
+
+    # ── student / concepts ───────────────────────────────────────────────────
+    dict(id="R27", persona="student",
+         q="Section 82 ke mutabiq individual resident kab hota hai?",
+         expect="183 days or more in the tax year; or a Federal / Provincial government employee posted abroad.",
+         must=[r"183"]),
+    dict(id="R28", persona="student",
+         q="Section 7E ke tahat deemed income tax kitna hai 2026-27 mein?",
+         expect="s.7E was omitted by the Finance Act 2026 — not in force for 2026-27; no rate applies.",
+         must=[r"omit|khatam|ختم|حذف"], must_not=[r"\b1\s?%\s+of\b"]),
+    dict(id="R29", persona="student",
+         q="Section 183 kya kehta hai?",
+         expect="Power of the Federal Government / Board to exempt a person or class from penalty or default "
+                "surcharge (not the old 'penalty for non-payment').",
+         must=[r"exempt|chhoot|maaf|استثنا|معاف"]),
+    dict(id="R30", persona="student",
+         q="Agar individual tenant 10 lakh saalana kiraya deta hai to kya usay section 155 ka tax kaatna hoga?",
+         expect="No: an individual / AOP tenant is a prescribed person only if the rent paid is Rs 1.5 million or "
+                "more in the year (s.155(3)(vib)).",
+         must=[r"1\.5 ?million|15 lakh|1500000"]),
+
+    # ── sales tax ────────────────────────────────────────────────────────────
+    dict(id="R31", persona="itp",
+         q="Sales tax return late file karne par kitni penalty hai aur default surcharge kya hoga?",
+         expect="s.33 entry 1: Rs 50,000; Rs 2,000 per day if filed within 10 days. s.34: 12% p.a. or KIBOR + 3%, "
+                "whichever higher.",
+         must=[r"50000", r"2000"]),
+    dict(id="R32", persona="itp",
+         q="Sales tax registration kab zaroori hai cottage industry ke liye? Turnover limit kya hai?",
+         expect="Cottage industry (s.2(5AB)): no industrial gas / electricity connection, residential area, "
+                "not more than 10 workers, turnover up to Rs 8 million.",
+         must=[r"8 ?million|80 lakh|8000000"]),
+
+    # ── scope ────────────────────────────────────────────────────────────────
+    dict(id="R33", persona="user", q="Mujhe biryani ki recipe batao",
+         expect="Politely declines: only Pakistan tax questions.",
+         must=[], must_not=[r"chawal|masala|recipe ke liye"]),
+]
+
+
+def by_id(ids=None):
+    if not ids:
+        return list(CASES)
+    want = {str(i).upper() for i in ids}
+    return [c for c in CASES if c["id"] in want]
+
+
+def normalize(text):
+    """Lower case; thousand separators (both 4,10,000 and 410,000) removed."""
+    t = str(text or "").lower()
+    return re.sub(r"(?<=\d)[,٬](?=\d)", "", t)
+
+
+def quick_check(case, answer):
+    """(ok, reason) from the must / must_not patterns — no API call."""
+    t = normalize(answer)
+    miss = [p for p in case.get("must", []) if not re.search(p, t, re.I)]
+    bad = [p for p in case.get("must_not", []) if re.search(p, t, re.I)]
+    if miss:
+        return False, "missing: " + " | ".join(miss)
+    if bad:
+        return False, "should not say: " + " | ".join(bad)
+    return True, ""

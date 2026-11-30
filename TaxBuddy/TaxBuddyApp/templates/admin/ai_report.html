@@ -27,10 +27,10 @@
     <div class="k"><span>Larger model</span><b>{{ r.routed }}</b><span>routed answers</span></div>
   </div>
 
-  <h2>Golden Set accuracy (manage.py ai_test)</h2>
+  <h2>Accuracy tests (manage.py ai_test — Golden Set / regression)</h2>
   {% if r.eval_runs %}
-  <table><tr><th>Run</th><th>Model</th><th>Score</th><th>Passed</th><th>No tool</th><th>Cost</th><th>Note</th></tr>
-  {% for x in r.eval_runs %}<tr><td>{{ x.created|date:"j M Y H:i" }}</td><td>{{ x.model }}</td><td><b>{{ x.score }}%</b></td><td>{{ x.passed }}/{{ x.total }}</td><td>{{ x.no_tool }}</td><td>${{ x.cost_usd }}</td><td>{{ x.note }}</td></tr>{% endfor %}
+  <table><tr><th>Run</th><th>Set</th><th>Model</th><th>Score</th><th>Passed</th><th>No tool</th><th>Cost</th><th>Note</th></tr>
+  {% for x in r.eval_runs %}<tr><td>{{ x.created|date:"j M Y H:i" }}</td><td>{{ x.scope|default:"golden" }}</td><td>{{ x.model }}</td><td><b>{{ x.score }}%</b></td><td>{{ x.passed }}/{{ x.total }}</td><td>{{ x.no_tool }}</td><td>${{ x.cost_usd }}</td><td>{{ x.note }}</td></tr>{% endfor %}
   </table>
   {% if r.eval_fails %}<p style="margin-top:8px"><b>Failing in the latest run:</b></p>
   <table>{% for f in r.eval_fails %}<tr><td>#{{ f.no }}</td><td>{{ f.scope }}</td><td>{{ f.reason }}</td><td style="color:#666">{{ f.tools }}</td></tr>{% endfor %}</table>{% endif %}

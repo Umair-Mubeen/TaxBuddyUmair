@@ -55,7 +55,7 @@ def build(days=7):
     for d in downs:
         d["content"] = (d["content"] or "")[:160]
 
-    runs = list(AIEvalRun.objects.all()[:8])
+    runs = list(AIEvalRun.objects.all()[:12])
     fails = []
     if runs:
         try:
@@ -97,7 +97,9 @@ def as_text(r):
              + (" — " + ", ".join(f"{w} ({c})" for w, c in r["routed_why"]) if r["routed_why"] else ""),
              "Top tools: " + ", ".join(f"{t} ({c})" for t, c in r["top_tools"][:8])]
     if r["eval_runs"]:
-        lines.append("Golden Set: " + "  ".join(f"{x.created:%d %b} {x.score}%" for x in reversed(r["eval_runs"])))
+        for name in sorted({x.scope or "golden" for x in r["eval_runs"]}):
+            runs = [x for x in r["eval_runs"] if (x.scope or "golden") == name]
+            lines.append(f"Tests ({name}): " + "  ".join(f"{x.created:%d %b} {x.score}%" for x in reversed(runs)))
     for d in r["latest_down"][:5]:
         lines.append(f"  👎 #{d['id']}: {d['feedback_note'] or '(no note)'}")
     return "\n".join(lines)

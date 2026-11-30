@@ -77,3 +77,11 @@ class FollowupByIncomeTypeTests(SimpleTestCase):
     def test_pension_followups(self):
         f = C.followups([("calculate_income_tax", {"income_type": "pension"}, {"result": {}})], "en")
         self.assertIn("Is commuted (lump-sum) pension taxable?", f)
+
+
+class UrduCardTests(SimpleTestCase):
+    def test_urdu_calc_card_labels(self):
+        res = T.income_tax("salary", 2_400_000, slabs=[(0, 600_000, 0, 0, 0), (600_001, None, .1, 600_000, 0)])
+        c = C.calc_card("calculate_income_tax", {"income_type": "salary"}, res, "ur")
+        self.assertEqual((c["title"], c["label"]), ("انکم ٹیکس", "سالانہ ٹیکس"))
+        self.assertIn("ماہانہ", [e[0] for e in c["extra"]])

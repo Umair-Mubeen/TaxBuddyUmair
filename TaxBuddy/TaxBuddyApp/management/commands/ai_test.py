@@ -8,6 +8,13 @@ Exam for TaxBuddy AI: ask the Golden Set questions and grade each answer.
     python manage.py ai_test --out result.xlsx   # also save an Excel report
     python manage.py ai_test --model claude-sonnet-5-5   # test another model (routing check)
     python manage.py ai_test --note "after Phase 3"      # label the run
+    python manage.py ai_test --set regression            # Phase 7 fixed set (ai_regression.py)
+    python manage.py ai_test --set regression --ids R01 R09
+    python manage.py ai_test --set all                   # Golden Set + regression set
+
+The regression set needs no database rows: its questions and checks live in
+ai_regression.py. Each answer is first checked against the must / must_not
+patterns (free), then graded by the judge.
 
 Every run is saved as an "AI test run" in admin (score trend), and compared with
 the previous run of the same model: questions that broke and that got fixed.
@@ -38,7 +45,8 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--limit", type=int, default=0)
-        parser.add_argument("--ids", type=int, nargs="*")
+        parser.add_argument("--ids", nargs="*", help="Golden Set numbers (21 51) or regression ids (R01 R09)")
+        parser.add_argument("--set", default="golden", choices=["golden", "regression", "all"])
         parser.add_argument("--scope")
         parser.add_argument("--include-out", action="store_true",
                             help="also test OUT-* (provincial/customs/other) questions")
@@ -49,22 +57,21 @@ class Command(BaseCommand):
         parser.add_argument("--note", default="", help="label saved with the run")
 
     def handle(self, *a, **o):
-        try:
-            from TaxBuddyApp.models import VerifiedAnswer
-        except ImportError:
-            self.stderr.write("VerifiedAnswer model is missing in this copy of models.py. "
-                              "Run ai_test on the server, where the Golden Set questions are saved.")
-            return
-        qs = VerifiedAnswer.objects.exclude(status="rejected").order_by("golden_no")
-        if o["ids"]:
-            qs = qs.filter(golden_no__in=o["ids"])
-        if o["scope"]:
-            qs = qs.filter(scope=o["scope"])
-        elif not o["include_out"]:
-            qs = qs.exclude(scope__startswith="OUT-")
-        items = list(qs[:o["limit"]] if o["limit"] else qs)
+        items = []
+        if o["set"] in ("golden", "all"):
+            golden = self._golden(o)
+            if golden is None:
+                return
+            items += golden
+        if o["set"] in ("regression", "all"):
+            from TaxBuddyApp import ai_regression
+            ids = [i for i in (o["ids"] or []) if str(i).upper().startswith("R")]
+            items += [_Case(c) for c in ai_regression.by_id(ids)]
+        if o["limit"]:
+            items = items[:o["limit"]]
         if not items:
-            self.stdout.write("No questions. Import the Excel first: python manage.py ai_import_golden <file>")
+            self.stdout.write("No questions. Import the Excel first: python manage.py ai_import_golden <file>, "
+                              "or run --set regression")
             return
 
         from TaxBuddyApp import agent_tools
@@ -80,20 +87,18 @@ class Command(BaseCommand):
         rows, passed = [], 0
         for i, va in enumerate(items, 1):
             t0 = time.time()
-            try:
-                answer, used = ai_views._run_agent(ai_views.CHAT_PAGE_PROMPT,
-                                                   [{"role": "user", "content": va.question}], max_tokens=1200,
-                                                   usage=usage, model=model)
-            except Exception as e:
-                answer, used = f"[ERROR] {e.__class__.__name__}: {e}", []
+            answer, used = self._ask(va.turns, usage, model)
             expected = va.answer if va.status == "verified" else va.key_points
-            verdict, reason = self._judge(client, va, expected, answer)
+            ok, why = va.quick(answer)
+            verdict, reason = self._judge(client, va, expected, answer) if ok else ("FAIL", why)
             secs = round(time.time() - t0, 1)
             if verdict == "PASS":
                 passed += 1
             law = any(u in ("search_law", "get_law_section") for u in used)
-            VerifiedAnswer.objects.filter(pk=va.pk).update(
-                last_test=verdict, last_test_note=f"{reason} | tools: {', '.join(sorted(set(used))) or 'NONE'}")
+            if va.pk:
+                from TaxBuddyApp.models import VerifiedAnswer
+                VerifiedAnswer.objects.filter(pk=va.pk).update(
+                    last_test=verdict, last_test_note=f"{reason} | tools: {', '.join(sorted(set(used))) or 'NONE'}")
             rows.append([va.golden_no, va.scope, va.question, expected, answer, verdict, reason,
                          ", ".join(sorted(set(used))) or "NONE", "yes" if law else "no", secs])
             mark = self.style.SUCCESS("PASS") if verdict == "PASS" else self.style.ERROR("FAIL")
@@ -109,12 +114,49 @@ class Command(BaseCommand):
             self._excel(o["out"], rows, passed, pct)
             self.stdout.write(f"Report saved: {o['out']}")
 
+    def _golden(self, o):
+        try:
+            from TaxBuddyApp.models import VerifiedAnswer
+        except ImportError:
+            self.stderr.write("VerifiedAnswer model is missing in this copy of models.py. "
+                              "Run ai_test on the server, or use --set regression.")
+            return [] if o["set"] == "all" else None
+        qs = VerifiedAnswer.objects.exclude(status="rejected").order_by("golden_no")
+        nums = [int(i) for i in (o["ids"] or []) if str(i).isdigit()]
+        if o["ids"]:
+            qs = qs.filter(golden_no__in=nums)
+        if o["scope"]:
+            qs = qs.filter(scope=o["scope"])
+        elif not o["include_out"]:
+            qs = qs.exclude(scope__startswith="OUT-")
+        out = []
+        for va in qs:
+            va.turns = [va.question]
+            va.quick = lambda answer: (True, "")
+            out.append(va)
+        return out
+
+    def _ask(self, turns, usage, model):
+        """Ask one question, or a follow-up chat (several questions): returns the last answer."""
+        msgs, used_all, answer = [], [], ""
+        try:
+            for q in turns:
+                msgs.append({"role": "user", "content": q})
+                answer, used = ai_views._run_agent(ai_views.CHAT_PAGE_PROMPT, list(msgs), max_tokens=1200,
+                                                   usage=usage, model=model)
+                used_all += used
+                msgs.append({"role": "assistant", "content": answer})
+        except Exception as e:
+            answer = f"[ERROR] {e.__class__.__name__}: {e}"
+        return answer, used_all
+
     def _save_run(self, o, model, rows, passed, pct, no_tool, cost):
         """Save the run and print what changed since the previous run of this model."""
         from TaxBuddyApp.models import AIEvalRun
         details = [{"no": r[0], "scope": r[1], "result": r[5], "reason": r[6][:200], "tools": r[7]} for r in rows]
-        prev = AIEvalRun.objects.filter(model=model).first()
-        AIEvalRun.objects.create(model=model, scope=o.get("scope") or "", total=len(rows), passed=passed,
+        prev = AIEvalRun.objects.filter(model=model, scope=o.get("scope") or ("" if o.get("set", "golden") == "golden" else o.get("set"))).first()
+        scope = o.get("scope") or ("" if o.get("set", "golden") == "golden" else o.get("set"))
+        AIEvalRun.objects.create(model=model, scope=scope, total=len(rows), passed=passed,
                                  score=pct, no_tool=no_tool, cost_usd=round(cost, 4),
                                  details=json.dumps(details, ensure_ascii=False), note=o.get("note", "")[:200])
         if not prev:
@@ -124,8 +166,8 @@ class Command(BaseCommand):
         except ValueError:
             return
         now = {d["no"]: d["result"] for d in details}
-        broke = sorted(n for n, r in now.items() if r == "FAIL" and before.get(n) == "PASS")
-        fixed = sorted(n for n, r in now.items() if r == "PASS" and before.get(n) == "FAIL")
+        broke = sorted((n for n, r in now.items() if r == "FAIL" and before.get(n) == "PASS"), key=str)
+        fixed = sorted((n for n, r in now.items() if r == "PASS" and before.get(n) == "FAIL"), key=str)
         self.stdout.write(f"Previous run {prev.created:%Y-%m-%d}: {prev.score}%  ->  now {pct}%")
         if broke:
             self.stdout.write(self.style.ERROR(f"Newly FAILING: {', '.join('#' + str(n) for n in broke)}"))
@@ -178,3 +220,25 @@ class Command(BaseCommand):
             for c in r:
                 c.font = Font(name="Arial", size=11, bold=c.column == 1)
         wb.save(path)
+
+
+class _Case:
+    """A regression case (ai_regression.CASES) shaped like a VerifiedAnswer row."""
+    pk = None
+    status = "draft"
+    answer = ""
+
+    def __init__(self, c):
+        from TaxBuddyApp import ai_regression
+        self.c = c
+        self.golden_no = c["id"]
+        self.scope = c.get("persona", "")
+        self.turns = c["q"] if isinstance(c["q"], list) else [c["q"]]
+        self.question = " → ".join(self.turns)
+        self.key_points = c.get("expect", "")
+        self._check = ai_regression.quick_check
+
+    def quick(self, answer):
+        if answer.startswith("[ERROR]"):
+            return False, answer[:200]
+        return self._check(self.c, answer)
