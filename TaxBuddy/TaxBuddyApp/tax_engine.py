@@ -146,9 +146,11 @@ def vps_credit(tax, income, contribution):
 
 
 def _load_slabs(income_type, tax_year):
-    from .models import Business_AOP_Slab, Property_Business_AOP_Slab, TaxBracket
+    from .models import Business_AOP_Slab, TaxBracket
+    # Rent has had no separate rate since FA2021 (Division VIA and s.15(6) omitted):
+    # an individual's / AOP's property income is taxed at the normal Division I rates.
     model = {"salary": TaxBracket, "business": Business_AOP_Slab, "aop": Business_AOP_Slab,
-             "rental": Property_Business_AOP_Slab}[income_type]
+             "rental": Business_AOP_Slab}[income_type]
     rows = list(model.objects.filter(year=tax_year).order_by("income_min"))
     if not rows:
         years = sorted(set(model.objects.values_list("year", flat=True)))
@@ -193,7 +195,8 @@ def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
     if income_type == "salary":
         law = ["Paragraph (1A) of Division I of Part I of the First Schedule (salary rates)", "s.149 (employer deduction)"]
     if income_type == "rental":
-        law = ["s.15 (income from property)", "Division VIA of Part I of the First Schedule"]
+        law = ["s.15 (income from property)", "Division I of Part I of the First Schedule (rates)",
+               "s.155 (tenant's withholding, Division V of Part III — adjustable)"]
     if credit:
         law.append("s.63 (VPS pension contribution credit)")
     if surcharge:
@@ -206,6 +209,11 @@ def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
              "than VPS (s.61 donations, s.62 shares, s.63A housing loan, s.60D tuition) are not applied here."]
     if income_type == "salary" and income > SURCHARGE_THRESHOLD:
         notes.append(f"No surcharge for salaried individuals in {tax_year}." if not sr else "")
+    if income_type == "rental":
+        notes.append("Since the Finance Act 2021 there is no separate rate for rent: Division VIA and s.15(6) "
+                     "were omitted, so rent is added to the person's other taxable income and taxed at the "
+                     "normal rates. If salary is more than 75% of taxable income, the salaried rates apply "
+                     "to the total instead. Tax a tenant deducted under s.155 is credited in the return.")
     if vps and income_type not in ("salary", "business"):
         notes.append("The s.63 VPS credit is only for individuals, so it was not applied.")
 

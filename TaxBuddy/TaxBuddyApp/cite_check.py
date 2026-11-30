@@ -65,10 +65,14 @@ def _flat(text):
 class Tracker:
     """Collects what the model was allowed to cite during one answer."""
 
-    def __init__(self, earlier_answers=()):
+    def __init__(self, earlier_answers=(), question=""):
         self.allowed = set()          # (book, number)
         for t in earlier_answers or ():
             for book, num, _u, _l in extract(t):
+                self.allowed.add((book, num))
+        # a section the user named in the question may be repeated back, if it exists
+        for book, num, _u, _l in extract(question or ""):
+            if num in set(law_search.sections_in(book) or ()):
                 self.allowed.add((book, num))
 
     def _add(self, book, num):

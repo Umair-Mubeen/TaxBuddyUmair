@@ -49,6 +49,14 @@ class CheckTests(SimpleTestCase):
         t = C.Tracker(["Earlier we read Section 149."])
         self.assertEqual(C.check("As said, Section 149 applies.", t)[1], [])
 
+    def test_section_named_in_question_counts(self):
+        t = C.Tracker(question="Agent ne section 153 ka tax kaata lekin deposit nahi kiya")
+        self.assertEqual(C.check("Tax deducted under s.153 must be paid.", t)[1], [])
+
+    def test_unknown_section_in_question_still_flagged(self):
+        t = C.Tracker(question="What does section 241Z say?")
+        self.assertEqual([n for _b, n, _e in C.check("Section 241Z says so.", t)[1]], ["241Z"])
+
 
 class LawIndexTests(SimpleTestCase):
     def test_current_182_not_repealed_text(self):
@@ -77,3 +85,33 @@ class LawIndexTests(SimpleTestCase):
     def test_roman_urdu_search(self):
         secs = [r["section"] for r in L.search_law("ghar bechne pe advance tax", k=3)]
         self.assertIn("236C", secs)
+
+
+class OldTextTests(SimpleTestCase):
+    """Live text must stay and old (omitted / substituted) text quoted in footnotes must go."""
+
+    def test_114_1_b_clauses_present(self):
+        t = " ".join(L.get_section("ito", "114")["text"].split())
+        for words in ("charged to tax in respect of any of the two preceding", "claims a loss carried forward",
+                      "two thousand square feet", "engine capacity above 1000", "has obtained National Tax Number"):
+            self.assertIn(words, t)
+
+    def test_183_is_exemption_not_old_penalty(self):
+        t = L.get_section("ito", "183")["text"]
+        self.assertIn("Exemption from penalty", t)
+        self.assertNotIn("Penalty for non-payment of tax", t)
+
+    def test_216_clause_p_kept(self):
+        t = " ".join(L.get_section("ito", "216")["text"].split())
+        self.assertIn("as may be required by any officer or department of the Federal", t)
+
+    def test_155_rates_without_old_table(self):
+        t = " ".join(L.get_schedule("ito", "First", "III", division="V")["text"].split())
+        self.assertIn("Rs.155,000 plus 25 per", t)
+        self.assertIn("15% of the gross amount of rent", t)
+        self.assertNotIn("Rs.1,110,000", t)
+        self.assertNotIn("Rs.210,000 plus 20", t)
+
+    def test_no_old_division_vi_property_rates(self):
+        r = L.get_schedule("ito", "First", "I", division="V")
+        self.assertNotIn("Rs.12,500 plus 7.5", " ".join((r or {}).get("text", "").split()))

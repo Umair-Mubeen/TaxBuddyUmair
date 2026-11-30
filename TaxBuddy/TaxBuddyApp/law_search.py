@@ -96,6 +96,8 @@ def _old_text_continues(block):
     last = lines[-1]
     if re.fullmatch(r"\d{1,3}", last):
         return False
+    if re.search(r"(?:read\s+as\s+(?:follows|under)|as\s+follows)\s*:?\s*$", last, re.I):
+        return True          # "... read as follows:" is the page's last line: old text is on the next page
     quoting = re.search(r"read\s+as\s+(?:follows|under)|as\s+follows\s*:", tail, re.I)
     unbalanced = sum(ln.count(OPEN) - ln.count(CLOSE) for ln in lines) > 0
     return bool(quoting or unbalanced) and not _TERMINAL.search(last)
@@ -141,7 +143,33 @@ def _clean_page(page, carry):
                 blanks += 1
             j -= 1
         cut = cut if cut is not None else wide
+        # Quoted old text ("“183. Penalty ...") after a wide gap, with no live
+        # markers below it, is the previous page's footnote running on.
+        def _only_marks(k):          # nothing but markers ("1[ ] 2[ ]") above line k
+            return all(_EMPTY.match(_MARKER.sub("", ln)) for ln in body[:k])
+        for q in range(len(body) - 1, 0, -1):
+            if (body[q].lstrip()[:1] == "“" and not body[q - 1].strip()
+                    and (q >= 2 and not body[q - 2].strip() or _only_marks(q))
+                    and not any(_MARKER.search(ln) for ln in body[q:])):
+                cut = q
+                break
+        # Live statute text carries footnote markers ("3[five hundred]", "5[(iv)");
+        # old text quoted inside a footnote does not. Never drop a block with markers.
+        # If the block has markers, keep it up to the last marked line, and move only
+        # quoted old text ("“183. Penalty ...") that follows it after a wide gap.
+        gap = 0           # blank lines between the kept text and the cut block
+        while cut is not None and cut + gap < len(body) and not body[cut + gap].strip():
+            gap += 1
+        if cut is not None and gap < 3 and any(_LIVE_MARK.search(ln) for ln in body[cut:]):
+            m = max(k for k in range(cut, len(body)) if _LIVE_MARK.search(body[k]))
+            k = next((k for k in range(m + 1, len(body)) if body[k].strip()), None)
+            cut = k if (k is not None and k - m > 2 and body[k].lstrip()[:1] in "“\"") else None
         if cut is not None:
+            # the old text starts at its opening quote: keep live lines above it
+            qs = [k for k in range(max(cut, 1), len(body))
+                  if body[k].lstrip()[:1] == "“" and not body[k - 1].strip()]
+            if qs:
+                cut = qs[0]
             moved = body[cut:]
             body = body[:cut]
             block = moved + block
@@ -149,6 +177,7 @@ def _clean_page(page, carry):
 
 
 _MARKER = re.compile(r"(?<![\w.(/,-])\d{1,3}\s*(?=\[)")
+_LIVE_MARK = re.compile(r"(?<![\w.(/,-])\d{1,3}\s*\[\s*[^\]\s]")   # "3[five hundred]", not "1[ ]"
 _EMPTY = re.compile(r"^[\s\[\]\.\*]*$")
 
 
