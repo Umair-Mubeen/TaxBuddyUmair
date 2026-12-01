@@ -146,7 +146,17 @@ def check(answer, tracker):
         bad.append((book, num, _exists(book, num)))
     if not bad:
         return answer, []
-    bad_nums = {n for _b, n, _e in bad}
+    # Only a section that does not exist, or one put in the Reference line without being
+    # read, is removed and flagged to the user. A real section merely mentioned in the
+    # text (s.236C, s.75A) stays as it is; it is still returned in `bad` for the report.
+    ref_nums = set()
+    for ln in answer.splitlines():
+        if re.match(r"^\s*\**\s*Reference", ln, re.I):
+            ref_nums |= {n for _b, n, _u, _l in extract(ln)}
+    loud = [b for b in bad if not b[2] or b[1] in ref_nums]
+    if not loud:
+        return answer, bad
+    bad_nums = {n for _b, n, _e in loud}
 
     lines = answer.splitlines()
     for i, ln in enumerate(lines):
@@ -166,7 +176,7 @@ def check(answer, tracker):
         lines[i] = (head + "; ".join(k for k in keep if k)) if any(keep) else ""
     text = "\n".join(lines).rstrip()
 
-    names = ", ".join(("Rule " if b.endswith("rules") else "Section ") + n for b, n, _e in bad)
+    names = ", ".join(("Rule " if b.endswith("rules") else "Section ") + n for b, n, _e in loud)
     text += (f"\n\n_⚠️ Reference check: {names} could not be confirmed against the law text "
              f"for this answer — please verify before relying on it._")
     return text, bad

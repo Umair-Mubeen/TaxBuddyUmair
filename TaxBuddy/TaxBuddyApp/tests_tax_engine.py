@@ -194,3 +194,33 @@ class PensionTests(SimpleTestCase):
 
     def test_pension_above_10m_5pct(self):
         self.assertEqual(T.income_tax("pension", 12_000_000)["result"]["annual_tax"], 100_000)
+
+
+class SalaryPlusOtherTests(SimpleTestCase):
+    SAL = [(0, 600_000, 0, 0, 0), (600_001, None, .10, 600_000, 0)]
+    BUS = [(0, 600_000, 0, 0, 0), (600_001, None, .20, 600_000, 0)]
+
+    def test_salary_share_above_75_uses_salary_rates(self):
+        r = T.income_tax("salary", 4_000_000, other_income=480_000, slabs={"salary": self.SAL, "business": self.BUS})
+        self.assertEqual(r["result"]["annual_tax"], round(.10 * (4_480_000 - 600_000)))
+        self.assertIn("more than 75%", " ".join(r["working"]))
+
+    def test_salary_share_75_or_less_uses_business_rates(self):
+        r = T.income_tax("salary", 2_400_000, other_income=1_000_000, slabs={"salary": self.SAL, "business": self.BUS})
+        self.assertEqual(r["result"]["annual_tax"], round(.20 * (3_400_000 - 600_000)))
+        self.assertIn("Clause (1)", r["law"][0])
+
+
+class SlabTableTests(SimpleTestCase):
+    def test_rows(self):
+        rows = [(0, 600_000, 0, 0, 0), (600_001, 1_200_000, .01, 600_000, 0), (1_200_001, None, .11, 1_200_000, 6_000)]
+        r = T.slab_table("salary", slabs=rows)
+        s = r["result"]["slabs"]
+        self.assertEqual(s[0]["tax"], "0%")
+        self.assertEqual(s[2]["tax"], "Rs 6,000 + 11% of the amount above Rs 1,200,000")
+        self.assertIn("get_tax_slabs", [x["name"] for x in T.SCHEMAS])
+
+    def test_cards_ignore_slab_table(self):
+        from . import ai_cards
+        r = T.slab_table("aop", slabs=[(0, None, .1, 0, 0)])
+        self.assertEqual(ai_cards.build([("get_tax_slabs", {"income_type": "aop"}, r)], "en"), [])

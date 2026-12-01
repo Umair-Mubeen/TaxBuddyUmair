@@ -190,7 +190,7 @@ def pension_tax(amount, tax_year=CURRENT_TAX_YEAR):
 
 
 def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
-               vps_contribution=0, slabs=None, rent_is_gross=True, property_expenses=0):
+               vps_contribution=0, slabs=None, rent_is_gross=True, property_expenses=0, other_income=0):
     if income_type not in ("salary", "business", "aop", "rental", "pension"):
         raise EngineError("income_type must be salary, business, aop, rental or pension.")
     income = _num(annual_taxable_income, "Annual taxable income")
@@ -206,7 +206,20 @@ def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
         income = max(0, gross - repairs - other)
         working.append(f"Gross rent {_rs(gross)} − repairs allowance 1/5 s.15A(1)(a) {_rs(repairs)}"
                        + (f" − other s.15A expenses {_rs(other)}" if other else "") + f" = {_rs(income)} taxable")
-    slabs = slabs if slabs is not None else _load_slabs(income_type, tax_year)
+    rate_type = income_type
+    other = _num(other_income or 0, "Other income") if income_type == "salary" else 0
+    if other:
+        # clause (2) of Division I: salaried rates only when salary is MORE than 75% of taxable income
+        salary = income
+        income = salary + other
+        share = salary / income * 100
+        rate_type = "salary" if share > 75 else "business"
+        working.append(f"Salary {_rs(salary)} + other income {_rs(other)} = {_rs(income)} taxable; salary is "
+                       f"{share:.1f}% of it → " + ("more than 75%: salaried rates (clause (2))" if rate_type == "salary"
+                                                   else "not more than 75%: non-salaried rates (clause (1))"))
+    if isinstance(slabs, dict):
+        slabs = slabs.get(rate_type)
+    slabs = slabs if slabs is not None else _load_slabs(rate_type, tax_year)
     tax, slab = slab_tax(income, slabs)
 
     if slab:
@@ -225,7 +238,7 @@ def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
             working.append(f"VPS credit s.63: ({_rs(tax)} ÷ {_rs(income)}) × {_rs(allowed)} = {_rs(credit)}")
     net = tax - credit
 
-    sr = surcharge_rate(tax_year, income_type)
+    sr = surcharge_rate(tax_year, rate_type)
     surcharge = round(net * sr) if income > SURCHARGE_THRESHOLD else 0
     if surcharge:
         working.append(f"Surcharge s.4AB {sr * 100:g}% of {_rs(net)} = {_rs(surcharge)}")
@@ -234,6 +247,8 @@ def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
     law = ["Division I of Part I of the First Schedule (rates)"]
     if income_type == "salary":
         law = ["Clause (2) of Division I of Part I of the First Schedule (salary rates)", "s.149 (employer deduction)"]
+        if rate_type == "business":
+            law[0] = "Clause (1) of Division I of Part I of the First Schedule (salary not more than 75% of taxable income)"
     if income_type == "rental":
         law = ["s.15 (income from property)", "s.15A (deductions: 1/5 repairs allowance)",
                "Division I of Part I of the First Schedule (rates)",
@@ -264,7 +279,8 @@ def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
          "effective_rate_percent": round(total / income * 100, 2) if income else 0},
         working, law, nature, [n for n in notes if n], income_type,
         inputs={"income_type": income_type, "annual_taxable_income": round(income),
-                "tax_year": tax_year, "vps_contribution": round(vps)},
+                "tax_year": tax_year, "vps_contribution": round(vps),
+                **({"other_income": round(other), "rates_used": rate_type} if other else {})},
         source=f"TaxBuddy slab tables ({income_type}), tax year {tax_year}")
 
 
@@ -618,9 +634,38 @@ def karachi_fmv(area, property_type, plot_size=0, plot_size_unit="sqyd", covered
                 "fmv", available_types=a.available_types())
 
 
+# ═════════════════════ slab table ═════════════════════
+def slab_table(income_type="salary", tax_year=CURRENT_TAX_YEAR, slabs=None):
+    """The full rate table for a year from the same tables the calculators use."""
+    if income_type not in ("salary", "business", "aop"):
+        raise EngineError("income_type must be salary, business or aop.")
+    rows = slabs if slabs is not None else _load_slabs(income_type, tax_year)
+    out = []
+    for lo, hi, rate, base_income, base_tax in rows:
+        band = (f"{_rs(lo)} – {_rs(hi)}" if hi is not None else f"above {_rs(lo)}")
+        if not rate:
+            tax = "0%"
+        elif base_tax:
+            tax = f"{_rs(base_tax)} + {rate * 100:g}% of the amount above {_rs(base_income)}"
+        else:
+            tax = f"{rate * 100:g}% of the amount above {_rs(base_income)}"
+        out.append({"taxable_income": band, "tax": tax})
+    who = {"salary": "salaried individuals (salary more than 75% of taxable income)",
+           "business": "individuals other than salaried (business, rent, other sources)",
+           "aop": "associations of persons"}[income_type]
+    return {"result": {"income_type": income_type, "tax_year": tax_year, "applies_to": who, "slabs": out},
+            "working": [], "law": [("Clause (2)" if income_type == "salary" else "Clause (1)")
+                                   + " of Division I of Part I of the First Schedule"],
+            "tax_nature": {"type": "normal tax regime", "why": "Slab rates on taxable income."},
+            "notes": ["Use these rows when asked for the slab table; the First Schedule text may also show "
+                      "older tables quoted in its footnotes."],
+            "source": f"TaxBuddy slab tables ({income_type}), tax year {tax_year}"}
+
+
 # ═════════════════════ tool registry (for agent_tools) ═════════════════════
 FUNCTIONS = {
     "calculate_income_tax": income_tax,
+    "get_tax_slabs": slab_table,
     "calculate_super_tax": super_tax_4c,
     "calculate_advance_tax_147": advance_tax_147,
     "calculate_cgt_property": cgt_property,
@@ -635,6 +680,11 @@ _ATL = {"type": "boolean", "description": "true if on the Active Taxpayers List 
 _TY = {"type": "string", "description": "e.g. 2026-2027 (default)"}
 
 SCHEMAS = [
+    {"name": "get_tax_slabs",
+     "description": "The full income tax slab table for a tax year: salary, business (non-salaried individuals) or AOP. Use it whenever the user asks for the slabs / rates table, instead of quoting the First Schedule text.",
+     "input_schema": {"type": "object", "properties": {
+         "income_type": {"type": "string", "enum": ["salary", "business", "aop"]},
+         "tax_year": _TY}, "required": ["income_type"]}},
     {"name": "calculate_income_tax",
      "description": "Annual income tax on slab rates for salary, business individual, AOP or rental income (and pension from a former employer: its own 0%/5% table), with the s.63 VPS pension credit and s.4AB surcharge. Returns working, law and tax nature.",
      "input_schema": {"type": "object", "properties": {
@@ -642,6 +692,7 @@ SCHEMAS = [
          "annual_taxable_income": {"type": "number", "description": "Yearly PKR. Multiply monthly by 12."},
          "tax_year": _TY,
          "vps_contribution": {"type": "number", "description": "Yearly VPS pension contribution, if any (individuals)."},
+         "other_income": {"type": "number", "description": "salary only: other yearly income taxed together with the salary (business profit, rent after its 1/5 repairs allowance, other sources). The tool applies the 75% rule: salaried rates only if salary is more than 75% of the total. Do NOT include final-tax income (s.154A exports, s.150 dividends, s.151 bank profit)."},
          "rent_is_gross": {"type": "boolean", "description": "rental only: true (default) = the amount is the yearly gross rent; the 1/5 repairs allowance of s.15A is deducted. false = the amount is already the net property income."},
          "property_expenses": {"type": "number", "description": "rental only: other yearly s.15A expenses (insurance, local taxes, ground rent, mortgage profit, collection costs up to 4%)."}},
          "required": ["income_type", "annual_taxable_income"]}},

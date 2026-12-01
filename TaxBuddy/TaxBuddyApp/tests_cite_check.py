@@ -45,6 +45,12 @@ class CheckTests(SimpleTestCase):
         self.assertNotIn("Section 205, ITO 2001", clean.split("**Reference:**")[1].split("\n")[0])
         self.assertIn("Section 205 could not be confirmed", clean)
 
+    def test_real_section_only_mentioned_is_not_flagged(self):
+        a = "Advance tax under s.236C may also apply; cash purchase s.75A.\n\n**Reference:** Section 182, ITO 2001"
+        clean, bad = C.check(a, self.tracker())
+        self.assertEqual(clean, a)                                   # no warning shown
+        self.assertEqual(sorted(n for _b, n, _e in bad), ["236C", "75A"])   # still logged
+
     def test_earlier_answer_counts(self):
         t = C.Tracker(["Earlier we read Section 149."])
         self.assertEqual(C.check("As said, Section 149 applies.", t)[1], [])

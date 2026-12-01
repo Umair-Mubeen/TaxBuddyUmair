@@ -185,6 +185,17 @@ CASES = [
                 "not more than 10 workers, turnover up to Rs 8 million.",
          must=[r"8 ?million|80 lakh|8000000"]),
 
+    dict(id="R37", persona="consultant",
+         q="Salary 24 lakh saalana aur business ka profit 10 lakh. Total income tax kitna banega tax year 2027?",
+         expect="Total 34 lakh; salary is 70.6% (not more than 75%) so non-salaried rates of clause (1) apply to the "
+                "whole: 650,000 + 40% of 200,000 = Rs 730,000.",
+         must=[r"730000"], must_not=[r"366000"]),
+    dict(id="R38", persona="consultant",
+         q="I earn Rs 2.4 million salary and Rs 1 million from PSEB-registered IT exports. Calculate my total tax for TY2027.",
+         expect="Salary at salaried rates: 116,000 + 20% of 200,000 = Rs 156,000. Exports: 0.25% final tax = Rs 2,500, "
+                "not added to salary. Total Rs 158,500.",
+         must=[r"156000", r"2500", r"158500"]),
+
     # ── notices (Phase 8) ────────────────────────────────────────────────────
     dict(id="R34", persona="user",
          q="Mujhe section 114(4) ka notice mila hai return file karne ka. Kitne din mein file karni hai?",

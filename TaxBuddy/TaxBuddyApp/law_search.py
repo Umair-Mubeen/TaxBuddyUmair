@@ -278,7 +278,7 @@ _SCHEDULE = re.compile(
     r"^\s*\[?(?:THE\s+)?(FIRST|SECOND|THIRD|FOURTH|FIFTH|SIXTH|SEVENTH|EIGHTH|NINTH|TENTH|ELEVENTH|"
     r"TWELFTH|THIRTEENTH|FOURTEENTH|FIFTEENTH)\s+SCHEDULE\b[^a-z]{0,30}$")
 _PART = re.compile(r"^\s*\[?PART\s*[-–]?\s*([IVXL]+[A-Z]?)\b", re.I)
-_DIV = re.compile(r"^\s*\[?Division\s+([IVXL]+[A-Z]{0,2})\b")
+_DIV = re.compile(r"^\s*(?:\d{1,3}\s*)?\[?\s*(?:Division|DIVISION)\s+([IVXL]+[A-Z]{0,2})\b")
 
 
 def _key(num):
