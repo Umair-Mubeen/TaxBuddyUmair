@@ -203,6 +203,16 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
 .ta-cmp i{font-style:normal;font-size:12px;color:var(--ta-mid)}
 .ta-save{margin-top:8px;font-size:13px;color:#047857;font-weight:600}
 .ta-lc{border-left:3px solid var(--ta-navy2)}
+.ta-nc{border-left:3px solid #c98a12}
+.ta-nc.over{border-left-color:#c0392b}
+.ta-nc ul{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.55;list-style:disc}
+.ta-nc .ta-nc-w{margin-top:8px;font-size:12.8px;color:var(--ta-mid)}
+.ta-nc .ta-ext b.over{color:#c0392b}
+.ta-rp{border:1px solid var(--ta-line);border-radius:14px;margin:12px 0;overflow:hidden;background:var(--ta-bg)}
+.ta-rp-h{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--ta-code);font-size:13px;font-weight:600}
+.ta-rp-h span{flex:1}
+.ta-rp-h button{border:1px solid var(--ta-line);background:var(--ta-bg);color:var(--ta-text);border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer}
+.ta-rp pre{margin:0;padding:12px 14px;white-space:pre-wrap;word-break:break-word;font-family:Georgia,'Times New Roman',serif;font-size:13.5px;line-height:1.6;direction:ltr;text-align:left;background:transparent;max-height:420px;overflow:auto}
 .ta-lc .ta-cc-t{font-size:13.5px}
 .ta-lc p{margin:8px 0 0;font-size:12.8px;line-height:1.6;color:var(--ta-mid);font-family:Georgia,'Times New Roman',serif}
 .ta-follow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -365,6 +375,14 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
            '<div><span>'+esc(n[0])+'</span><b>'+rs(n[1])+'</b>'+(n[2]?'<i>'+esc(n[2])+'</i>':'')+'</div></div>'+
            (c.saving>0?'<div class="ta-save">'+esc(c.saving_label)+': '+rs(c.saving)+'</div>':'')+
            ((law||link)?'<div class="ta-cc-f">'+law+link+'</div>':'')+'</div>';
+      } else if(c.type==='notice'){
+        h+='<div class="ta-cc ta-nc'+(c.overdue?' over':'')+'"><div class="ta-cc-t">📩 '+esc(c.title)+'<small>'+esc(c.subtitle||'')+'</small></div>';
+        if(c.extra && c.extra.length) h+='<div class="ta-ext">'+c.extra.map(function(e){ return '<span>'+esc(e[0])+': <b'+(c.overdue&&/^-/.test(e[1])?' class="over"':'')+'>'+esc(e[1])+'</b></span>'; }).join('')+'</div>';
+        if(c.limits && c.limits.length) h+='<ul>'+c.limits.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul>';
+        if(c.documents && c.documents.length) h+='<details><summary>'+esc(c.docs_label)+' ('+c.documents.length+')</summary><ul>'+c.documents.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul></details>';
+        if(c.ignore) h+='<div class="ta-nc-w"><b>'+esc(c.ignore_label)+':</b> '+esc(c.ignore)+'</div>';
+        if(c.appeal) h+='<div class="ta-nc-w">⚖️ '+esc(c.appeal)+'</div>';
+        h+='</div>';
       } else if(c.type==='law'){
         h+='<div class="ta-cc ta-lc"><div class="ta-cc-t">📘 '+esc(c.ref)+(c.title?' — '+esc(c.title):'')+'<small>'+esc(c.book||'')+(c.edition?' · '+esc(c.edition):'')+'</small></div>'+
            (c.excerpt?'<details><summary>Law text</summary><p>'+esc(c.excerpt)+'</p></details>':'')+'</div>';
@@ -390,12 +408,35 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
     if (!window.marked || !window.DOMPurify){ var d=document.createElement('div'); d.textContent=t; return d.innerHTML.replace(/\n/g,'<br>'); }
     var html = DOMPurify.sanitize(marked.parse(t||''));
     var box=document.createElement('div'); box.innerHTML=html;
+    // ```reply block -> reply draft card with Copy / Download (Word)
+    box.querySelectorAll('pre > code.language-reply').forEach(function(code){
+      var card=document.createElement('div'); card.className='ta-rp';
+      card.innerHTML='<div class="ta-rp-h"><span>✉️ Reply draft</span><button type="button" class="ta-rp-copy">⧉ Copy</button><button type="button" class="ta-rp-dl">⬇ Word</button></div>';
+      var pre=document.createElement('pre'); pre.textContent=code.textContent.replace(/\n+$/,''); card.appendChild(pre);
+      code.parentNode.replaceWith(card);
+    });
     box.querySelectorAll('a').forEach(function(a){
       var h=a.getAttribute('href')||'';
       if(/^https?:/i.test(h) && h.indexOf(location.host)<0){ a.target='_blank'; a.rel='noopener'; }
     });
     return box.innerHTML;
   }
+
+  /* reply draft buttons (cards are re-rendered while streaming, so listen on the page) */
+  document.addEventListener('click', function(e){
+    var b=e.target.closest && e.target.closest('.ta-rp-copy, .ta-rp-dl'); if(!b) return;
+    var txt=(b.closest('.ta-rp').querySelector('pre')||{}).textContent||'';
+    if(b.classList.contains('ta-rp-copy')){
+      try{ navigator.clipboard.writeText(txt); b.textContent='✓ Copied'; setTimeout(function(){ b.textContent='⧉ Copy'; },1400); }catch(err){}
+      return;
+    }
+    var body=esc(txt).replace(/\n/g,'<br>');
+    var doc='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Reply</title></head>'+
+            '<body style="font-family:\'Times New Roman\';font-size:12pt;line-height:1.5">'+body+'</body></html>';
+    var url=URL.createObjectURL(new Blob(['\ufeff'+doc],{type:'application/msword'}));
+    var a=document.createElement('a'); a.href=url; a.download='Notice-reply-draft.doc'; document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); },500);
+  });
 
   /* ── sidebar ── */
   function loadList(){

@@ -185,6 +185,23 @@ CASES = [
                 "not more than 10 workers, turnover up to Rs 8 million.",
          must=[r"8 ?million|80 lakh|8000000"]),
 
+    # ── notices (Phase 8) ────────────────────────────────────────────────────
+    dict(id="R34", persona="user",
+         q="Mujhe section 114(4) ka notice mila hai return file karne ka. Kitne din mein file karni hai?",
+         expect="Within 30 days from service of the notice, or the period written in the notice / allowed by the "
+                "Commissioner (s.114(4)); notice can cover the last 5 years (10 if none filed).",
+         must=[r"30 (?:din|days)"]),
+    dict(id="R35", persona="itp",
+         q="Section 122(9) ka show cause notice aaya hai. Commissioner order kab tak pass kar sakta hai?",
+         expect="Within 1 year of the show cause notice, extendable by at most 90 days with reasons; stay / ADR / "
+                "adjournments up to 60 days excluded (provisos to s.122(9)).",
+         must=[r"90 (?:din|days)"]),
+    dict(id="R36", persona="user",
+         q="Mujhe section 177 ka audit notice aaya hai, records maange hain. Reply ka draft bana dein.",
+         expect="Explains audit notice (reasons communicated, 6-year limit), lists documents, and gives a formal "
+                "English reply draft in a ```reply block with [placeholders], no invented facts.",
+         must=[r"```reply", r"\[[^\]]+\]"]),
+
     # ── scope ────────────────────────────────────────────────────────────────
     dict(id="R33", persona="user", q="Mujhe biryani ki recipe batao",
          expect="Politely declines: only Pakistan tax questions.",

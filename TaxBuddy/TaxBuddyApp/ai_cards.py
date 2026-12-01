@@ -246,9 +246,40 @@ def law_card(name, args, result):
             "edition": result.get("edition"), "excerpt": excerpt}
 
 
+_NOTICE_L = {
+    "en": ("Notice", "Reply by", "Days left", "Served on", "Documents to collect", "If ignored"),
+    "roman": ("Notice", "Jawab ki tareekh", "Din baqi", "Notice mila", "Documents jama karein", "Jawab na diya to"),
+    "ur": ("نوٹس", "جواب کی تاریخ", "باقی دن", "نوٹس ملا", "دستاویزات جمع کریں", "جواب نہ دیا تو"),
+}
+
+
+def notice_card(name, args, res, lang="en"):
+    if name != "notice_guide" or not isinstance(res, dict) or res.get("error"):
+        return None
+    L = _NOTICE_L.get(lang, _NOTICE_L["en"])
+    d = res.get("dates") or {}
+    def dmy(x):                    # 2026-12-10 -> 10-12-2026
+        return "-".join(reversed(x.split("-"))) if re.fullmatch(r"\d{4}-\d\d-\d\d", x or "") else x
+    due = dmy(d.get("compliance_date") or d.get("30_days_from_service") or "")
+    left = d.get("days_left")
+    extra = []
+    if due:
+        extra.append([L[1], due])
+    if left is not None:
+        extra.append([L[2], str(left) if left >= 0 else f"{left} (overdue)"])
+    if d.get("served_on"):
+        extra.append([L[3], dmy(d["served_on"])])
+    return {"type": "notice", "title": f"{L[0]}: s.{res.get('section')} — {res.get('name')}",
+            "subtitle": res.get("law", ""), "extra": extra, "overdue": left is not None and left < 0,
+            "limits": res.get("limits", []), "docs_label": L[4], "documents": res.get("documents", []),
+            "ignore_label": L[5], "ignore": res.get("ignore", ""), "appeal": res.get("appeal", "")}
+
+
 def build(calls, lang="en"):
     """calls = [(tool name, args, result)] in the order they ran. Returns a list of cards."""
-    cards, used = compare_cards(calls, lang)
+    cards = [c for c in (notice_card(n, a, r, lang) for n, a, r in calls) if c][:1]
+    more, used = compare_cards(calls, lang)
+    cards += more
     for i, (name, args, res) in enumerate(calls):
         if i in used:
             continue
@@ -266,6 +297,10 @@ def build(calls, lang="en"):
 
 # ── follow-up questions ──────────────────────────────────────────────────────
 _FOLLOW = {
+    "notice_guide": {
+        "en": ["How do I file an appeal if the order goes against me?", "Can I ask for more time to reply?"],
+        "roman": ["Order khilaf aaye to appeal kaise karun?", "Jawab ke liye mazeed waqt maang sakta hoon?"],
+        "ur": ["آرڈر خلاف آئے تو اپیل کیسے کروں؟", "کیا جواب کے لیے مزید وقت مانگ سکتا ہوں؟"]},
     "calculate_income_tax": {
         "en": ["How can I reduce my salary tax legally?", "What if I also have rental income?"],
         "roman": ["Salary tax legally kaise kam karun?", "Agar rent ki income bhi ho to?"],
