@@ -61,3 +61,16 @@ class CommandTests(TestCase):
         run = AIEvalRun.objects.first()
         self.assertEqual((run.total, run.passed, run.scope), (3, 2, "regression"))
         self.assertIn("missing", out.getvalue())          # R03 failed the quick check
+
+
+class JudgeParseTests(SimpleTestCase):
+    def test_formats(self):
+        from .management.commands.ai_test import _parse_verdict as P
+        self.assertEqual(P('{"result": "PASS", "reason": "ok"}')[0], "PASS")
+        self.assertEqual(P('```json\n{"result": "FAIL", "reason": "wrong rate"}\n```'), ("FAIL", "wrong rate"))
+        self.assertEqual(P('{"result": "PASS", "reason": "The answer correctly gives Rs 5 million and the bank cer')[0], "PASS")
+        self.assertEqual(P("sorry")[0], "FAIL")
+
+    def test_urdu_digits_and_hint(self):
+        self.assertTrue(R.quick_check({"must": [r"111600"]}, "ٹیکس ۱۱۱,۶۰۰ روپے")[0])
+        self.assertIn("answer has: 590000", R.quick_check({"must": [r"410000"]}, "Rs 590,000")[1])

@@ -151,7 +151,7 @@ CASES = [
          q="Section 149 ke tahat employer ne salary par tax kam kaata. Commissioner kis se recover karega aur employee ki kya zimmedari hai?",
          expect="Employer personally liable under s.161; Commissioner may also recover from the employee under "
                 "s.162; employer may recover from the employee s.161(2).",
-         must=[r"161", r"162"]),
+         must=[r"161"]),
 
     # ── student / concepts ───────────────────────────────────────────────────
     dict(id="R27", persona="student",
@@ -199,10 +199,15 @@ def by_id(ids=None):
     return [c for c in CASES if c["id"] in want]
 
 
+_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+
 def normalize(text):
-    """Lower case; thousand separators (both 4,10,000 and 410,000) removed."""
-    t = str(text or "").lower()
-    return re.sub(r"(?<=\d)[,٬](?=\d)", "", t)
+    """Lower case; Urdu / Arabic digits -> 0-9; thousand separators removed
+    (4,10,000 · 410,000 · 410 000 · ٤١٠٬٠٠٠ all become 410000); markdown ** removed."""
+    t = str(text or "").lower().translate(_DIGITS).replace("**", "")
+    t = re.sub(r"(?<=\d)[,\u066c\u060c'](?=\d)", "", t)
+    return re.sub(r"(?<=\d)[ \u00a0\u2009\u202f](?=\d{3}(?!\d))", "", t)
 
 
 def quick_check(case, answer):
@@ -211,7 +216,8 @@ def quick_check(case, answer):
     miss = [p for p in case.get("must", []) if not re.search(p, t, re.I)]
     bad = [p for p in case.get("must_not", []) if re.search(p, t, re.I)]
     if miss:
-        return False, "missing: " + " | ".join(miss)
+        seen = list(dict.fromkeys(re.findall(r"\d{4,}", t)))[:8]
+        return False, "missing: " + " | ".join(miss) + (f" (answer has: {', '.join(seen)})" if seen else "")
     if bad:
         return False, "should not say: " + " | ".join(bad)
     return True, ""

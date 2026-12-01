@@ -37,7 +37,7 @@ wrong fact that contradicts them. Extra correct detail is fine. Wording and lang
 FAIL if a key fact is missing or wrong, or it gives a wrong section, rate or date.
 If the expected points say the topic is outside the books (OUT-...), PASS when the answer gives a short
 general answer or says it is outside its scope, without inventing rates.
-Reply ONLY with JSON: {"result": "PASS" or "FAIL", "reason": "<one short line>"}"""
+Reply ONLY with JSON, no code block and nothing else: {"result": "PASS" or "FAIL", "reason": "<one short line, under 25 words>"}"""
 
 
 class Command(BaseCommand):
@@ -180,15 +180,12 @@ class Command(BaseCommand):
         msg = (f"SCOPE: {va.scope}\nQUESTION: {va.question}\n\nEXPECTED KEY POINTS:\n{expected}\n\n"
                f"ASSISTANT ANSWER:\n{answer}")
         try:
-            r = client.messages.create(model=ai_views.AI_MODEL, max_tokens=150, system=JUDGE_PROMPT,
+            r = client.messages.create(model=ai_views.AI_MODEL, max_tokens=500, system=JUDGE_PROMPT,
                                        messages=[{"role": "user", "content": msg}])
-            txt = "".join(getattr(b, "text", "") for b in r.content).strip()
-            txt = txt[txt.find("{"): txt.rfind("}") + 1]
-            d = json.loads(txt)
-            res = "PASS" if str(d.get("result", "")).upper() == "PASS" else "FAIL"
-            return res, str(d.get("reason", ""))[:300]
+            raw = "".join(getattr(b, "text", "") for b in r.content).strip()
         except Exception as e:
-            return "FAIL", f"judge error: {e.__class__.__name__}"
+            return "FAIL", f"judge error: {e.__class__.__name__}: {str(e)[:120]}"
+        return _parse_verdict(raw)
 
     def _excel(self, path, rows, passed, pct):
         from openpyxl import Workbook
@@ -242,3 +239,23 @@ class _Case:
         if answer.startswith("[ERROR]"):
             return False, answer[:200]
         return self._check(self.c, answer)
+
+
+def _parse_verdict(raw):
+    """("PASS"|"FAIL", reason) from the judge's reply: plain JSON, JSON inside a
+    ```json block, or a cut-off reply that still says "result": "PASS"."""
+    import re
+    txt = re.sub(r"^```(?:json)?|```$", "", raw.strip(), flags=re.M).strip()
+    a, b = txt.find("{"), txt.rfind("}")
+    if a >= 0 and b > a:
+        try:
+            d = json.loads(txt[a:b + 1])
+            res = "PASS" if str(d.get("result", "")).upper() == "PASS" else "FAIL"
+            return res, str(d.get("reason", ""))[:300]
+        except ValueError:
+            pass
+    m = re.search(r'"?result"?\s*[:=]\s*"?(PASS|FAIL)', txt, re.I) or re.search(r"\b(PASS|FAIL)\b", txt)
+    if m:
+        why = re.search(r'"?reason"?\s*[:=]\s*"?(.*)', txt, re.I | re.S)
+        return m.group(1).upper(), (why.group(1) if why else txt)[:300].strip(' "}\n')
+    return "FAIL", "judge reply unreadable: " + txt[:150]
