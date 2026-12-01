@@ -71,32 +71,39 @@ class Tracker:
     """Collects what the model was allowed to cite during one answer."""
 
     def __init__(self, earlier_answers=(), question=""):
+        # allowed = may be mentioned; read = its text was actually retrieved (or it is a
+        # settled point / calculator basis / an earlier checked answer) — only `read`
+        # sections may stand in the Reference line.
         self.allowed = set(SETTLED)   # (book, number)
+        self.read = set(SETTLED)
         for t in earlier_answers or ():
             for book, num, _u, _l in extract(t):
                 self.allowed.add((book, num))
+                self.read.add((book, num))
         # a section the user named in the question may be repeated back, if it exists
         for book, num, _u, _l in extract(question or ""):
             if num in set(law_search.sections_in(book) or ()):
                 self.allowed.add((book, num))
 
-    def _add(self, book, num):
+    def _add(self, book, num, read=False):
         num = law_search._norm(num)
         if num:
             self.allowed.add((book or "ito", num))
+            if read:
+                self.read.add((book or "ito", num))
 
     def add_tool(self, name, args, result):
         args = args or {}
         if not isinstance(result, dict) or result.get("error"):
             return
         if name == "get_law_section":
-            self._add(args.get("book"), result.get("section") or args.get("number"))
+            self._add(args.get("book"), result.get("section") or args.get("number"), read=True)
             for book, num, _u, _l in extract(_flat(result.get("text", ""))):     # sections it refers to
                 self._add(args.get("book") if book == "ito" else book, num)
         elif name == "search_law":
             for r in result.get("results") or []:
                 if r.get("section"):
-                    self._add(r.get("book_key"), r["section"])
+                    self._add(r.get("book_key"), r["section"], read=True)
                 for book, num, _u, _l in extract(_flat(r.get("text", ""))):     # sections the passage itself names
                     self._add(r.get("book_key") if book == "ito" else book, num)
         elif name == "get_law_schedule":
@@ -106,20 +113,25 @@ class Tracker:
             for r in result.get("results") or []:
                 if r.get("match_score", 0) >= 0.35:
                     for book, num, _u, _l in extract(" ".join(str(r.get(k, "")) for k in ("section", "answer"))):
-                        self._add(book, num)
+                        self._add(book, num, read=True)
         else:
-            # calculators: every section named anywhere in the result (law, working,
-            # tax_nature, notes); rate-card rows ("section": "236C")
+            # calculators (rules checked against the law when they were written): every
+            # section named in the result; rate-card rows ("section": "236C").
+            # notice_guide / update_case_facts are guidance, not statute text: mention only.
             import json
+            read = name not in ("notice_guide", "update_case_facts")
             for book, num, _u, _l in extract(json.dumps(result, default=str, ensure_ascii=False).replace("\\n", "\n")):
-                self._add(book, num)
+                self._add(book, num, read)
             for row in result.get("results") or result.get("rows") or []:
                 if isinstance(row, dict) and row.get("section"):
                     for book, num, _u, _l in extract("s." + str(row["section"])):
-                        self._add(book, num)
+                        self._add(book, num, read)
             if result.get("section"):
                 for book, num, _u, _l in extract("s." + str(result["section"])):
-                    self._add(book, num)
+                    self._add(book, num, read)
+
+    def is_read(self, book, num):
+        return (book, num) in self.read or any(n == num for _b, n in self.read)
 
     def is_allowed(self, book, num):
         if (book, num) in self.allowed:
@@ -138,21 +150,26 @@ def _exists(book, num):
 def check(answer, tracker):
     """Return (clean_answer, bad) where bad = [(book, number, exists)]."""
     refs = extract(answer)
+    ref_refs = set()
+    for ln in answer.splitlines():
+        if re.match(r"^\s*\**\s*Reference", ln, re.I):
+            ref_refs |= {(b, n) for b, n, _u, _l in extract(ln)}
     bad, seen = [], set()
     for book, num, _unit, _line in refs:
-        if (book, num) in seen or tracker.is_allowed(book, num):
+        if (book, num) in seen:
+            continue
+        in_ref = (book, num) in ref_refs
+        if tracker.is_read(book, num) or (not in_ref and tracker.is_allowed(book, num)):
             continue
         seen.add((book, num))
         bad.append((book, num, _exists(book, num)))
     if not bad:
         return answer, []
-    # Only a section that does not exist, or one put in the Reference line without being
-    # read, is removed and flagged to the user. A real section merely mentioned in the
-    # text (s.236C, s.75A) stays as it is; it is still returned in `bad` for the report.
-    ref_nums = set()
-    for ln in answer.splitlines():
-        if re.match(r"^\s*\**\s*Reference", ln, re.I):
-            ref_nums |= {n for _b, n, _u, _l in extract(ln)}
+    # Flagged to the user: a section that does not exist, or one in the Reference line
+    # whose text was not retrieved in this answer (a Reference means "checked").
+    # A real section merely mentioned in the text (s.236C, s.75A) stays as it is; it is
+    # still returned in `bad` for the report.
+    ref_nums = {n for _b, n in ref_refs}
     loud = [b for b in bad if not b[2] or b[1] in ref_nums]
     if not loud:
         return answer, bad

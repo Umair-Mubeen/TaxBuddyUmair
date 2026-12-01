@@ -1,0 +1,109 @@
+"""
+python manage.py ai_selfcheck
+
+Checks, without any AI call, that the data the AI calculates from matches the law:
+  1. The database slab tables (TaxBracket = salary, Business_AOP_Slab = clause (1))
+     for every year in tax_rates_verified.py, row by row: band limits, rate, fixed tax.
+  2. The law books load and key provisions are present (154A, Tenth Schedule rule 1,
+     s.113 carry-forward, s.169(2), Division IVA rates, Division VIII).
+  3. Each verified table is continuous (the fixed tax of a band = tax at the top of
+     the band before it), so a typo in the table itself is caught.
+
+Run it after editing slab tables in admin and after every deploy.
+"""
+from django.core.management.base import BaseCommand
+
+from TaxBuddyApp import law_search, tax_engine, tax_rates_verified as V
+
+
+def _continuous(rows):
+    bad = []
+    for prev, cur in zip(rows, rows[1:]):
+        lo, hi, rate, base_income, base_tax = prev
+        top = hi if hi is not None else lo
+        expect = round(base_tax + (top - base_income) * rate) if rate else base_tax
+        if abs(expect - cur[4]) > 1:
+            bad.append(f"band from {cur[0]:,}: fixed tax {cur[4]:,} but {expect:,} by the previous band")
+    return bad
+
+
+def compare(kind, year, db_rows):
+    """List of differences between the database rows and the verified table."""
+    verified, src = V.table(kind, year)
+    if verified is None:
+        return None, src
+    out = []
+    if len(db_rows) != len(verified):
+        out.append(f"{len(db_rows)} rows in the database, {len(verified)} in the law")
+    for i, (d, v) in enumerate(zip(db_rows, verified), 1):
+        dlo, dhi, drate, dbase, dtax = d
+        vlo, vhi, vrate, vbase, vtax = v
+        if (dhi or 0) != (vhi or 0) or abs(drate - vrate) > 1e-9 or abs(dtax - vtax) > 1 or abs(dbase - vbase) > 1:
+            out.append(f"row {i}: database {dlo:,.0f}-{(dhi or 0):,.0f} {drate * 100:g}% fixed {dtax:,.0f} on "
+                       f"{dbase:,.0f} | law {vlo:,}-{(vhi or 0):,} {vrate * 100:g}% fixed {vtax:,} on {vbase:,}")
+    return out, src
+
+
+class Command(BaseCommand):
+    help = "Check slab tables and law books used by TaxBuddy Umair AI"
+
+    def handle(self, *a, **o):
+        problems = 0
+        self.stdout.write("1. Slab tables in the database vs the Ordinance")
+        for kind, model_kind in (("salary", "salary"), ("business", "business")):
+            for year in V.years(kind):
+                try:
+                    from TaxBuddyApp.models import Business_AOP_Slab, TaxBracket
+                    model = TaxBracket if kind == "salary" else Business_AOP_Slab
+                    rows = [(float(s.income_min), float(s.income_max) if s.income_max is not None else None,
+                             float(s.rate), float(s.base_income), float(s.base_tax))
+                            for s in model.objects.filter(year=year).order_by("income_min")]
+                except Exception as e:
+                    self.stdout.write(f"   {kind} {year}: database not readable ({e.__class__.__name__})")
+                    problems += 1
+                    continue
+                if not rows:
+                    self.stdout.write(f"   {kind} {year}: no rows in the database (the AI uses the verified table)")
+                    continue
+                diff, src = compare(kind, year, rows)
+                if diff:
+                    problems += 1
+                    self.stdout.write(self.style.ERROR(f"   ✗ {kind} {year} differs from the law ({src}):"))
+                    for d in diff:
+                        self.stdout.write(f"       {d}")
+                else:
+                    self.stdout.write(self.style.SUCCESS(f"   ✓ {kind} {year}"))
+        for y in V.NOT_IN_TEXT:
+            self.stdout.write(f"   · {y}: not verifiable from the bundled Ordinance text")
+
+        self.stdout.write("2. Verified tables are continuous")
+        for kind in ("salary", "business"):
+            for year in V.years(kind):
+                bad = _continuous(V.table(kind, year)[0])
+                problems += bool(bad)
+                self.stdout.write(("   ✗ " if bad else "   ✓ ") + f"{kind} {year}" + (": " + "; ".join(bad) if bad else ""))
+
+        self.stdout.write("3. Key provisions in the law books")
+        checks = [
+            ("ito", "154A", "no credit for foreign taxes paid"),
+            ("ito", "154A", "opts not to be subject to final taxation"),
+            ("ito", "113", "two] tax years"),
+            ("ito", "169", "shall not be chargeable to tax under any head"),
+            ("ito", "100BA", "Tenth Schedule"),
+        ]
+        for book, sec, words in checks:
+            t = " ".join(((law_search.get_section(book, sec) or {}).get("text") or "").split())
+            ok = words.lower() in t.lower()
+            problems += not ok
+            self.stdout.write(("   ✓ " if ok else "   ✗ ") + f"{book} s.{sec}: “{words}”")
+        sched = [("Tenth", None, None, "increased by hundred percent"),
+                 ("First", "III", "IVA", "0.25% of proceeds"),
+                 ("First", "I", "VIII", "acquired on or")]
+        for sch, part, div, words in sched:
+            t = " ".join(((law_search.get_schedule("ito", sch, part, division=div) or {}).get("text") or "").split())
+            ok = words.lower() in t.lower()
+            problems += not ok
+            self.stdout.write(("   ✓ " if ok else "   ✗ ") + f"{sch} Schedule {part or ''} {div or ''}: “{words}”")
+
+        self.stdout.write(self.style.SUCCESS("\nAll checks passed.") if not problems
+                          else self.style.ERROR(f"\n{problems} problem(s) found."))

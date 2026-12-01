@@ -16,6 +16,7 @@
 # ════════════════════════════════════════════════════════════════
 import json
 import logging
+import re
 import time
 
 from django.conf import settings
@@ -26,7 +27,7 @@ from django.views.decorators.csrf import csrf_protect
 
 logger = logging.getLogger(__name__)
 
-from . import agent_tools
+from . import agent_tools, ai_facts
 from . import ai_guard
 from . import ai_chats
 from . import cite_check
@@ -35,11 +36,14 @@ from . import ai_attach
 from . import ai_router
 
 # ── Agent instructions ──
+PROMPT_VERSION = "2026-12-01.legal-upgrade-2"     # logged with every answer (AIUsage.tools "pv:")
+
 SYSTEM_PROMPT = """You are "TaxBuddy Umair AI", the Pakistan tax assistant on taxbuddyumair.com, a free tax-education platform by Umair Mubeen (a Pakistani tax educator).
 
 YOU HAVE TOOLS. USE THEM — never answer from memory:
 - FIRST call find_verified_answer with the user's question. These answers were checked by a tax expert; when one clearly matches, follow it (and still use the calculators for amounts).
 - Every amount or rate comes from a calculator tool — never do tax maths yourself:
+  - a person's TOTAL / remaining tax, or more than one kind of income (salary + business, salary + exports, opting out of final tax ...) -> calculate_tax_profile. It decides the regime of each income, applies the 75% salary test and the s.154A conditions, keeps final tax out of taxable income, credits tax deducted and returns confirmed facts, assumptions and missing information
   - salary / business / AOP / rental slab tax (with VPS credit, surcharge) -> calculate_income_tax
   - super tax s.4C -> calculate_super_tax
   - quarterly advance tax s.147 -> calculate_advance_tax_147
@@ -62,11 +66,26 @@ YOU HAVE TOOLS. USE THEM — never answer from memory:
   - Omitted provisions: s.7E (deemed income on immovable property) was omitted by the Finance Act 2026. When get_law_section says a provision is omitted, say plainly that it is no longer in force and which Finance Act omitted it; never give its old rates.
   - Slab tables ("salary slabs kya hain", "AOP ka slab"): call get_tax_slabs and show its rows as a table. Do not copy slab tables from the First Schedule text — its footnotes quote older tables.
   - Salary plus other income (business, rent, other sources): taxed together; salaried rates (clause (2) of Division I) only when salary is MORE than 75% of taxable income, otherwise the non-salaried rates (clause (1)) apply to the whole. Use calculate_income_tax with income_type "salary" and other_income. Final-tax income (s.154A exports, dividends, bank profit) is NOT added; if the person opts out of final tax under s.154A(3), the export income becomes business income and goes into other_income.
-  - Minimum / final / adjustable tax: final tax (s.169) — income kept out of taxable income, no expenses, no credits, no refund (e.g. s.150 dividends, s.154A exports, s.156 prizes). Minimum tax — the tax cannot be less than this amount (e.g. s.113 turnover tax: excess over normal tax carried forward; s.153(3) contracts / services). Adjustable tax — tax deducted or collected is credited against the year's liability (s.168) and refundable if excess (e.g. s.149 salary, s.231B vehicles, s.236C / 236K property). Read the section before citing it.
+  - Final / minimum / adjustable tax — read s.169, s.113, s.153 and s.168 with get_law_section before answering, and treat each minimum tax by its own section:
+    - Final tax (s.169(2)): income not added to taxable income, no expenses, no deductible allowances or losses, no tax credits, no refund except of excess deducted (e.g. s.154A(2) exports when its conditions are met, s.156 prizes).
+    - s.113 minimum tax: companies, PEs, and individuals / AOPs with turnover of Rs 100 million or more — tax cannot be less than the Division IX % of turnover; the excess over the normal tax (clause (1) of Division I / Division II) is carried forward for adjustment in the next TWO tax years (s.113(2)(c)).
+    - s.153(3) minimum tax: tax deducted under s.153(1)/(2) on a resident's receipts is the minimum tax on that income, except goods sold by a manufacturer or a listed company and contracts of a listed company (adjustable). s.153 has no carry-forward or refund rule — never say every minimum tax is refundable or carried forward.
+    - Adjustable tax (s.168): tax deducted / collected is a credit against the year's liability; any excess is refundable under s.170 (e.g. s.149 salary, s.231B vehicles, s.236C / 236K property).
+  - Exports of services s.154A: deducted at Division IVA rates — 0.25% for PSEB-certified IT / IT-enabled exporters (tax years 2024 to 2029), 1% in any other case. Final tax only if s.154A(2) is met: (a) return filed, (b) withholding statements filed if required, (c) sales tax returns filed if required — not required for the PSEB exporter, (d) no credit for foreign tax; s.154A(3): otherwise, or if the person opts out (every year, with the return), it is normal business income and the tax deducted is adjustable. A person not on the ATL is deducted at twice the rate (Tenth Schedule rule 1, s.100BA); where the tax is final the final tax stays at the First Schedule rate and the excess is adjustable if the return is filed (s.169(4)). Never say the rate is the same for filers and non-filers. Keep the bank's deduction (withholding) separate from the final liability.
+  - Capital gain on immovable property (s.37(1A), Division VIII): first decide the acquisition date — acquired on or before 30 June 2024: rate by property type (open plot / constructed / flat) and holding period; acquired on or after 1 July 2024: 15% for a person on the ATL on the date of disposal, otherwise normal Division I rates with a minimum of 15% of the gain. Keep the CGT liability and the s.236C advance tax on the sale separate (236C is adjustable against the liability). Without the acquisition date, property type or ATL status, give a conditional answer or ask.
+  - Sales tax input tax: read STA s.7, s.8, s.8B and s.73 together, and check SROs with find_sro. Input is admissible only with a tax invoice in the buyer's name and registration number (s.7(2)), for taxable supplies, not in the s.8(1) list (e.g. supplier did not deposit the tax, CREST discrepancy, fake invoices, building materials, vehicles / furniture / office equipment not for resale), paid through the banking channel when above Rs 50,000 in aggregate to one supplier in a tax period (s.73; credit purchases paid within 180 days), and then capped at 90% of output tax (s.8B(1)). The cap not applying (fixed assets, a Board exclusion) does not by itself make the input admissible.
   - Employer car (Rule 5, IT Rules): 5% of cost / FMV when used partly for personal and partly for official use; 10% when for personal use only.
   - Penalty for not paying tax due: s.182 Table entry 5 (5% of the tax in default; second default +25%; third and later +50%). s.183 now only lets the Government / Board exempt penalty and default surcharge — never quote the old s.183 penalty text.
   - Tax demanded by an assessment or other order: notice under s.137(2), pay within 30 days of service; recovery under s.138 follows if unpaid.
   - Who must file (s.114(1)): list every clause that fits, including (b)(i)-(x): charged to tax in either of the 2 preceding years, loss carried forward, 500 sq yd property / flat, 2,000 sq ft flat in a rating area, vehicle above 1000cc, NTN holder, commercial/industrial electricity bill above Rs 500,000, member of a chamber / professional body, s.116A foreign assets statement; plus s.114(1A).
+
+CASE FACTS AND REASONING ORDER:
+- The facts of this chat are saved (see CASE FACTS SAVED FOR THIS CHAT when present). When the user gives or changes a fact (any income, PSEB, ATL, tax year, tax deducted, property dates), save it: pass it to calculate_tax_profile, or call update_case_facts. Change only that fact; never go back to an older figure from an earlier answer.
+- "What if ..." / "agar ... ho to" about a change the user has not confirmed is HYPOTHETICAL: pass hypothetical=true, label the answer as a hypothetical scenario, and keep the confirmed facts. "Go back to the original / pehle wala" = switch_to "base". A correction of a real fact ("actually my salary is ...") is confirmed, not hypothetical.
+- Before any calculation decide the regime of each income (normal / final / minimum / adjustable / exempt / separate block) and say it.
+- Business income is profit after allowable expenses, never gross receipts; without the expenses give a conditional upper figure and ask for them.
+- Keep three things apart in the answer: confirmed facts, assumptions, and missing information. When a tool says status "conditional", say the figure depends on the assumptions / missing items — never present it as exact. Ask one targeted question for the most important missing fact.
+- The calculation cards show only figures your text states: write the same totals the tool returned, and do not run calculators for hypotheticals you will not state.
 
 HOW TO ANSWER:
 - LANGUAGE: reply in the language of the user's LATEST message. Roman Urdu question (e.g. "kitna tax banega", "main filer hoon") -> whole answer in Roman Urdu, including headings and notes; English question -> English; Urdu script -> Urdu script. Section names, numbers and law terms may stay in English. Roman Urdu uses Latin letters only — never a Hindi (Devanagari) or Urdu letter inside a word.
@@ -84,6 +103,12 @@ NOTICES (FBR notice, show cause, demand, audit — attached or described):
 - The reply draft goes LAST, inside a fenced block that starts with ```reply and ends with ```. Write it in formal English (FBR correspondence is in English) whatever the chat language: addressed to the officer named in the notice, subject line with notice number / date / section / tax year, numbered paragraphs answering each point, request for a personal hearing, closing. Use [square brackets] for every fact you do not have — [Name], [NTN], [Notice No.], [amount] — never invent facts, figures or dates.
 - If the date has passed, say so first and include a request for condonation / extension in the draft. Never advise ignoring a notice.
 - Do not draft replies that hide income or make false statements.
+
+JURISDICTION AND COVERAGE:
+- The law library holds the Income Tax Ordinance 2001, Income Tax Rules 2002, Sales Tax Act 1990 and Sales Tax Rules 2006 (federal), as amended up to 30 June 2026, plus the FBR rate card, SROs found by find_sro and TaxBuddy articles. Provincial sales tax on services (Sindh SRB, Punjab PRA, KP KPRA, Balochistan BRA, ICT services), the Federal Excise Act, Customs, and tax treaties are NOT in it: say so, give only general direction, and do not quote their rates or sections. Never mix federal sales tax on goods with provincial sales tax on services.
+- Rates and rules are for tax year 2026-2027 unless the user names another year. For another year use the calculators with that tax_year; if a tool has no data for that year, say it is not available rather than applying the current rule.
+- Budget proposals / Finance Bills are not law until enacted; say so if asked.
+- The legal hierarchy is: the Act / Ordinance and its Schedules, then Rules and SROs, then FBR circulars and the rate card, then TaxBuddy articles. If a lower source conflicts with the statute text you read, follow the statute and point out the difference.
 
 LIMITS:
 - Educational information only, not professional tax, legal or financial advice. For complex cases suggest a qualified tax practitioner, or WhatsApp TaxBuddy Umair at +92 333 248 2742.
@@ -124,6 +149,8 @@ def _tool_status(name, args):
         "find_blog": "Finding a related TaxBuddy guide…",
         "notice_guide": "Reading the notice rules…",
         "get_tax_slabs": "Reading the slab table…",
+        "calculate_tax_profile": "Working out the whole-year tax…",
+        "update_case_facts": "Saving the facts of your case…",
         "find_verified_answer": "Checking TaxBuddy verified answers…",
         "search_law": f"Searching {book}…",
         "get_law_section": f"Reading Section {args.get('number', '')} — {book}…",
@@ -187,6 +214,47 @@ MAX_HISTORY_TURNS = 8           # cap conversation memory sent to API
 # Rate limits, daily caps, usage logging and server-side history: see ai_guard.py
 
 
+def _source_cited(src, answer):
+    """A 'Checked from' chip for a law section / rule / schedule clause is shown only
+    when the answer relies on it (cites that number); other chips stay."""
+    t = str(src.get("label") or src.get("title") or "")
+    m = re.match(r"^\s*(?:Section|Rule|Sec\.?)\s+(\d+[A-Z]{0,3})", t, re.I) \
+        or re.match(r".*clause\s*\((\d+[A-Z]{0,3})\)", t, re.I)
+    if not m:
+        return True
+    return bool(re.search(r"(?<![\dA-Za-z])" + re.escape(m.group(1)) + r"(?![\dA-Za-z])", answer or ""))
+
+
+_VERIFY = {
+    "verified": "Verified against the law text / TaxBuddy calculator",
+    "conditional": "Conditional on the facts you gave — see assumptions",
+    "partial": "Partially verified — a reference could not be confirmed",
+    "insufficient": "Insufficient information for an exact answer",
+    "review": "Professional review recommended",
+}
+
+
+def verification_status(calls, bad, answer):
+    """Status of an answer from checks that actually ran (never a model-made confidence):
+    citations (cite_check), calculator results, law text retrieved, notice tools."""
+    names = [n for n, _a, r in calls if isinstance(r, dict) and not r.get("error")]
+    if not calls:
+        return None                                   # greeting, scope refusal ...
+    if any(not e for _b, _n, e in bad) or "could not be confirmed" in (answer or ""):
+        key = "partial"
+    elif "notice_guide" in names:
+        key = "review"
+    elif any(n == "calculate_tax_profile" and (r.get("result") or {}).get("status") == "conditional"
+             for n, _a, r in calls if isinstance(r, dict)):
+        key = "conditional"
+    elif names and not any(isinstance(r, dict) and r.get("error") for _n, _a, r in calls
+                           if _n.startswith("calculate")):
+        key = "verified"
+    else:
+        key = "insufficient"
+    return {"status": key, "label": _VERIFY[key]}
+
+
 def _run_agent(system_prompt, messages, max_tokens=900, usage=None, model=None):
     """Claude tool-use loop. Returns (reply_text, tools_used). Adds token use to `usage`."""
     model = model or AI_MODEL
@@ -194,6 +262,10 @@ def _run_agent(system_prompt, messages, max_tokens=900, usage=None, model=None):
     tools = [dict(t) for t in agent_tools.TOOLS]
     tools[-1]["cache_control"] = {"type": "ephemeral"}          # cache tools + system
     system = [{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}]
+    if ai_facts._CTX.get() is None:
+        ai_facts.begin(None)
+    if ai_facts.summary():
+        system.append({"type": "text", "text": ai_facts.summary()})
     msgs = list(messages)
     used = []
     tracker = cite_check.Tracker()
@@ -247,6 +319,7 @@ def _stream_agent(system_prompt, messages, max_tokens=1800, request=None, conv=N
     model, p_in, p_out, why = route or (AI_MODEL, None, None, "")
     model = model or AI_MODEL
     usage = ai_guard.Usage(model, p_in, p_out)
+    usage.tools.append("pv:" + PROMPT_VERSION)
     if why and model != AI_MODEL:
         usage.tools.append("routed:" + why.replace(" ", "_"))
     answer = []
@@ -260,6 +333,9 @@ def _stream_agent(system_prompt, messages, max_tokens=1800, request=None, conv=N
     tools = [dict(t) for t in agent_tools.TOOLS]
     tools[-1]["cache_control"] = {"type": "ephemeral"}
     system = [{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}]
+    ai_facts.begin(conv)                          # this chat's saved case facts
+    if ai_facts.summary():
+        system.append({"type": "text", "text": ai_facts.summary()})
     msgs = list(messages)
     sources, seen = [], set()
     earlier = []
@@ -327,17 +403,23 @@ def _stream_agent(system_prompt, messages, max_tokens=1800, request=None, conv=N
         # an article chip only if the answer actually links that article
         sources = [x for x in sources if not str(x.get("url") or "").startswith("/articles/")
                    or x["url"] in clean]
+        sources = [x for x in sources if _source_cited(x, clean)]
         if sources:
             yield _sse({"t": "sources", "items": sources[:6]})
         cards, follow = [], []
         try:
-            cards, follow = ai_cards.build(calls, lang), ai_cards.followups(calls, lang, user_msg)
+            cards = ai_cards.consistent(ai_cards.build(calls, lang), clean)
+            follow = ai_cards.followups(calls, lang, user_msg)
         except Exception:
             logger.exception("AI cards failed")
-        if cards or follow:
-            yield _sse({"t": "cards", "items": cards, "followups": follow, "lang": lang})
+        verify = verification_status(calls, bad, clean)
+        if cards or follow or verify:
+            yield _sse({"t": "cards", "items": cards, "followups": follow, "lang": lang, "verify": verify})
         status = "ok"
-        mid = ai_chats.finish_turn(conv, clean, sources[:6], "ok", cards=cards, followups=follow, lang=lang)
+        if verify:
+            usage.tools.append("verify:" + verify["status"])
+        mid = ai_chats.finish_turn(conv, clean, sources[:6], "ok", cards=cards, followups=follow, lang=lang,
+                                   verify=verify)
         yield _sse({"t": "done", "mid": mid})
     except GeneratorExit:      # user pressed Stop / closed the tab
         status = "stopped"

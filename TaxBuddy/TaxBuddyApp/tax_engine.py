@@ -16,7 +16,9 @@ reads the site's own slab tables, so the AI and the calculator pages agree.
 
 No Django import at module level: the pure functions can be unit-tested alone.
 """
+import re
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 
 CURRENT_TAX_YEAR = "2026-2027"
 SURCHARGE_THRESHOLD = 10_000_000
@@ -41,9 +43,35 @@ class EngineError(ValueError):
 
 
 # ───────────────────────── helpers ─────────────────────────
+_UNITS = {"k": 1e3, "thousand": 1e3, "hazar": 1e3, "hazaar": 1e3, "lakh": 1e5, "lac": 1e5, "lacs": 1e5,
+          "lakhs": 1e5, "laakh": 1e5, "m": 1e6, "mn": 1e6, "million": 1e6, "crore": 1e7, "cr": 1e7,
+          "crores": 1e7, "karor": 1e7, "arab": 1e9, "billion": 1e9, "bn": 1e9}
+
+
+def parse_amount(value):
+    """Pakistani amounts → number: '2.4 lakh', '1.5 crore', '500k', 'Rs. 2,400,000/-',
+    '2 million', '24,00,000'. Raises ValueError if it is not an amount."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    t = str(value or "").lower().replace(",", "").replace("/-", "").strip()
+    t = re.sub(r"^(?:pkr|rs\.?|rupees?)\s*", "", t).strip()
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([a-z]+)?(?:\s*(?:rupees?|rs|pkr))?", t)
+    if not m:
+        raise ValueError(value)
+    unit = m.group(2)
+    if unit and unit not in _UNITS:
+        raise ValueError(value)
+    return float(m.group(1)) * (_UNITS[unit] if unit else 1)
+
+
+def rupees(x):
+    """Round to the nearest rupee, halves up (Python's round() would round 0.5 to even)."""
+    return int(Decimal(str(x)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
 def _num(value, name, allow_zero=True):
     try:
-        v = float(str(value).replace(",", "").strip())
+        v = parse_amount(value)
     except (TypeError, ValueError):
         raise EngineError(f"{name} must be a number.")
     if v < 0 or (v == 0 and not allow_zero):
@@ -133,7 +161,8 @@ def slab_tax(income, slabs):
             return 0, None
         pick = lower[-1]
     lo, hi, rate, base_income, base_tax = pick
-    tax = 0 if rate == 0 else round(base_tax + (income - base_income) * rate)
+    tax = 0 if rate == 0 else rupees(Decimal(str(base_tax)) + (Decimal(str(income)) - Decimal(str(base_income)))
+                                     * Decimal(str(rate)))
     return tax, pick
 
 
@@ -153,6 +182,10 @@ def _load_slabs(income_type, tax_year):
              "rental": Business_AOP_Slab}[income_type]
     rows = list(model.objects.filter(year=tax_year).order_by("income_min"))
     if not rows:
+        from . import tax_rates_verified
+        verified, _src = tax_rates_verified.table(income_type, tax_year)
+        if verified:                   # statute table checked against the Ordinance text
+            return list(verified)
         years = sorted(set(model.objects.values_list("year", flat=True)))
         raise EngineError(f"No {income_type} slabs saved for {tax_year}. Years available: {', '.join(years)}.")
     return [(float(s.income_min), float(s.income_max) if s.income_max is not None else None,

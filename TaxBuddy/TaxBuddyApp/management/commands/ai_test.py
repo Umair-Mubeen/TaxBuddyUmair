@@ -139,6 +139,8 @@ class Command(BaseCommand):
     def _ask(self, turns, usage, model):
         """Ask one question, or a follow-up chat (several questions): returns the last answer."""
         msgs, used_all, answer = [], [], ""
+        from TaxBuddyApp import ai_facts
+        ai_facts.begin(None)                     # each case starts with no saved facts
         try:
             for q in turns:
                 msgs.append({"role": "user", "content": q})

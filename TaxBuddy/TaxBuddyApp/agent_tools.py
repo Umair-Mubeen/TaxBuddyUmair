@@ -12,7 +12,7 @@ import re
 
 from django.db.models import Q
 
-from . import ai_notice, law_search, tax_engine
+from . import ai_facts, ai_notice, law_search, tax_engine, tax_profile
 from .models import ATLRecord, Blog, Instrument, WHTRate
 
 DEFAULT_YEAR = "2026-2027"
@@ -244,6 +244,10 @@ def search_law(query, book=None):
 def get_law_section(book, number, focus=None):
     res = law_search.get_section(book, number, focus=focus)
     if res:
+        rel = RELATED.get((book, str(res.get("section") or number).upper()))
+        if rel:
+            res = dict(res, related=rel, related_note="Read these too before answering: the rate, the final / "
+                                                      "adjustable rule and the non-ATL rule live there.")
         return res
     hist = law_search.history(book, number)
     if any(re.search(r"\b(?:omitted|deleted)\b", h, re.I) for h in hist):
@@ -261,7 +265,7 @@ def get_law_schedule(book, schedule, part=None, division=None, clause=None, focu
 
 # ───────────────────────── schemas ─────────────────────────
 BOOK_ENUM = list(law_search.BOOKS)
-TOOLS = tax_engine.SCHEMAS + [ai_notice.SCHEMA] + [
+TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + [ai_notice.SCHEMA] + [
     {"name": "find_wht_rates",
      "description": "Search the withholding / advance tax rate card in the database (e.g. '236C property sale', 'bank profit 151', 'vehicle 1300', 'rent 155', 'contracts 153'). Returns rows with uid, filer and non-filer rates.",
      "input_schema": {"type": "object", "properties": {
@@ -309,10 +313,31 @@ TOOLS = tax_engine.SCHEMAS + [ai_notice.SCHEMA] + [
          "required": ["book", "schedule"]}},
 ]
 
+# Connected provisions to read with a section (checked against law_texts/).
+RELATED = {
+    ("ito", "154A"): ["First Schedule Part III Division IVA (rates: 0.25% PSEB, 1% other)",
+                      "s.169 (final tax; (4) non-ATL excess adjustable)", "s.100BA + Tenth Schedule rule 1 (non-ATL)"],
+    ("ito", "153"): ["First Schedule Part III Division III (rates)", "s.169 (final tax)",
+                     "s.100BA + Tenth Schedule rule 1 (non-ATL)"],
+    ("ito", "155"): ["First Schedule Part III Division V (rates)", "s.15 / s.15A (income from property)"],
+    ("ito", "149"): ["First Schedule Part I Division I clause (2) (salary rates, 75% test)", "s.12 (salary)"],
+    ("ito", "113"): ["First Schedule Part I Division IX (rates)", "s.169 (final tax income excluded)"],
+    ("ito", "4C"): ["First Schedule Part I Division IIB (rates)"],
+    ("ito", "4AB"): ["First Schedule Part I Division I"],
+    ("ito", "37"): ["First Schedule Part I Division VIII (property CGT rates)", "s.236C (advance tax on sale)",
+                    "s.75A (cash purchase)"],
+    ("ito", "236C"): ["s.37 (capital gains)", "Tenth Schedule (non-ATL table)"],
+    ("ito", "236K"): ["First Schedule Part IV Division XVIII (rate)", "Tenth Schedule (non-ATL table)"],
+    ("ito", "169"): ["s.168 (credit for tax deducted)", "s.170 (refunds)"],
+    ("sta", "8B"): ["s.7 (input tax)", "s.8 (inadmissible input)", "s.73 (banking channel)"],
+    ("sta", "7"): ["s.8", "s.8B", "s.73"],
+}
+
 _FUNCS = {"find_wht_rates": find_wht_rates,
           "calculate_wht": calculate_wht, "check_atl": check_atl, "find_sro": find_sro,
           "find_blog": find_blog, "find_verified_answer": find_verified_answer, "search_law": search_law, "get_law_section": get_law_section,
-          "get_law_schedule": get_law_schedule, "notice_guide": ai_notice.notice_guide}
+          "get_law_schedule": get_law_schedule, "notice_guide": ai_notice.notice_guide,
+          "calculate_tax_profile": ai_facts.calculate_tax_profile, "update_case_facts": ai_facts.update_case_facts}
 
 
 def run_tool(name, args):

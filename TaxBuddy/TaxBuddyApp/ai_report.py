@@ -12,6 +12,7 @@ build(days=7) gathers, for the last `days` days:
 Shown at /admin/TaxBuddyApp/aiusage/report/ and by `manage.py ai_report`.
 """
 import json
+import re
 from collections import Counter
 from datetime import timedelta
 
@@ -33,11 +34,11 @@ def build(days=7):
                      .annotate(n=Count("id"), err=Count("id", filter=Q(status="error")), usd=Sum("cost_usd"))
                      .order_by("day"))
 
-    tools, bad_secs, routed = Counter(), Counter(), Counter()
+    tools, bad_secs, routed, verify = Counter(), Counter(), Counter(), Counter()
     no_tool = cite_bad = 0
     for s in qs.filter(status="ok").values_list("tools", flat=True):
         parts = [t for t in (s or "").split(",") if t]
-        real = [t for t in parts if not t.startswith(("cite_bad:", "routed:"))]
+        real = [t for t in parts if not t.startswith(("cite_bad:", "routed:", "verify:", "pv:"))]
         tools.update(real)
         if not real:
             no_tool += 1
@@ -47,9 +48,15 @@ def build(days=7):
                 bad_secs.update(x for x in t[9:].split("/") if x)
             elif t.startswith("routed:"):
                 routed[t[7:].replace("_", " ")] += 1
+            elif t.startswith("verify:"):
+                verify[t[7:]] += 1
 
     msgs = AIMessage.objects.filter(role="assistant", created__gte=since)
     fb = msgs.aggregate(up=Count("id", filter=Q(feedback=1)), down=Count("id", filter=Q(feedback=-1)))
+    down_cats = Counter()
+    for note in msgs.filter(feedback=-1).values_list("feedback_note", flat=True):
+        m = re.match(r"^\[(\w+)\]", note or "")
+        down_cats[m.group(1) if m else "uncategorised"] += 1
     downs = list(msgs.filter(feedback=-1).order_by("-feedback_at")
                  .values("id", "feedback_note", "content", "feedback_at")[:10])
     for d in downs:
@@ -78,6 +85,8 @@ def build(days=7):
         "cite_bad": cite_bad, "cite_bad_sections": bad_secs.most_common(10),
         "no_tool": no_tool,
         "routed": sum(routed.values()), "routed_why": routed.most_common(),
+        "verify": verify.most_common(),
+        "down_categories": down_cats.most_common(),
         "top_tools": tools.most_common(12),
         "eval_runs": runs, "eval_fails": fails,
     }
@@ -95,7 +104,9 @@ def as_text(r):
              f"Answers without any tool: {r['no_tool']}",
              f"Routed to larger model: {r['routed']}"
              + (" — " + ", ".join(f"{w} ({c})" for w, c in r["routed_why"]) if r["routed_why"] else ""),
-             "Top tools: " + ", ".join(f"{t} ({c})" for t, c in r["top_tools"][:8])]
+             "Top tools: " + ", ".join(f"{t} ({c})" for t, c in r["top_tools"][:8]),
+             "Answer status: " + (", ".join(f"{k} ({c})" for k, c in r.get("verify", [])) or "—"),
+             "👎 by problem: " + (", ".join(f"{k} ({c})" for k, c in r.get("down_categories", [])) or "—")]
     if r["eval_runs"]:
         for name in sorted({x.scope or "golden" for x in r["eval_runs"]}):
             runs = [x for x in r["eval_runs"] if (x.scope or "golden") == name]

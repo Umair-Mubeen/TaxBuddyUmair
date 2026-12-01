@@ -204,6 +204,12 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
 .ta-save{margin-top:8px;font-size:13px;color:#047857;font-weight:600}
 .ta-lc{border-left:3px solid var(--ta-navy2)}
 .ta-nc{border-left:3px solid #c98a12}
+.ta-fb{flex-wrap:wrap}
+.ta-fb select{flex:1 1 100%;width:100%;margin-bottom:2px;padding:7px 9px;border:1px solid var(--ta-line);border-radius:8px;background:var(--ta-bg);color:var(--ta-text);font:inherit;font-size:13px}
+.ta-vf{display:inline-flex;gap:6px;align-items:center;font-size:12px;padding:3px 10px;border-radius:999px;margin:6px 0 2px;border:1px solid var(--ta-line);color:var(--ta-mid)}
+.ta-vf-verified{color:#0f7a4d;border-color:#bfe5d2;background:#effaf4}
+.ta-vf-conditional,.ta-vf-review{color:#8a5a00;border-color:#f0dcb0;background:#fff8ea}
+.ta-vf-partial,.ta-vf-insufficient{color:#a33;border-color:#f1c9c9;background:#fff3f3}
 .ta-nc.over{border-left-color:#c0392b}
 .ta-nc ul{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.55;list-style:disc}
 .ta-nc .ta-nc-w{margin-top:8px;font-size:12.8px;color:var(--ta-mid)}
@@ -244,6 +250,9 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
 @media (max-width:420px){ .ta-cmp{grid-template-columns:1fr} }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]) .ta-nat.final{background:#1B2B44;color:#A9C4EA}
+  :root:not([data-theme="light"]) .ta-vf-verified{background:#0F2E27;color:#6EE7B7;border-color:#1E4D3E}
+  :root:not([data-theme="light"]) .ta-vf-conditional,:root:not([data-theme="light"]) .ta-vf-review{background:#3A2A0C;color:#FCD34D;border-color:#5A4214}
+  :root:not([data-theme="light"]) .ta-vf-partial,:root:not([data-theme="light"]) .ta-vf-insufficient{background:#3A1515;color:#FCA5A5;border-color:#5A2424}
   :root:not([data-theme="light"]) .ta-nat.minimum{background:#3A2A0C;color:#FCD34D}
   :root:not([data-theme="light"]) .ta-nat.adjustable{color:#6EE7B7}
   :root:not([data-theme="light"]) .ta-nat.separate{background:#2A2147;color:#C4B5FD}
@@ -526,7 +535,12 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
     return { row:r, status:r.querySelector('.ta-status'), body:r.querySelector('.ta-md'), extra:r.querySelector('.ta-extra') };
   }
   function finishRow(v, m, isLast){
-    var h=cardsHtml(m.cards);
+    var h='';
+    if(m.verify && m.verify.label){
+      var vi={verified:'✓',conditional:'◐',partial:'!',insufficient:'?',review:'⚖'}[m.verify.status]||'•';
+      h+='<div class="ta-vf ta-vf-'+esc(m.verify.status)+'" title="Status from the checks that ran on this answer">'+vi+' '+esc(m.verify.label)+'</div>';
+    }
+    h+=cardsHtml(m.cards);
     if(m.sources && m.sources.length){
       h+='<div class="ta-src-h">Checked from</div><div class="ta-src">';
       m.sources.forEach(function(s){
@@ -559,19 +573,22 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
       });
     });
   }
-  function feedback(v, m, value, note){
+  function feedback(v, m, value, note, category){
     m.feedback=value;
     var isLast = cur && cur.messages[cur.messages.length-1]===m;
     finishRow(v, m, isLast);
-    postJSON('{% url "ai_message_feedback" 0 %}'.replace('/0/', '/'+m.id+'/'), {value:value, note:note||''})
+    postJSON('{% url "ai_message_feedback" 0 %}'.replace('/0/', '/'+m.id+'/'), {value:value, note:note||'', category:category||''})
       .then(function(){ if(value){ var t=v.extra.querySelector('.ta-fbbox'); t.innerHTML='<div class="ta-thanks">Shukriya — feedback mil gaya.</div>'; } })
       .catch(function(){});
   }
   function askWhy(v, m){
     var box=v.extra.querySelector('.ta-fbbox');
-    box.innerHTML='<div class="ta-fb"><textarea maxlength="500" placeholder="Kya ghalat tha? (optional) — e.g. wrong rate, wrong section"></textarea><button type="button">Send</button></div>';
-    var tx=box.querySelector('textarea'); tx.focus();
-    box.querySelector('button').addEventListener('click', function(){ feedback(v, m, -1, tx.value.trim()); });
+    var cats=[['','Kya masla tha? / What was wrong?'],['rate','Ghalat tax rate'],['calculation','Ghalat hisaab'],['reference','Ghalat section / reference'],
+              ['outdated','Purani maloomat'],['exception','Koi shart / exception reh gayi'],['explanation','Samajh nahi aaya'],['context','Pichli baat bhool gaya'],['other','Kuch aur']];
+    box.innerHTML='<div class="ta-fb"><select aria-label="Problem type">'+cats.map(function(c){ return '<option value="'+c[0]+'">'+esc(c[1])+'</option>'; }).join('')+
+      '</select><textarea maxlength="500" placeholder="Tafseel (optional) — e.g. sahi rate 1% hai, s.154A"></textarea><button type="button">Send</button></div>';
+    var tx=box.querySelector('textarea'), sel=box.querySelector('select'); sel.focus();
+    box.querySelector('button').addEventListener('click', function(){ feedback(v, m, -1, tx.value.trim(), sel.value); });
   }
   function renderChat(){
     col.innerHTML='';
@@ -709,7 +726,7 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
         else if(ev.t==='status'){ v.status.hidden=false; v.status.lastChild.textContent=ev.text; toBottom(false); }
         else if(ev.t==='fix'){ m.content=ev.text||m.content; repaint(); }
         else if(ev.t==='sources'){ m.sources=ev.items||[]; }
-        else if(ev.t==='cards'){ m.cards=ev.items||[]; m.followups=ev.followups||[]; m.lang=ev.lang||''; }
+        else if(ev.t==='cards'){ m.cards=ev.items||[]; m.followups=ev.followups||[]; m.lang=ev.lang||''; m.verify=ev.verify||null; }
         else if(ev.t==='done'){ if(ev.mid) m.id=ev.mid; }
         else if(ev.t==='error'){ failed=ev.text; }
       }

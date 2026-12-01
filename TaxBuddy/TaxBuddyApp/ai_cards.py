@@ -275,9 +275,69 @@ def notice_card(name, args, res, lang="en"):
             "ignore_label": L[5], "ignore": res.get("ignore", ""), "appeal": res.get("appeal", "")}
 
 
+_PROFILE_L = {
+    "en": ("Total income tax", "Normal tax", "Final tax", "Balance payable", "Refundable", "Exact", "Conditional",
+           "Depends on the assumptions / missing items listed in the answer"),
+    "roman": ("Kul income tax", "Normal tax", "Final tax", "Baqi qabil-e-adaigi", "Wapsi (refund)", "Pakka",
+              "Mashroot", "Jawab mein likhe mafroozaat / ghair mojood maloomat par mabni"),
+    "ur": ("کل انکم ٹیکس", "نارمل ٹیکس", "حتمی ٹیکس", "باقی قابلِ ادائیگی", "واپسی (ریفنڈ)", "حتمی", "مشروط",
+           "جواب میں لکھے گئے مفروضوں اور نامکمل معلومات پر منحصر"),
+}
+
+
+def profile_card(name, args, res, lang="en"):
+    """The whole-year tax from calculate_tax_profile (same numbers as the answer)."""
+    if name != "calculate_tax_profile" or not isinstance(res, dict) or res.get("error"):
+        return None
+    r = res.get("result") or {}
+    L = _PROFILE_L.get(lang, _PROFILE_L["en"])
+    extra = [[L[1], _amount(r.get("normal_tax", 0) + r.get("surcharge", 0))]]
+    if r.get("final_tax"):
+        extra.append([L[2], _amount(r["final_tax"])])
+    bal = r.get("balance_payable")
+    if bal is not None:
+        extra.append([L[4] if bal < 0 else L[3], _amount(abs(bal))])
+    cond = r.get("status") != "exact"
+    return {"type": "calc", "tool": name, "title": L[0], "subtitle": r.get("tax_year", ""),
+            "label": L[0], "amount": _amount(r.get("total_tax_liability")),
+            "extra": extra, "conditional": cond,
+            "nature": {"type": "conditional" if cond else "exact", "label": L[6] if cond else L[5],
+                       "why": L[7] if cond else ""},
+            "working": [str(w) for w in (res.get("working") or [])][:10],
+            "law": [str(x) for x in (res.get("law") or []) if x][:6], "link": None}
+
+
+_DIGITS_UR = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+
+def _norm_num(t):
+    return re.sub(r"(?<=\d)[,\u066c](?=\d)", "", str(t or ""))
+
+
+def consistent(cards, answer):
+    """Keep a calculation card only when the answer states the same amount, so the card
+    and the text never disagree; keep a law card only when the answer cites that section.
+    (A tool run for a hypothetical the answer dropped gives no card.)"""
+    numbers = set(re.findall(r"\d+", _norm_num(answer).translate(_DIGITS_UR)))
+    out = []
+    for c in cards:
+        if c.get("type") == "calc":
+            amt = str(c.get("amount") or "")
+            if amt and amt != "0" and amt not in numbers:
+                continue
+        if c.get("type") == "law":
+            nums = re.findall(r"\d+[A-Z]{0,3}", c.get("ref", ""))
+            if nums and not any(re.search(r"(?<![\dA-Z])" + re.escape(n) + r"(?![\dA-Z])", answer) for n in nums):
+                continue
+        out.append(c)
+    return out
+
+
 def build(calls, lang="en"):
     """calls = [(tool name, args, result)] in the order they ran. Returns a list of cards."""
     cards = [c for c in (notice_card(n, a, r, lang) for n, a, r in calls) if c][:1]
+    prof = [c for c in (profile_card(n, a, r, lang) for n, a, r in calls) if c]
+    cards += prof[-1:]                          # the last profile = the latest facts
     more, used = compare_cards(calls, lang)
     cards += more
     for i, (name, args, res) in enumerate(calls):

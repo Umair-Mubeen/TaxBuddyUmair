@@ -1061,6 +1061,7 @@ class AIConversation(models.Model):
     updated = models.DateTimeField(auto_now=True, db_index=True)
     share_token = models.CharField(max_length=32, null=True, blank=True, unique=True)
     is_deleted = models.BooleanField(default=False, db_index=True)
+    facts = models.TextField(blank=True, default="")
 
     class Meta:
         unique_together = [("owner", "cid")]

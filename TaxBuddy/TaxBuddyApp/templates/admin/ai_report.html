@@ -41,6 +41,10 @@
   <p style="color:#666">Tip: in "AI messages", select these and use the action to turn them into Verified Answer drafts.</p>
   {% else %}<p>None.</p>{% endif %}
 
+  <h2>Answer status (from the checks that ran)</h2>
+  <p>{% for k, c in r.verify %}<b>{{ k }}</b> ({{ c }}){% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</p>
+  <h2>👎 by problem type</h2>
+  <p>{% for k, c in r.down_categories %}<b>{{ k }}</b> ({{ c }}){% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</p>
   <h2>Sections the citation check could not confirm</h2>
   {% if r.cite_bad_sections %}<p>{% for s, c in r.cite_bad_sections %}<b>s.{{ s }}</b> ({{ c }}){% if not forloop.last %} · {% endif %}{% endfor %}</p>
   <p style="color:#666">Often cited from memory: consider adding these to the prompt routing or a Verified Answer.</p>{% else %}<p>None.</p>{% endif %}

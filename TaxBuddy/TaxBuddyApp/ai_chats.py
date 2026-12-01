@@ -105,13 +105,15 @@ def _msg_dict(m):
         data = json.loads(m.sources) if m.sources else []
     except ValueError:
         data = []
+    verify = None
     if isinstance(data, dict):
         chips, cards, follow, lang = (data.get("chips") or [], data.get("cards") or [],
                                       data.get("followups") or [], data.get("lang") or "")
+        verify = data.get("verify")
     else:
         chips, cards, follow, lang = data, [], [], ""
     return {"id": m.id, "role": m.role, "content": m.content, "sources": chips, "cards": cards,
-            "followups": follow, "lang": lang, "status": m.status, "feedback": m.feedback}
+            "followups": follow, "lang": lang, "status": m.status, "feedback": m.feedback, "verify": verify}
 
 
 # ── used by the chat stream (ai_views.ai_chat_stream) ────────────────────────
@@ -174,13 +176,14 @@ def add_note(conv, note):
         m.save(update_fields=["content"])
 
 
-def finish_turn(conv, answer, sources, status, cards=None, followups=None, lang=""):
+def finish_turn(conv, answer, sources, status, cards=None, followups=None, lang="", verify=None):
     """Save the assistant answer. Returns its id (for 👍 / 👎) or None."""
     if conv is None or not (answer or "").strip():
         return None
     data = sources or []
-    if cards or followups or lang:
-        data = {"chips": sources or [], "cards": cards or [], "followups": followups or [], "lang": lang}
+    if cards or followups or lang or verify:
+        data = {"chips": sources or [], "cards": cards or [], "followups": followups or [], "lang": lang,
+                "verify": verify}
     m = AIMessage.objects.create(conversation=conv, role="assistant",
                                  content=mask_pii(answer), status=status,
                                  sources=json.dumps(data, ensure_ascii=False, default=str))
@@ -258,6 +261,9 @@ def chat_share(request, cid):
     return _json({"status": "ok", "share_url": _share_url(request, conv)}, request=request)
 
 
+FEEDBACK_CATEGORIES = ("rate", "calculation", "reference", "outdated", "exception", "explanation", "context", "other")
+
+
 @require_POST
 @csrf_protect
 def message_feedback(request, mid):
@@ -275,7 +281,11 @@ def message_feedback(request, mid):
     except AIMessage.DoesNotExist:
         raise Http404
     m.feedback = value
-    m.feedback_note = mask_pii(str(data.get("note") or ""))[:500]
+    cat = str(data.get("category") or "").strip().lower()
+    note = mask_pii(str(data.get("note") or ""))
+    if value == -1 and cat in FEEDBACK_CATEGORIES:
+        note = f"[{cat}] " + note
+    m.feedback_note = note[:500]
     m.feedback_at = timezone.now() if value else None
     m.save(update_fields=["feedback", "feedback_note", "feedback_at"])
     return _json({"status": "ok"}, request=request)
