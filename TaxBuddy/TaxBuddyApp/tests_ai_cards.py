@@ -85,3 +85,16 @@ class UrduCardTests(SimpleTestCase):
         c = C.calc_card("calculate_income_tax", {"income_type": "salary"}, res, "ur")
         self.assertEqual((c["title"], c["label"]), ("انکم ٹیکس", "سالانہ ٹیکس"))
         self.assertIn("ماہانہ", [e[0] for e in c["extra"]])
+
+
+class Phase7FixTests(SimpleTestCase):
+    def test_no_rent_followup_when_rent_already_asked(self):
+        f = C.followups([("calculate_income_tax", {"income_type": "salary"}, {"result": {}})], "roman",
+                        asked="Salary 40 lakh saalana aur kiraya 6 lakh saalana. Total tax?")
+        self.assertFalse(any("rent" in q.lower() for q in f))
+
+    def test_omitted_section_card(self):
+        c = C.law_card("get_law_section", {"number": "7E"},
+                       {"section": "7E", "omitted": True, "history": ["Section 7E omitted by the Finance Act, 2026."]})
+        self.assertEqual(c["title"], "Omitted — not in force")
+        self.assertIn("2026", c["excerpt"])

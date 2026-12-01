@@ -64,7 +64,7 @@ def _flat(text):
 
 # Sections stated in the system prompt's "settled points" (checked against the
 # amended text), so mentioning them is not an unconfirmed citation.
-SETTLED = {("ito", n) for n in ("114", "137", "138", "155", "182", "183")} | {("it_rules", "5")}
+SETTLED = {("ito", n) for n in ("15", "15A", "114", "137", "138", "155", "182", "183")} | {("it_rules", "5")}
 
 
 class Tracker:

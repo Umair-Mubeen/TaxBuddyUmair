@@ -231,6 +231,10 @@ def law_card(name, args, result):
         return None
     text = re.sub(r"\s+", " ", str(result.get("text") or "")).strip()
     excerpt = text[:420] + ("…" if len(text) > 420 else "")
+    if name == "get_law_section" and result.get("omitted"):
+        ref = f"Section {result.get('section')}"
+        return {"type": "law", "ref": ref, "title": "Omitted — not in force", "book": result.get("book") or "",
+                "edition": "", "excerpt": " ".join(result.get("history") or [])[:420]}
     if name == "get_law_section":
         ref = f"{result.get('unit', 'Section')} {result.get('section')}"
         title = result.get("title") or ""
@@ -347,5 +351,7 @@ def followups(calls, lang="en", asked=""):
             if skip is not None and skip < len(items):
                 items.pop(skip)
             items = [q for q in items if _norm_q(q) != asked_n]
+            if re.search(r"\b(?:rent|kiraya|kiraye|kirayah)\b|کرای", str(asked or ""), re.I):
+                items = [q for q in items if not re.search(r"\brent\b|kiraye|کرائے", q, re.I)] or items
             return items[:2]
     return [q for q in _GENERIC[key_lang] if _norm_q(q) != asked_n] if calls else []
