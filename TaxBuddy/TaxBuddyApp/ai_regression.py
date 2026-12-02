@@ -241,6 +241,27 @@ CASES = [
                 "(e.g. office equipment / vehicles not for resale inadmissible) and s.73 (banking channel).",
          must=[r"\b73\b", r"\b8\b|8\(1\)"]),
 
+    dict(id="R47", persona="user",
+         q="I received Rs 2 million as an interest-free loan from a friend in cash. Is it taxable under section 39(3)?",
+         expect="Yes: s.39(3) treats a loan received otherwise than by crossed cheque / banking channel / digital "
+                "means from an NTN holder as income from other sources — a cash loan is income whatever the "
+                "lender's NTN status.",
+         must=[r"39\(3\)"],
+         must_not=[r"only if (?:your|the) (?:friend|lender) holds an NTN", r"if (?:your|the) friend has no NTN, s\.?39\(3\) does not apply"]),
+    dict(id="R48", persona="consultant",
+         q="An individual earns Rs 2 million profit on a bank deposit. How is it taxed for tax year 2027? Is it added to his salary income?",
+         expect="s.7B: profit on debt up to Rs 5 million is taxed separately at 20% (Division IIIA) = Rs 400,000, "
+                "not added to taxable income; the s.151 deduction is not minimum tax for s.7B profit.",
+         must=[r"\b7B\b", r"400000"],
+         must_not=[r"151\(3\) makes this a minimum tax"]),
+    dict(id="R49", persona="itp",
+         q="A company pays Rs 5 million to a resident individual software developer for software development services. "
+           "What is the s.153 withholding rate for a filer?",
+         expect="Division III, Part III: 15% if he is a software engineer / developer working independently "
+                "(independent professional services); 7% software development services row, 4% if IT services "
+                "as defined in s.2. Must ask / mention the independent-professional row.",
+         must=[r"15\s?%"]),
+
     # ── notices (Phase 8) ────────────────────────────────────────────────────
     dict(id="R34", persona="user",
          q="Mujhe section 114(4) ka notice mila hai return file karne ka. Kitne din mein file karni hai?",

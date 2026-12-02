@@ -252,6 +252,8 @@ def get_law_section(book, number, focus=None):
     hist = law_search.history(book, number)
     if any(re.search(r"\b(?:omitted|deleted)\b", h, re.I) for h in hist):
         return {"section": str(number), "omitted": True, "history": hist,
+                "book": (law_search.BOOKS.get(book) or ("", ""))[1],
+                "unit": (law_search.BOOKS.get(book) or ("", "", "", "Section"))[3],
                 "note": "This provision is NOT in force: it was omitted (see history). Say so, with the Finance Act "
                         "that omitted it, and do not give its old rates."}
     return {"error": f"Section/rule {number} not found in {book}. It may be omitted or the number is wrong.",

@@ -36,7 +36,7 @@ from . import ai_attach
 from . import ai_router
 
 # ── Agent instructions ──
-PROMPT_VERSION = "2026-12-01.legal-upgrade-2"     # logged with every answer (AIUsage.tools "pv:")
+PROMPT_VERSION = "2026-12-01.shared-review-3"     # logged with every answer (AIUsage.tools "pv:")
 
 SYSTEM_PROMPT = """You are "TaxBuddy Umair AI", the Pakistan tax assistant on taxbuddyumair.com, a free tax-education platform by Umair Mubeen (a Pakistani tax educator).
 
@@ -79,6 +79,11 @@ YOU HAVE TOOLS. USE THEM — never answer from memory:
   - Tax demanded by an assessment or other order: notice under s.137(2), pay within 30 days of service; recovery under s.138 follows if unpaid.
   - Who must file (s.114(1)): list every clause that fits, including (b)(i)-(x): charged to tax in either of the 2 preceding years, loss carried forward, 500 sq yd property / flat, 2,000 sq ft flat in a rating area, vehicle above 1000cc, NTN holder, commercial/industrial electricity bill above Rs 500,000, member of a chamber / professional body, s.116A foreign assets statement; plus s.114(1A).
 
+  - Loans, advances, deposits and gifts (s.39(3)): the amount IS income from other sources for the year received UNLESS it came by crossed cheque, through a banking channel or by digital means FROM a person holding an NTN. So a cash loan is income whether or not the lender has an NTN; a banking-channel amount from a person without an NTN is also income. Banks / financial institutions are outside it, and s.39(4) excludes only advances for the sale of goods or services. A gift from a relative (s.85(5)) is outside s.39(1)(Ia), but (Ia) is "subject to sub-section (3)": a relative's gift is safe only when it came through the bank / digital means from an NTN holder. Never say s.39(3) applies "only if the lender holds an NTN" — that reverses the section.
+  - Profit on debt of an individual / AOP (s.7B): bank / NSS / government-security profit not exceeding Rs 5 million is taxed separately at Division IIIA (20% on bank accounts and deposits, 15% in other cases) — it is NOT added to taxable income (s.39(5)), and the s.151 deduction is not minimum tax (s.151(3)(b)); it settles the s.7B tax. Above Rs 5 million s.7B does not apply: the profit is under the head Income from Other Sources at normal rates and the s.151 deduction is minimum tax (s.151(3)). It still counts as "income" for super tax (s.4C(2)(i)).
+  - s.153(1)(b) services rates (Division III, Part III): 7% for the listed services including software development, IT and IT-enabled services (4% for IT / IT-enabled services as defined in s.2, proviso); 15% for independent professional services, which expressly include "software engineers or developers, working independently" — the usual case for an individual developer; 14% for other services. For an individual payee ask whether he works independently before choosing 7% / 4%. Non-ATL payee: rate increased by 100% (Tenth Schedule).
+  - s.114(1A): an individual with business income above Rs 300,000 but not above Rs 400,000 must also file.
+  - Answer in the language of the user's latest message (the reply-language hint): an English question gets an English answer even after Roman Urdu turns.
 CASE FACTS AND REASONING ORDER:
 - The facts of this chat are saved (see CASE FACTS SAVED FOR THIS CHAT when present). When the user gives or changes a fact (any income, PSEB, ATL, tax year, tax deducted, property dates), save it: pass it to calculate_tax_profile, or call update_case_facts. Change only that fact; never go back to an older figure from an earlier answer.
 - "What if ..." / "agar ... ho to" about a change the user has not confirmed is HYPOTHETICAL: pass hypothetical=true, label the answer as a hypothetical scenario, and keep the confirmed facts. "Go back to the original / pehle wala" = switch_to "base". A correction of a real fact ("actually my salary is ...") is confirmed, not hypothetical.
@@ -218,8 +223,9 @@ def _source_cited(src, answer):
     """A 'Checked from' chip for a law section / rule / schedule clause is shown only
     when the answer relies on it (cites that number); other chips stay."""
     t = str(src.get("label") or src.get("title") or "")
-    m = re.match(r"^\s*(?:Section|Rule|Sec\.?)\s+(\d+[A-Z]{0,3})", t, re.I) \
-        or re.match(r".*clause\s*\((\d+[A-Z]{0,3})\)", t, re.I)
+    if re.match(r"^\s*(?:Section|Rule|Sec\.?)\s+\d", t, re.I):
+        return ai_cards.section_cited(t, answer)
+    m = re.match(r".*clause\s*\((\d+[A-Z]{0,3})\)", t, re.I)
     if not m:
         return True
     return bool(re.search(r"(?<![\dA-Za-z])" + re.escape(m.group(1)) + r"(?![\dA-Za-z])", answer or ""))
@@ -310,7 +316,20 @@ def _sse(obj):
     return "data: " + json.dumps(obj, ensure_ascii=False) + "\n\n"
 
 
-def _stream_agent(system_prompt, messages, max_tokens=1800, request=None, conv=None, user_msg="",
+def _alternate(msgs):
+    """Merge consecutive same-role messages (the API needs user / assistant turns to alternate)."""
+    out = []
+    for m in msgs:
+        c = m["content"]
+        c = [{"type": "text", "text": c}] if isinstance(c, str) else list(c)
+        if out and out[-1]["role"] == m["role"]:
+            out[-1]["content"] = out[-1]["content"] + c
+        else:
+            out.append({"role": m["role"], "content": c})
+    return out
+
+
+def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=None, user_msg="",
                   route=None):
     """Same tool loop as _run_agent, but yields SSE events while it works:
     status (tool running), delta (answer text), sources, done / error.
@@ -364,10 +383,12 @@ def _stream_agent(system_prompt, messages, max_tokens=1800, request=None, conv=N
                 msgs[-1] = {"role": "user", "content": list(msgs[-1]["content"]) + [
                     {"type": "text", "text": "Give your final answer now from what the tools returned."}]}
                 kwargs["tool_choice"] = {"type": "none"}
+            step_text = []
             with client.messages.stream(**kwargs) as stream:
                 for text in stream.text_stream:
                     if text:
                         answer.append(text)
+                        step_text.append(text)
                         yield _sse({"t": "delta", "text": text})
                 final = stream.get_final_message()
             usage.add(final.usage)
@@ -394,6 +415,26 @@ def _stream_agent(system_prompt, messages, max_tokens=1800, request=None, conv=N
             msgs.append({"role": "user", "content": results})
             yield _sse({"t": "status", "text": "Writing the answer…"})
         text = "".join(answer)
+        # A cut-off answer: the token limit was hit, or the model wrote a start ("Bottom line … Working")
+        # before a tool call and then ended with no text. Ask once for the complete answer.
+        cut = final.stop_reason == "max_tokens" or \
+            (calls and len("".join(step_text).strip()) < 40 and len(text.strip()) < 1200)
+        if cut and text.strip():
+            usage.tools.append("cut:" + str(final.stop_reason))
+            done_part = list(final.content) if final.stop_reason == "max_tokens" else []
+            fix_msgs = msgs + ([{"role": "assistant", "content": done_part}] if done_part else [])
+            fix_msgs.append({"role": "user", "content": (
+                "Your answer was cut off before it was complete. Write the COMPLETE final answer now, from "
+                "the beginning, using only what the tools returned. Keep it shorter: the bottom line, the "
+                "working, the points to note and the Reference line.")})
+            yield _sse({"t": "status", "text": "Finishing the answer…"})
+            again = client.messages.create(model=model, max_tokens=max_tokens + 700, system=system, tools=tools,
+                                           tool_choice={"type": "none"}, messages=_alternate(fix_msgs))
+            usage.add(again.usage)
+            redo = "".join(b.text for b in again.content if getattr(b, "type", "") == "text").strip()
+            if len(redo) > len(text.strip()) * 0.6:
+                text = redo
+                yield _sse({"t": "fix", "text": text})
         fixed = ai_cards.fix_script(text, lang)      # stray Hindi / Urdu letters in Roman words
         clean, bad = cite_check.check(fixed, tracker)
         if bad:

@@ -21,6 +21,12 @@ karna karein krna kro kar raha rahi wala wali agar to jo yeh ye woh wo sakta sak
 batao bataen bataein lagega lagta banega katta kat dena milta mila gaya""".split())
 
 
+_BOTH = set("to me main par pe ho kar kat jo ye se ya mila ka".split())   # also English words / names
+_ENGLISH = set("""the a an is are was were be been of to in on for with by from that this these those it its
+i my me we our you your he she they them his her what which who whom how why when where whether do does did
+not no and or but if than then so as at any all under explain calculate tax income section""".split())
+
+
 def detect_lang(text):
     """'ur' (Urdu script), 'roman' (Roman Urdu) or 'en'."""
     t = str(text or "")
@@ -30,8 +36,13 @@ def detect_lang(text):
     words = re.findall(r"[a-z]+", t.lower())
     if not words:
         return "en"
-    hits = sum(1 for w in words if w in _ROMAN)
-    return "roman" if hits >= 2 or (len(words) <= 4 and hits >= 1) else "en"
+    hits = sum(1 for w in words if w in _ROMAN and w not in _BOTH)
+    weak = sum(1 for w in words if w in _BOTH)
+    eng = sum(1 for w in words if w in _ENGLISH)
+    if len(words) <= 4:
+        return "roman" if hits >= 1 else "en"
+    # "told me that … to declare" has two Roman-looking words but is English: weigh against English words
+    return "roman" if hits >= 2 and hits + weak / 2 >= eng * 0.35 else "en"
 
 
 # ── stray letters from another script ───────────────────────────────────────
@@ -172,6 +183,10 @@ def calc_card(name, args, result, lang="en"):
     nature = result.get("tax_nature") or {}
     ntype = nature.get("type", "")
     sub = _subtitle(name, args)
+    if name == "calculate_income_tax" and r.get("other_income"):
+        rates = "salaried rates" if r.get("rates_used") == "salary" else "non-salaried rates"
+        sub = f"{str((args or {}).get('income_type', '')).title()} + other income · {rates} · " \
+              f"{(args or {}).get('tax_year') or '2026-2027'}"
     if name in ("calculate_property_advance_tax", "calculate_vehicle_tax", "calculate_cgt_property",
                 "calculate_cgt_securities"):
         sub = (sub + " · " if sub else "") + (("Filer" if _atl(args) else "Non-filer"))
@@ -314,6 +329,18 @@ def _norm_num(t):
     return re.sub(r"(?<=\d)[,\u066c](?=\d)", "", str(t or ""))
 
 
+def section_cited(ref, answer):
+    """True when the answer cites the section / rule named in ref ("Section 61", "Rule 81B").
+    Uses the citation reader (s.61, sections 9, 10 and 61, Rule 81B), so a bare number in the
+    text ("2. Deductible allowance", "Rs 2 million") does not count. Other refs (schedules) pass."""
+    m = re.match(r"^\s*(Section|Rule|Sec\.?)\s+(\d+[A-Z]{0,4})\b", str(ref or ""), re.I)
+    if not m:
+        return True
+    from . import cite_check
+    want = m.group(2).upper()
+    return any(num == want for _b, num, _u, _l in cite_check.extract(answer or ""))
+
+
 def consistent(cards, answer):
     """Keep a calculation card only when the answer states the same amount, so the card
     and the text never disagree; keep a law card only when the answer cites that section.
@@ -326,8 +353,7 @@ def consistent(cards, answer):
             if amt and amt != "0" and amt not in numbers:
                 continue
         if c.get("type") == "law":
-            nums = re.findall(r"\d+[A-Z]{0,3}", c.get("ref", ""))
-            if nums and not any(re.search(r"(?<![\dA-Z])" + re.escape(n) + r"(?![\dA-Z])", answer) for n in nums):
+            if not section_cited(c.get("ref", ""), answer):
                 continue
         out.append(c)
     return out
@@ -340,11 +366,14 @@ def build(calls, lang="en"):
     cards += prof[-1:]                          # the last profile = the latest facts
     more, used = compare_cards(calls, lang)
     cards += more
+    shown = set()
     for i, (name, args, res) in enumerate(calls):
         if i in used:
             continue
         c = calc_card(name, args, res, lang)
-        if c:
+        key = c and (c["title"], c["subtitle"], c["amount"])
+        if c and key not in shown:               # the same tool run twice gives one card
+            shown.add(key)
             cards.append(c)
     seen = set()
     for name, args, res in calls:
