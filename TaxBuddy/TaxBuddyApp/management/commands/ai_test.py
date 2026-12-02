@@ -90,6 +90,8 @@ class Command(BaseCommand):
             answer, used = self._ask(va.turns, usage, model)
             expected = va.answer if va.status == "verified" else va.key_points
             ok, why = va.quick(answer)
+            if ok and hasattr(va, "structural"):
+                ok, why = va.structural(getattr(self, "last", {}))
             verdict, reason = self._judge(client, va, expected, answer) if ok else ("FAIL", why)
             secs = round(time.time() - t0, 1)
             if verdict == "PASS":
@@ -137,17 +139,30 @@ class Command(BaseCommand):
         return out
 
     def _ask(self, turns, usage, model):
-        """Ask one question, or a follow-up chat (several questions): returns the last answer."""
+        """Ask one question, or a follow-up chat (several questions): returns the last answer.
+        self.last holds the last turn's verification badge, cards and language, graded like the chat."""
         msgs, used_all, answer = [], [], ""
-        from TaxBuddyApp import ai_facts
+        from TaxBuddyApp import ai_cards, ai_facts
         ai_facts.begin(None)                     # each case starts with no saved facts
+        self.last = {}
         try:
             for q in turns:
-                msgs.append({"role": "user", "content": q})
-                answer, used = ai_views._run_agent(ai_views.CHAT_PAGE_PROMPT, list(msgs), max_tokens=1200,
-                                                   usage=usage, model=model)
+                lang = ai_cards.detect_lang(q)
+                msgs.append({"role": "user", "content": q + "\n\n" + ai_cards.LANG_HINT[lang]})
+                info = {}
+                earlier = "\n".join(m["content"] for m in msgs if m["role"] == "assistant")
+                answer, used = ai_views._run_agent(ai_views.CHAT_PAGE_PROMPT, list(msgs), max_tokens=2200,
+                                                   usage=usage, model=model, info=info)
                 used_all += used
                 msgs.append({"role": "assistant", "content": answer})
+                calls = info.get("calls", [])
+                built = ai_cards.build(calls, lang)
+                kept = ai_cards.consistent(built, answer)
+                verify = ai_views.verification_status(
+                    calls, info.get("bad", []), answer, user_text=q, cards_built=built, cards_kept=kept,
+                    complete=info.get("stop") != "max_tokens", facts=ai_facts.current(), earlier=earlier)
+                self.last = {"verify": verify, "cards": kept, "q_lang": lang,
+                             "a_lang": ai_cards.detect_lang(answer), "stop": info.get("stop")}
         except Exception as e:
             answer = f"[ERROR] {e.__class__.__name__}: {e}"
         return answer, used_all
@@ -241,6 +256,10 @@ class _Case:
         if answer.startswith("[ERROR]"):
             return False, answer[:200]
         return self._check(self.c, answer)
+
+    def structural(self, last):
+        from TaxBuddyApp import ai_regression
+        return ai_regression.structural_check(self.c, last)
 
 
 def _parse_verdict(raw):

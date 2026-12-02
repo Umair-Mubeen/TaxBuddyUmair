@@ -90,6 +90,13 @@ class Command(BaseCommand):
             ("ito", "113", "two] tax years"),
             ("ito", "169", "shall not be chargeable to tax under any head"),
             ("ito", "100BA", "Tenth Schedule"),
+            ("ito", "4AB", "at the rate of ten percent"),
+            ("ito", "4AB", "no surcharge shall be payable"),
+            ("ito", "7B", "exceeds [five] million"),
+            ("ito", "151", "profit on debt is taxable under section 7B"),
+            ("ito", "39", "from a person holding a National Tax Number"),
+            ("ito", "182A", "[twenty-five] thousand in case of an individual"),
+            ("ito", "154A", "where the exporter is registered with and duly certified"),
         ]
         for book, sec, words in checks:
             t = " ".join(((law_search.get_section(book, sec) or {}).get("text") or "").split())
@@ -98,12 +105,38 @@ class Command(BaseCommand):
             self.stdout.write(("   ✓ " if ok else "   ✗ ") + f"{book} s.{sec}: “{words}”")
         sched = [("Tenth", None, None, "increased by hundred percent"),
                  ("First", "III", "IVA", "0.25% of proceeds"),
-                 ("First", "I", "VIII", "acquired on or")]
+                 ("First", "I", "VIII", "acquired on or"),
+                 ("First", "I", "IIIA", "20% of the yield or profit paid by a banking company"),
+                 ("First", "III", "IA", "20% of the yield or profit paid by a banking company"),
+                 ("First", "III", "III", "software engineers or developers, working independently"),
+                 ("First", "III", "III", "rate of tax shall be 4% in case of IT services"),
+                 ("First", "IV", "X", "2.75% of the gross amount"),
+                 ("First", "IV", "XVIII", "1.25% of the fair market value"),
+                 ("First", "I", "IIB", "exceeding Rs. 500 million")]
         for sch, part, div, words in sched:
             t = " ".join(((law_search.get_schedule("ito", sch, part, division=div) or {}).get("text") or "").split())
             ok = words.lower() in t.lower()
             problems += not ok
             self.stdout.write(("   ✓ " if ok else "   ✗ ") + f"{sch} Schedule {part or ''} {div or ''}: “{words}”")
+
+        self.stdout.write("4. Calculator rules match the law (tax year 2026-27)")
+        from TaxBuddyApp import tax_profile as P
+        rules = [
+            ("s.4AB salaried (salary > 75%) = 0%", P.surcharge_for(2027, "individual", 1, "salary")[0] == 0.0),
+            ("s.4AB non-salaried / AOP = 10%", P.surcharge_for(2027, "aop", 0, "aop")[0] == 0.10),
+            ("s.4AB tax year 2026 salaried = 9%", P.surcharge_for(2026, "individual", 1, "salary")[0] == 0.09),
+            ("s.7B bank profit = 20%", P.pod_rate(2027, "bank", "individual")[0] == 0.20),
+            ("s.7B other profit on debt = 15%", P.pod_rate(2027, "other", "individual")[0] == 0.15),
+            ("s.7B limit Rs 5 million", P.POD_7B_LIMIT == 5_000_000),
+            ("s.4C 8% above Rs 500 million", tax_engine.super_tax_4c(600e6, "2026-2027")["result"]["rate_percent"] == 8),
+            ("s.4C nil at Rs 500 million", tax_engine.super_tax_4c(500e6, "2026-2027")["result"]["super_tax"] == 0),
+            ("s.154A PSEB 0.25% / other 1%", (P.PSEB_RATE, P.OTHER_RATE) == (0.0025, 0.01)),
+        ]
+        for label, ok in rules:
+            problems += not ok
+            self.stdout.write(("   ✓ " if ok else "   ✗ ") + label)
+        self.stdout.write("   · Earlier tax years: only the slab tables above and the year rules written in "
+                          "tax_profile / tax_engine (4AB, 7B, 4C) — their source Finance Acts are not in the library")
 
         self.stdout.write(self.style.SUCCESS("\nAll checks passed.") if not problems
                           else self.style.ERROR(f"\n{problems} problem(s) found."))

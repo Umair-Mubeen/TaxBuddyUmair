@@ -12,7 +12,7 @@ import re
 
 from django.db.models import Q
 
-from . import ai_facts, ai_notice, law_search, tax_engine, tax_profile
+from . import ai_facts, ai_notice, ai_receipts, law_search, tax_engine, tax_profile
 from .models import ATLRecord, Blog, Instrument, WHTRate
 
 DEFAULT_YEAR = "2026-2027"
@@ -267,7 +267,7 @@ def get_law_schedule(book, schedule, part=None, division=None, clause=None, focu
 
 # ───────────────────────── schemas ─────────────────────────
 BOOK_ENUM = list(law_search.BOOKS)
-TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + [ai_notice.SCHEMA] + [
+TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + [ai_notice.SCHEMA, ai_receipts.SCHEMA] + [
     {"name": "find_wht_rates",
      "description": "Search the withholding / advance tax rate card in the database (e.g. '236C property sale', 'bank profit 151', 'vehicle 1300', 'rent 155', 'contracts 153'). Returns rows with uid, filer and non-filer rates.",
      "input_schema": {"type": "object", "properties": {
@@ -339,7 +339,8 @@ _FUNCS = {"find_wht_rates": find_wht_rates,
           "calculate_wht": calculate_wht, "check_atl": check_atl, "find_sro": find_sro,
           "find_blog": find_blog, "find_verified_answer": find_verified_answer, "search_law": search_law, "get_law_section": get_law_section,
           "get_law_schedule": get_law_schedule, "notice_guide": ai_notice.notice_guide,
-          "calculate_tax_profile": ai_facts.calculate_tax_profile, "update_case_facts": ai_facts.update_case_facts}
+          "calculate_tax_profile": ai_facts.calculate_tax_profile, "update_case_facts": ai_facts.update_case_facts,
+          "classify_loan_or_gift": ai_receipts.classify_receipt}
 
 
 def run_tool(name, args):
@@ -355,5 +356,7 @@ def run_tool(name, args):
         return fn(**(args or {}))
     except TypeError as e:
         return {"error": f"Bad arguments: {e}"}
+    except tax_engine.EngineError as e:
+        return {"error": str(e)}
     except Exception as e:   # never crash the chat on a tool error
         return {"error": f"Tool failed: {e.__class__.__name__}"}

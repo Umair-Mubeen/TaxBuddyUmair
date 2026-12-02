@@ -50,7 +50,7 @@ class CommandTests(TestCase):
         answers = {"R01": "Taxable 24 lakh, tax Rs 410,000.", "R09": "0% up to Rs 10 million, so tax Rs 0."}
 
         def fake_agent(prompt, msgs, **k):
-            q = msgs[-1]["content"]
+            q = msgs[-1]["content"].split("\n\n[Reply in")[0]       # ai_test adds the reply-language hint
             hit = next(c["id"] for c in R.CASES if (c["q"] if isinstance(c["q"], str) else c["q"][-1]) == q)
             return answers.get(hit, "no idea"), ["calculate_income_tax"]
 

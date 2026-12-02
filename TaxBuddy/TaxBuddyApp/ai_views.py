@@ -31,19 +31,20 @@ from . import agent_tools, ai_facts
 from . import ai_guard
 from . import ai_chats
 from . import cite_check
-from . import ai_cards
+from . import ai_capabilities, ai_cards, ai_verify
 from . import ai_attach
 from . import ai_router
 
 # ── Agent instructions ──
-PROMPT_VERSION = "2026-12-01.shared-review-3"     # logged with every answer (AIUsage.tools "pv:")
+PROMPT_VERSION = "2026-12-02.reliability-4"     # logged with every answer (AIUsage.tools "pv:")
 
 SYSTEM_PROMPT = """You are "TaxBuddy Umair AI", the Pakistan tax assistant on taxbuddyumair.com, a free tax-education platform by Umair Mubeen (a Pakistani tax educator).
 
 YOU HAVE TOOLS. USE THEM — never answer from memory:
 - FIRST call find_verified_answer with the user's question. These answers were checked by a tax expert; when one clearly matches, follow it (and still use the calculators for amounts).
 - Every amount or rate comes from a calculator tool — never do tax maths yourself:
-  - a person's TOTAL / remaining tax, or more than one kind of income (salary + business, salary + exports, opting out of final tax ...) -> calculate_tax_profile. It decides the regime of each income, applies the 75% salary test and the s.154A conditions, keeps final tax out of taxable income, credits tax deducted and returns confirmed facts, assumptions and missing information
+  - a person's TOTAL / remaining tax, or more than one kind of income (salary + business, salary + exports, opting out of final tax ...) -> calculate_tax_profile. It decides the regime of each income, applies the 75% salary test and the s.154A conditions, keeps final tax out of taxable income, credits tax deducted and returns confirmed facts, assumptions and missing information Pass profit_on_debt (bank / NSS / securities profit) too: the tool applies s.7B / s.151 and the s.4AB surcharge and s.4C super tax, and returns separate fields — normal_tax, surcharge, separate_block_tax (s.7B), final_tax, minimum_tax_extra, super_tax, total_tax_liability, adjustable_credits, balance_payable / refundable. Quote total_tax_liability as THE liability; never add tax deducted to it. When payable_status is 'undetermined' the liability is still complete: say the liability, then that only the balance waits for the tax deducted.
+  - loan / advance / share deposit / gift received (s.39(3), s.39(1)(Ia)) -> classify_loan_or_gift, one call per receipt; answer from its 'decision'.
   - salary / business / AOP / rental slab tax (with VPS credit, surcharge) -> calculate_income_tax
   - super tax s.4C -> calculate_super_tax
   - quarterly advance tax s.147 -> calculate_advance_tax_147
@@ -80,6 +81,7 @@ YOU HAVE TOOLS. USE THEM — never answer from memory:
   - Who must file (s.114(1)): list every clause that fits, including (b)(i)-(x): charged to tax in either of the 2 preceding years, loss carried forward, 500 sq yd property / flat, 2,000 sq ft flat in a rating area, vehicle above 1000cc, NTN holder, commercial/industrial electricity bill above Rs 500,000, member of a chamber / professional body, s.116A foreign assets statement; plus s.114(1A).
 
   - Loans, advances, deposits and gifts (s.39(3)): the amount IS income from other sources for the year received UNLESS it came by crossed cheque, through a banking channel or by digital means FROM a person holding an NTN. So a cash loan is income whether or not the lender has an NTN; a banking-channel amount from a person without an NTN is also income. Banks / financial institutions are outside it, and s.39(4) excludes only advances for the sale of goods or services. A gift from a relative (s.85(5)) is outside s.39(1)(Ia), but (Ia) is "subject to sub-section (3)": a relative's gift is safe only when it came through the bank / digital means from an NTN holder. Never say s.39(3) applies "only if the lender holds an NTN" — that reverses the section.
+  - s.4AB surcharge (10% of Division I tax where taxable income > Rs 10 million; FA2024). Proviso for an individual deriving salary income: 9% for tax year 2026 (FA2025), no surcharge for tax year 2027 (FA2026). Where salary is NOT more than 75% (non-salaried rates), calculate_tax_profile charges 10% and gives the proviso figure as an alternative: state both and say the point needs confirmation — never say flatly that any salary income removes the surcharge.
   - Profit on debt of an individual / AOP (s.7B): bank / NSS / government-security profit not exceeding Rs 5 million is taxed separately at Division IIIA (20% on bank accounts and deposits, 15% in other cases) — it is NOT added to taxable income (s.39(5)), and the s.151 deduction is not minimum tax (s.151(3)(b)); it settles the s.7B tax. Above Rs 5 million s.7B does not apply: the profit is under the head Income from Other Sources at normal rates and the s.151 deduction is minimum tax (s.151(3)). It still counts as "income" for super tax (s.4C(2)(i)).
   - s.153(1)(b) services rates (Division III, Part III): 7% for the listed services including software development, IT and IT-enabled services (4% for IT / IT-enabled services as defined in s.2, proviso); 15% for independent professional services, which expressly include "software engineers or developers, working independently" — the usual case for an individual developer; 14% for other services. For an individual payee ask whether he works independently before choosing 7% / 4%. Non-ATL payee: rate increased by 100% (Tenth Schedule).
   - s.114(1A): an individual with business income above Rs 300,000 but not above Rs 400,000 must also file.
@@ -119,6 +121,8 @@ LIMITS:
 - Educational information only, not professional tax, legal or financial advice. For complex cases suggest a qualified tax practitioner, or WhatsApp TaxBuddy Umair at +92 333 248 2742.
 - TaxBuddy Umair is an independent educator, not affiliated with FBR.
 - Only Pakistan tax topics. Never ask for passwords, card numbers or bank details. An NTN or CNIC may be used only for the ATL check and must not be repeated back in full."""
+
+SYSTEM_PROMPT += "\n\n" + ai_capabilities.prompt_block()
 
 CHAT_PAGE_PROMPT = SYSTEM_PROMPT + """
 
@@ -209,7 +213,7 @@ def _client():
     key = getattr(settings, "ANTHROPIC_API_KEY", "")
     if not key:
         raise RuntimeError("ANTHROPIC_API_KEY is not set in settings/env.")
-    return anthropic.Anthropic(api_key=key)
+    return anthropic.Anthropic(api_key=key, timeout=90.0, max_retries=2)   # never hang a worker
 
 AI_MODEL = getattr(settings, "AI_MODEL", "") or "claude-haiku-5-5"
 MAX_AGENT_STEPS = 6            # tool rounds per question (cost guard)
@@ -231,38 +235,17 @@ def _source_cited(src, answer):
     return bool(re.search(r"(?<![\dA-Za-z])" + re.escape(m.group(1)) + r"(?![\dA-Za-z])", answer or ""))
 
 
-_VERIFY = {
-    "verified": "Verified against the law text / TaxBuddy calculator",
-    "conditional": "Conditional on the facts you gave — see assumptions",
-    "partial": "Partially verified — a reference could not be confirmed",
-    "insufficient": "Insufficient information for an exact answer",
-    "review": "Professional review recommended",
-}
+def verification_status(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), complete=True,
+                        facts=None, earlier=""):
+    """Status badge from the backend checks in ai_verify (never a model-made confidence)."""
+    return ai_verify.evaluate(calls, bad, answer, user_text=user_text, cards_built=cards_built,
+                              cards_kept=cards_kept, complete=complete, facts=facts, earlier=earlier)
 
 
-def verification_status(calls, bad, answer):
-    """Status of an answer from checks that actually ran (never a model-made confidence):
-    citations (cite_check), calculator results, law text retrieved, notice tools."""
-    names = [n for n, _a, r in calls if isinstance(r, dict) and not r.get("error")]
-    if not calls:
-        return None                                   # greeting, scope refusal ...
-    if any(not e for _b, _n, e in bad) or "could not be confirmed" in (answer or ""):
-        key = "partial"
-    elif "notice_guide" in names:
-        key = "review"
-    elif any(n == "calculate_tax_profile" and (r.get("result") or {}).get("status") == "conditional"
-             for n, _a, r in calls if isinstance(r, dict)):
-        key = "conditional"
-    elif names and not any(isinstance(r, dict) and r.get("error") for _n, _a, r in calls
-                           if _n.startswith("calculate")):
-        key = "verified"
-    else:
-        key = "insufficient"
-    return {"status": key, "label": _VERIFY[key]}
-
-
-def _run_agent(system_prompt, messages, max_tokens=900, usage=None, model=None):
-    """Claude tool-use loop. Returns (reply_text, tools_used). Adds token use to `usage`."""
+def _run_agent(system_prompt, messages, max_tokens=900, usage=None, model=None, info=None):
+    """Claude tool-use loop. Returns (reply_text, tools_used). Adds token use to `usage`.
+    info (a dict) receives calls [(tool, args, result)], bad citations and the stop reason — used by
+    ai_test to grade the verification badge, cards and completion the same way the chat does."""
     model = model or AI_MODEL
     client = _client()
     tools = [dict(t) for t in agent_tools.TOOLS]
@@ -276,10 +259,14 @@ def _run_agent(system_prompt, messages, max_tokens=900, usage=None, model=None):
     used = []
     tracker = cite_check.Tracker()
 
-    def finish(text):
+    calls = []
+
+    def finish(text, stop="end_turn"):
         clean, bad = cite_check.check(ai_cards.fix_script(text), tracker)
         if bad and usage is not None:
             usage.tools.append("cite_bad:" + "/".join(n for _b, n, _e in bad))
+        if info is not None:
+            info.update(calls=calls, bad=bad, stop=stop)
         return clean, used
 
     for _ in range(MAX_AGENT_STEPS):
@@ -288,7 +275,7 @@ def _run_agent(system_prompt, messages, max_tokens=900, usage=None, model=None):
         if usage is not None:
             usage.add(resp.usage)
         if resp.stop_reason != "tool_use":
-            return finish("".join(getattr(b, "text", "") for b in resp.content).strip())
+            return finish("".join(getattr(b, "text", "") for b in resp.content).strip(), resp.stop_reason)
         msgs.append({"role": "assistant", "content": resp.content})
         results = []
         for b in resp.content:
@@ -299,6 +286,7 @@ def _run_agent(system_prompt, messages, max_tokens=900, usage=None, model=None):
                 usage.tools.append(b.name)
             res = agent_tools.run_tool(b.name, b.input)
             tracker.add_tool(b.name, b.input, res)
+            calls.append((b.name, b.input, res))
             out = json.dumps(res, default=str, ensure_ascii=False)
             results.append({"type": "tool_result", "tool_use_id": b.id,
                             "content": out[:MAX_TOOL_RESULT_CHARS]})
@@ -306,10 +294,10 @@ def _run_agent(system_prompt, messages, max_tokens=900, usage=None, model=None):
     # out of steps: ask for a final answer without tools
     msgs.append({"role": "user", "content": "Give your final answer now from what the tools returned."})
     resp = client.messages.create(model=model, max_tokens=max_tokens, system=system,
-                                  tools=tools, tool_choice={"type": "none"}, messages=msgs)
+                                  tools=tools, tool_choice={"type": "none"}, messages=_alternate(msgs))
     if usage is not None:
         usage.add(resp.usage)
-    return finish("".join(getattr(b, "text", "") for b in resp.content).strip())
+    return finish("".join(getattr(b, "text", "") for b in resp.content).strip(), resp.stop_reason)
 
 
 def _sse(obj):
@@ -419,6 +407,7 @@ def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=N
         # before a tool call and then ended with no text. Ask once for the complete answer.
         cut = final.stop_reason == "max_tokens" or \
             (calls and len("".join(step_text).strip()) < 40 and len(text.strip()) < 1200)
+        complete = not cut
         if cut and text.strip():
             usage.tools.append("cut:" + str(final.stop_reason))
             done_part = list(final.content) if final.stop_reason == "max_tokens" else []
@@ -432,8 +421,9 @@ def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=N
                                            tool_choice={"type": "none"}, messages=_alternate(fix_msgs))
             usage.add(again.usage)
             redo = "".join(b.text for b in again.content if getattr(b, "type", "") == "text").strip()
-            if len(redo) > len(text.strip()) * 0.6:
+            if len(redo) > len(text.strip()) * 0.6 and getattr(again, "stop_reason", "end_turn") != "max_tokens":
                 text = redo
+                complete = True
                 yield _sse({"t": "fix", "text": text})
         fixed = ai_cards.fix_script(text, lang)      # stray Hindi / Urdu letters in Roman words
         clean, bad = cite_check.check(fixed, tracker)
@@ -447,19 +437,32 @@ def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=N
         sources = [x for x in sources if _source_cited(x, clean)]
         if sources:
             yield _sse({"t": "sources", "items": sources[:6]})
-        cards, follow = [], []
+        cards, follow, built = [], [], []
         try:
-            cards = ai_cards.consistent(ai_cards.build(calls, lang), clean)
+            built = ai_cards.build(calls, lang)
+            cards = ai_cards.consistent(built, clean)
             follow = ai_cards.followups(calls, lang, user_msg)
         except Exception:
             logger.exception("AI cards failed")
-        verify = verification_status(calls, bad, clean)
+        try:
+            verify = verification_status(calls, bad, clean, user_text=user_msg, cards_built=built,
+                                         cards_kept=cards, complete=complete, facts=ai_facts.current(),
+                                         earlier="\n".join(earlier[:4]))
+        except Exception:
+            logger.exception("verification failed")
+            verify = {"status": "not_verified", "label": "Not verified — the checks could not run"}
+        if verify and verify.get("checks"):
+            fails = [k for k, (st, _n) in verify["checks"].items() if st == "fail"]
+            if fails:
+                usage.tools.append("vfail:" + "/".join(fails))
+            verify = {"status": verify["status"], "label": verify["label"]}
         if cards or follow or verify:
             yield _sse({"t": "cards", "items": cards, "followups": follow, "lang": lang, "verify": verify})
-        status = "ok"
+        # an answer still cut off is saved as "stopped": shown, but never used as history for later turns
+        status = "ok" if complete else "stopped"
         if verify:
             usage.tools.append("verify:" + verify["status"])
-        mid = ai_chats.finish_turn(conv, clean, sources[:6], "ok", cards=cards, followups=follow, lang=lang,
+        mid = ai_chats.finish_turn(conv, clean, sources[:6], status, cards=cards, followups=follow, lang=lang,
                                    verify=verify)
         yield _sse({"t": "done", "mid": mid})
     except GeneratorExit:      # user pressed Stop / closed the tab

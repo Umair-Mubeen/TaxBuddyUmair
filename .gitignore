@@ -6,3 +6,7 @@ ATL_IT.xlsx
 TaxBuddy/ATL.xlsx
 TaxBuddy/ATL_IT.xlsx
 TaxBuddy/reg.xlsx
+TaxBuddy/reg.xlsx
+~$*
+__pycache__/
+*.pyc

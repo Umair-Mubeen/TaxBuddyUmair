@@ -291,35 +291,58 @@ def notice_card(name, args, res, lang="en"):
 
 
 _PROFILE_L = {
-    "en": ("Total income tax", "Normal tax", "Final tax", "Balance payable", "Refundable", "Exact", "Conditional",
-           "Depends on the assumptions / missing items listed in the answer"),
-    "roman": ("Kul income tax", "Normal tax", "Final tax", "Baqi qabil-e-adaigi", "Wapsi (refund)", "Pakka",
-              "Mashroot", "Jawab mein likhe mafroozaat / ghair mojood maloomat par mabni"),
-    "ur": ("کل انکم ٹیکس", "نارمل ٹیکس", "حتمی ٹیکس", "باقی قابلِ ادائیگی", "واپسی (ریفنڈ)", "حتمی", "مشروط",
-           "جواب میں لکھے گئے مفروضوں اور نامکمل معلومات پر منحصر"),
+    "en": dict(title="Total income tax", normal="Normal tax", surcharge="Surcharge (s.4AB)", sep="Profit on debt tax (s.7B)",
+               final="Final tax", minimum="Minimum tax (extra)", super="Super tax (s.4C)",
+               deducted="Tax already deducted", bal="Balance payable", refund="Refundable",
+               pending="Balance: waiting for tax deducted", exact="Exact", cond="Conditional",
+               why="Depends on the assumptions / missing items listed in the answer",
+               salaried="salaried rates", non="non-salaried rates", aop="AOP rates"),
+    "roman": dict(title="Kul income tax", normal="Normal tax", surcharge="Surcharge (s.4AB)", sep="Munafa par tax (s.7B)",
+                  final="Final tax", minimum="Minimum tax (izafi)", super="Super tax (s.4C)",
+                  deducted="Pehle se kata hua tax", bal="Baqi qabil-e-adaigi", refund="Wapsi (refund)",
+                  pending="Baqi: kate hue tax ka intezar", exact="Pakka", cond="Mashroot",
+                  why="Jawab mein likhe mafroozaat / ghair mojood maloomat par mabni",
+                  salaried="salaried rates", non="non-salaried rates", aop="AOP rates"),
+    "ur": dict(title="کل انکم ٹیکس", normal="نارمل ٹیکس", surcharge="سرچارج (4AB)", sep="منافع پر ٹیکس (7B)",
+               final="حتمی ٹیکس", minimum="کم از کم ٹیکس (اضافی)", super="سپر ٹیکس (4C)",
+               deducted="پہلے سے کٹا ہوا ٹیکس", bal="باقی قابلِ ادائیگی", refund="واپسی (ریفنڈ)",
+               pending="باقی: کٹے ہوئے ٹیکس کا انتظار", exact="حتمی", cond="مشروط",
+               why="جواب میں لکھے گئے مفروضوں اور نامکمل معلومات پر منحصر",
+               salaried="تنخواہ دار شرح", non="غیر تنخواہ دار شرح", aop="AOP شرح"),
 }
 
 
 def profile_card(name, args, res, lang="en"):
-    """The whole-year tax from calculate_tax_profile (same numbers as the answer)."""
+    """The whole-year tax from calculate_tax_profile: every component, the liability and the balance,
+    all from the one calculator result (the answer must state the same total)."""
     if name != "calculate_tax_profile" or not isinstance(res, dict) or res.get("error"):
         return None
     r = res.get("result") or {}
     L = _PROFILE_L.get(lang, _PROFILE_L["en"])
-    extra = [[L[1], _amount(r.get("normal_tax", 0) + r.get("surcharge", 0))]]
-    if r.get("final_tax"):
-        extra.append([L[2], _amount(r["final_tax"])])
-    bal = r.get("balance_payable")
-    if bal is not None:
-        extra.append([L[4] if bal < 0 else L[3], _amount(abs(bal))])
-    cond = r.get("status") != "exact"
-    return {"type": "calc", "tool": name, "title": L[0], "subtitle": r.get("tax_year", ""),
-            "label": L[0], "amount": _amount(r.get("total_tax_liability")),
+    extra = [[L["normal"], _amount(r.get("normal_tax", 0))]]
+    for key, lab in (("surcharge", "surcharge"), ("separate_block_tax", "sep"), ("final_tax", "final"),
+                     ("minimum_tax_extra", "minimum"), ("super_tax", "super")):
+        if r.get(key):
+            extra.append([L[lab], _amount(r[key])])
+    ded = (r.get("adjustable_credits") or 0) + (r.get("final_tax_settled") or 0)
+    if ded:
+        extra.append([L["deducted"], _amount(ded)])
+    if r.get("payable_status") == "undetermined" or r.get("balance_payable") is None and r.get("refundable") is None:
+        extra.append([L["pending"], "—"])
+    elif r.get("refundable"):
+        extra.append([L["refund"], _amount(r["refundable"])])
+    else:
+        extra.append([L["bal"], _amount(r.get("balance_payable") or 0)])
+    cond = (r.get("liability_status") or r.get("status")) != "exact"
+    rates = {"salary": L["salaried"], "business": L["non"], "aop": L["aop"]}.get(r.get("rates_used"))
+    return {"type": "calc", "tool": name, "title": L["title"],
+            "subtitle": " · ".join(x for x in (r.get("tax_year", ""), rates) if x),
+            "label": L["title"], "amount": _amount(r.get("total_tax_liability")),
             "extra": extra, "conditional": cond,
-            "nature": {"type": "conditional" if cond else "exact", "label": L[6] if cond else L[5],
-                       "why": L[7] if cond else ""},
-            "working": [str(w) for w in (res.get("working") or [])][:10],
-            "law": [str(x) for x in (res.get("law") or []) if x][:6], "link": None}
+            "nature": {"type": "conditional" if cond else "exact", "label": L["cond"] if cond else L["exact"],
+                       "why": L["why"] if cond else ""},
+            "working": [str(w) for w in (res.get("working") or [])][:12],
+            "law": [str(x) for x in (res.get("law") or []) if x][:8], "link": None}
 
 
 _DIGITS_UR = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")

@@ -8,6 +8,7 @@ import json
 
 from django.test import SimpleTestCase, TestCase
 
+
 from TaxBuddyApp import agent_tools, ai_chats, ai_views
 from TaxBuddyApp.models import AIConversation,AIMessage
 
@@ -18,13 +19,13 @@ class VerificationStatusTests(SimpleTestCase):
         self.assertIsNone(V([], [], "Only tax questions."))
         law = [("get_law_section", {"number": "149"}, {"section": "149", "text": "..."})]
         self.assertEqual(V(law, [], "s.149 ...")["status"], "verified")
-        cond = [("calculate_tax_profile", {}, {"result": {"status": "conditional"}})]
+        cond = [("calculate_tax_profile", {}, {"result": {"status": "conditional"}, "regime_decisions": []})]
         self.assertEqual(V(cond, [], "...")["status"], "conditional")
         self.assertEqual(V(law, [("ito", "241Z", False)], "...")["status"], "partial")
         notice = [("notice_guide", {}, {"section": "177"})]
         self.assertEqual(V(notice, [], "...")["status"], "review")
         failed = [("calculate_income_tax", {}, {"error": "No slabs"})]
-        self.assertEqual(V(failed, [], "...")["status"], "insufficient")
+        self.assertEqual(V(failed, [], "...")["status"], "not_verified")
 
     def test_source_chip_only_when_cited(self):
         chip = {"label": "Section 2, Income Tax Ordinance, 2001", "url": None}
