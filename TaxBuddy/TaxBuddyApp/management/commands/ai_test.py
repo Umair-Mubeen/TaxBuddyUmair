@@ -48,6 +48,7 @@ class Command(BaseCommand):
         parser.add_argument("--ids", nargs="*", help="Golden Set numbers (21 51) or regression ids (R01 R09)")
         parser.add_argument("--set", default="golden", choices=["golden", "regression", "all"])
         parser.add_argument("--scope")
+        parser.add_argument("--category", help="regression category, e.g. boundary, historical, security")
         parser.add_argument("--include-out", action="store_true",
                             help="also test OUT-* (provincial/customs/other) questions")
         parser.add_argument("--no-verified", action="store_true",
@@ -65,8 +66,12 @@ class Command(BaseCommand):
             items += golden
         if o["set"] in ("regression", "all"):
             from TaxBuddyApp import ai_regression
-            ids = [i for i in (o["ids"] or []) if str(i).upper().startswith("R")]
-            items += [_Case(c) for c in ai_regression.by_id(ids)]
+            known = {c["id"] for c in ai_regression.CASES}
+            ids = [str(i).upper() for i in (o["ids"] or []) if str(i).upper() in known]
+            cases = ai_regression.by_id(ids)
+            if o.get("category"):
+                cases = [c for c in cases if c.get("category", "") == o["category"]]
+            items += [_Case(c) for c in cases]
         if o["limit"]:
             items = items[:o["limit"]]
         if not items:
@@ -249,7 +254,7 @@ class _Case:
         self.scope = c.get("persona", "")
         self.turns = c["q"] if isinstance(c["q"], list) else [c["q"]]
         self.question = " → ".join(self.turns)
-        self.key_points = c.get("expect", "")
+        self.key_points = c.get("expect", "") + "\nSOURCES: " + "; ".join(ai_regression.sources_of(c))
         self._check = ai_regression.quick_check
 
     def quick(self, answer):

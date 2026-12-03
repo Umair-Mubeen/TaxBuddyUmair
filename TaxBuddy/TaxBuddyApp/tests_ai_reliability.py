@@ -222,10 +222,13 @@ class VerificationGatewayTests(TestCase):
         law = [("get_law_section", {"number": "113"}, {"section": "113", "text": "two tax years ..."})]
         self.assertEqual(ai_verify.evaluate(law, [], "Carried forward two years (s.113).")["status"], "verified")
 
-    def test_law_answer_with_unchecked_example_is_partial(self):
+    def test_illustrative_example_is_not_a_legal_claim(self):
+        # spec: illustrative amounts are not unverified tax calculations
         law = [("get_law_section", {"number": "9"}, {"section": "9", "text": "taxable income ..."})]
         v = ai_verify.evaluate(law, [], "Example: salary Rs 1,000,000 less allowance Rs 50,000 = Rs 950,000 (s.9).")
-        self.assertEqual(v["status"], "partial")
+        self.assertEqual(v["status"], "verified")
+        v = ai_verify.evaluate(law, [], "Allowances under s.9 are capped at 35% of taxable income.")
+        self.assertEqual(v["status"], "partial")                 # a rate claim with no evidence
 
     def test_wrong_tax_year(self):
         call = _profile_call(salary_income=2_400_000)
@@ -234,7 +237,7 @@ class VerificationGatewayTests(TestCase):
 
     def test_cited_without_reading(self):
         v = ai_verify.evaluate([], [], "Under s.39(3) a cash loan is income.")
-        self.assertEqual(v["status"], "not_verified")
+        self.assertEqual(v["status"], "insufficient")
 
     def test_no_tools_no_claims(self):
         self.assertIsNone(ai_verify.evaluate([], [], "Hello! Ask me a Pakistan tax question."))

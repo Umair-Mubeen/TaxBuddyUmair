@@ -23,14 +23,16 @@ import re
 from . import tax_engine
 
 LABELS = {
-    "verified": "Verified against the law text",
-    "calculated": "Calculated by the TaxBuddy calculator and checked against the law",
-    "conditional": "Conditional — depends on assumptions or missing facts listed in the answer",
+    "verified": "Fully verified against the law text",
+    "calculated": "Calculator verified — figures from the TaxBuddy calculator, rules checked against the law",
+    "conditional": "Conditional calculation — depends on assumptions or missing facts listed in the answer",
     "partial": "Partially verified — {why}",
+    "insufficient": "Insufficient legal evidence — {why}",
     "not_verified": "Not verified — {why}",
     "review": "Professional review recommended",
 }
-LAW_TOOLS = ("get_law_section", "get_law_schedule", "search_law", "find_verified_answer", "find_sro")
+LAW_TOOLS = ("get_law_section", "get_law_schedule", "search_law", "find_verified_answer", "find_sro",
+             "get_definition", "tax_regime")
 _AMT = re.compile(r"(?<![\w.])(?:Rs\.?\s*|PKR\s*)?(\d{1,3}(?:,\d{2,3})+|\d+(?:\.\d+)?)\s*"
                   r"(million|mn|lakh|lac|crore|k)?(?![\w%])", re.I)
 _YEAR = re.compile(r"\b(?:tax\s*year|TY|ty)\s*(20\d\d)(?:\s*[-–/]\s*(\d{2,4}))?", re.I)
@@ -222,6 +224,112 @@ def derive(answer, pool):
     return derived, errors
 
 
+# ── claim-level evidence ─────────────────────────────────────────────────────
+_MONTHS = "january february march april may june july august september october november december".split()
+_PCT = re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|per\s?cent\b|percent\b)", re.I)
+_PERIOD = re.compile(r"\b(\d{1,3})\s+(days?|months?|years?)\b", re.I)
+_DATE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:day\s+of\s+)?(" + "|".join(_MONTHS) + r")\b", re.I)
+_EXAMPLE = re.compile(r"\b(?:for\s+example|example|e\.g\.|for\s+instance|suppose|say,|illustrat\w*|misal|maslan|"
+                      r"jaise|if\s+you\s+(?:earn|had|were)|agar\s+aap)\b", re.I)
+
+
+def _figures(sentence):
+    """Material figures in one sentence: rates, periods, dates (amounts are handled separately)."""
+    f = set()
+    for m in _PCT.finditer(sentence):
+        f.add(("pct", float(m.group(1))))
+    for m in _PERIOD.finditer(sentence):
+        f.add(("period", int(m.group(1)), m.group(2).lower().rstrip("s")))
+    for m in _DATE.finditer(sentence):
+        f.add(("date", int(m.group(1)), m.group(2).lower()))
+    return f
+
+
+def _corpus_figures(text):
+    t = re.sub(r"[\[\]]", "", str(text or ""))
+    f = set()
+    for m in _PCT.finditer(t):
+        f.add(("pct", float(m.group(1))))
+    for m in re.finditer(r"\b((?:%s)(?:[-\s](?:%s))?(?:\s+hundred(?:\s+and\s+(?:%s)(?:[-\s](?:%s))?)?)?)\s+"
+                         r"(?:per\s?cent|percent)" % (("|".join(_W),) * 4), t, re.I):
+        f.add(("pct", float(_small(m.group(1)))))
+    for m in _PERIOD.finditer(t):
+        f.add(("period", int(m.group(1)), m.group(2).lower().rstrip("s")))
+    for m in re.finditer(r"\b((?:%s)(?:[-\s](?:%s))?(?:\s+hundred(?:\s+and\s+(?:%s)(?:[-\s](?:%s))?)?)?)\s+"
+                         r"(days?|months?|years?)\b" % (("|".join(_W),) * 4), t, re.I):
+        f.add(("period", _small(m.group(1)), m.group(2).lower().rstrip("s")))
+    for m in _DATE.finditer(t):
+        f.add(("date", int(m.group(1)), m.group(2).lower()))
+    return f
+
+
+def _settled_text():
+    try:
+        from . import ai_views
+        p = ai_views.CHAT_PAGE_PROMPT
+        a = p.find("Settled points")
+        return p[a:] if a >= 0 else p
+    except Exception:
+        return ""
+
+
+_CACHE = {}
+
+
+def _settled_figures(text):
+    k = ("f", hash(text))
+    if k not in _CACHE:
+        _CACHE[k] = frozenset(_corpus_figures(text))
+    return _CACHE[k]
+
+
+def _settled_amounts(text):
+    k = ("a", hash(text))
+    if k not in _CACHE:
+        _CACHE[k] = frozenset(set(_amounts(text, minimum=1)) | word_amounts(text))
+    return _CACHE[k]
+
+
+def claim_support(answer, calls, user_text="", facts=None):
+    """Material legal claims in the answer and whether each has evidence.
+    A claim = a sentence (not an example, not a calculation line) carrying a rate, a period, a date or a
+    statutory amount. Evidence = the law text the tools returned, calculator results, the user's own
+    figures and the settled points the model is given (themselves checked against the law text).
+    Returns (n_claims, [unsupported descriptions])."""
+    corpus = []
+    for _n, _a, r in calls:
+        corpus.append(r if isinstance(r, str) else __import__("json").dumps(r, default=str, ensure_ascii=False))
+    settled = _settled_text()
+    have = set(_settled_figures(settled))
+    for c in corpus:
+        have |= _corpus_figures(c)
+    corpus.append(settled)
+    pool = allowed_amounts(calls, user_text, facts) | word_amounts(" ".join(corpus[:-1])) | _settled_amounts(settled)
+    tenth = "hundred percent" in " ".join(corpus).lower() or "tenth schedule" in " ".join(corpus).lower()
+    claims, missing = 0, []
+    for raw in re.split(r"\n+|(?<=[.!?])\s+(?=[A-Z*])", answer or ""):
+        line = raw.strip(" -*#>")
+        if not line or line.lower().startswith(("reference", "source", "read more", "related")):
+            continue
+        if _EXAMPLE.search(line) or re.search(r"[=×]|\bequals\b", line):
+            continue                         # illustrations and calculation lines are checked elsewhere
+        figs = _figures(line)
+        amts = [a for a in _amounts(line) if a >= 1000]
+        if not figs and not amts:
+            continue
+        claims += 1
+        for f in figs:
+            doubled = tenth and any(abs(f[1] - 2 * g[1]) < 1e-9 for g in have if g[0] == "pct")   # non-ATL rate
+            if f[0] == "pct" and f not in have and not doubled:
+                missing.append(f"{f[1]:g}%")
+            elif f[0] != "pct" and f not in have:
+                missing.append(" ".join(str(x) for x in f[1:]))
+        for a in amts:
+            if not _near(a, pool):
+                missing.append(f"Rs {a:,}")
+    return claims, list(dict.fromkeys(missing))
+
+
 def _near(v, pool):
     return any(abs(v - p) <= max(1, v * 0.0005) for p in pool) if v not in pool else True
 
@@ -306,10 +414,13 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
         checks["calculation"] = ["fail", "arithmetic error: " + arith_errors[0]]
     elif stray and calcs:
         checks["calculation"] = ["fail", "amount not from the calculator: Rs " + ", ".join(f"{v:,}" for v in stray[:3])]
-    elif stray:
-        checks["calculation"] = ["fail", "amounts not calculator-verified: Rs " + ", ".join(f"{v:,}" for v in stray[:3])]
     else:
         checks["calculation"] = ["ok", ""] if calcs else ["na", ""]
+
+    # every material legal claim needs evidence; reading a section does not verify what is said about it
+    n_claims, unsupported = claim_support(answer, calls, user_text, facts)
+    checks["legal_claims"] = (["fail", "no evidence for " + ", ".join(unsupported[:3])] if unsupported else
+                              ["ok", f"{n_claims} claim(s) supported"] if n_claims else ["na", ""])
 
     dropped = [c for c in cards_built if c.get("type") == "calc" and c not in cards_kept]
     totals_bad = []
@@ -330,13 +441,19 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     if checks["completion"][0] == "fail":
         key, why = "not_verified", checks["completion"][1]
     elif checks["calculation"][0] == "fail":
-        key, why = ("not_verified" if calcs or arith_errors else "partial"), checks["calculation"][1]
+        key, why = "not_verified", checks["calculation"][1]
     elif checks["card_consistency"][0] == "fail":
         key, why = "not_verified", checks["card_consistency"][1]
     elif checks["source_validity"][0] == "fail":
         key, why = "partial", checks["source_validity"][1]
+    elif checks["claim_support"][0] == "fail" and not calls:
+        key, why = "insufficient", checks["claim_support"][1]
     elif checks["claim_support"][0] == "fail":
-        key, why = ("not_verified" if not calls else "partial"), checks["claim_support"][1]
+        key, why = "partial", checks["claim_support"][1]
+    elif checks["legal_claims"][0] == "fail" and not (law_read or calcs):
+        key, why = "insufficient", checks["legal_claims"][1]
+    elif checks["legal_claims"][0] == "fail":
+        key, why = "partial", checks["legal_claims"][1]
     elif checks["tax_year"][0] == "fail":
         key, why = "partial", checks["tax_year"][1]
     elif "notice_guide" in names:
@@ -348,5 +465,5 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     elif law_read:
         key, why = "verified", ""
     else:
-        key, why = "not_verified", "no law text or calculator was used"
+        key, why = "insufficient", "no law text or calculator was used"
     return {"status": key, "label": LABELS[key].format(why=why), "checks": checks}

@@ -12,7 +12,7 @@ import re
 
 from django.db.models import Q
 
-from . import ai_facts, ai_notice, ai_receipts, law_search, st_engine, tax_engine, tax_profile
+from . import ai_facts, ai_notice, ai_receipts, ai_regimes, law_search, st_engine, tax_engine, tax_profile
 from .models import ATLRecord, Blog, Instrument, WHTRate
 
 DEFAULT_YEAR = "2026-2027"
@@ -241,7 +241,16 @@ def search_law(query, book=None):
     return {"results": res} if res else {"results": [], "message": "Nothing found. Try other words."}
 
 
-def get_law_section(book, number, focus=None):
+def get_law_section(book, number, focus=None, clause=None):
+    """A section / rule, or one sub-unit of it: number '81B(6)' or clause='6' reads sub-rule (6) only."""
+    m = re.match(r"^\s*(?:s\.|section|rule)?\s*(\d+[A-Z]{0,4})\s*\((\w+)\)", str(number), re.I)
+    if m and not clause:
+        number, clause = m.group(1), m.group(2)
+    if clause:
+        res = law_search.get_clause(book, number, clause)
+        if res:
+            rel = RELATED.get((book, str(res.get("section") or number).upper()))
+            return dict(res, related=rel) if rel else res
     res = law_search.get_section(book, number, focus=focus)
     if res:
         rel = RELATED.get((book, str(res.get("section") or number).upper()))
@@ -260,6 +269,30 @@ def get_law_section(book, number, focus=None):
             "history": hist}
 
 
+DEFINITIONS = {"ito": "2", "sta": "2", "it_rules": "2", "st_rules": "2"}
+
+
+def get_definition(book, term):
+    """The clause of the definitions section that defines a term ("Tier-1 retailer", "resident person",
+    "salary"), read from the full text of section 2 / rule 2."""
+    num = DEFINITIONS.get(book)
+    if not num:
+        return {"error": "No definitions section for that book."}
+    _n, text = law_search._full_text(book, num)
+    if not text:
+        return {"error": "Definitions section not found."}
+    flat = re.sub(r"[\[\]]", "", text)
+    t = re.escape(str(term).strip().strip("“”\"'")).replace(r"\ ", r"[\s-]+")
+    m = re.search(r"[“\"']\s*" + t + r"\s*[”\"']\s*(?:means|includes|shall)", flat, re.I)
+    if not m:
+        return {"error": f"'{term}' is not defined in section {num} of {book}. Try search_law."}
+    labels = [(x.start(), x.group(1)) for x in law_search._LABEL.finditer(flat[:m.start()])]
+    if not labels:
+        return {"error": "Definition found but its clause number could not be read.", "excerpt": flat[m.start():m.start() + 600]}
+    res = law_search.get_clause(book, num, labels[-1][1])
+    return res or {"error": "Could not read the clause.", "excerpt": flat[m.start():m.start() + 600]}
+
+
 def get_law_schedule(book, schedule, part=None, division=None, clause=None, focus=None):
     res = law_search.get_schedule(book, schedule, part, division, clause, focus)
     return res or {"error": "That schedule entry was not found. Check the schedule / part / clause, or use search_law."}
@@ -267,7 +300,7 @@ def get_law_schedule(book, schedule, part=None, division=None, clause=None, focu
 
 # ───────────────────────── schemas ─────────────────────────
 BOOK_ENUM = list(law_search.BOOKS)
-TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + [ai_notice.SCHEMA, ai_receipts.SCHEMA, st_engine.SCHEMA] + [
+TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + [ai_notice.SCHEMA, ai_receipts.SCHEMA, st_engine.SCHEMA, ai_regimes.SCHEMA] + [
     {"name": "find_wht_rates",
      "description": "Search the withholding / advance tax rate card in the database (e.g. '236C property sale', 'bank profit 151', 'vehicle 1300', 'rent 155', 'contracts 153'). Returns rows with uid, filer and non-filer rates.",
      "input_schema": {"type": "object", "properties": {
@@ -300,9 +333,17 @@ TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + [ai_notice.
     {"name": "get_law_section",
      "description": "Get the current text of one section or rule, e.g. book=ito number=147A, book=it_rules number=81B, book=sta number=8. For a long section (e.g. ito 182 penalties table, ito 2 definitions, sta 33) pass focus with a few words to get the right part.",
      "input_schema": {"type": "object", "properties": {
-         "book": {"type": "string", "enum": BOOK_ENUM}, "number": {"type": "string"},
-         "focus": {"type": "string", "description": "Optional words to find inside a long section"}},
+         "book": {"type": "string", "enum": BOOK_ENUM}, "number": {"type": "string",
+                                                                   "description": "e.g. 151, 81B, or 81B(6) for one sub-rule"},
+         "focus": {"type": "string", "description": "Optional words to find inside a long section"},
+         "clause": {"type": "string", "description": "One sub-section / clause / sub-rule, e.g. '6', '1A', '43A'"}},
          "required": ["book", "number"]}},
+    {"name": "get_definition",
+     "description": "Definition of a term from the definitions section (ito s.2, sta s.2, Rules r.2), e.g. book=sta "
+                    "term='Tier-1 retailer', book=ito term='resident person'. Use it whenever an answer turns on a "
+                    "defined term: definitions are deep in a long section and are cut from get_law_section.",
+     "input_schema": {"type": "object", "properties": {
+         "book": {"type": "string", "enum": BOOK_ENUM}, "term": {"type": "string"}}, "required": ["book", "term"]}},
     {"name": "get_law_schedule",
      "description": "Get text from a Schedule: a Part/Division (e.g. ito First Schedule Part I Division VIII = CGT property rates; Part IV Division VII = vehicles) or one clause (e.g. ito Second Schedule Part I clause 139 = medical allowance exemption).",
      "input_schema": {"type": "object", "properties": {
@@ -341,10 +382,29 @@ _FUNCS = {"find_wht_rates": find_wht_rates,
           "get_law_schedule": get_law_schedule, "notice_guide": ai_notice.notice_guide,
           "calculate_tax_profile": ai_facts.calculate_tax_profile, "update_case_facts": ai_facts.update_case_facts,
           "classify_loan_or_gift": ai_receipts.classify_receipt,
-          "calculate_input_tax_adjustment": st_engine.input_tax_adjustment}
+          "calculate_input_tax_adjustment": st_engine.input_tax_adjustment,
+          "get_definition": get_definition, "tax_regime": ai_regimes.regime}
+
+
+_SALES_TAX_TOOLS = ("calculate_input_tax_adjustment",)
+
+
+def _versioned(name, args, res):
+    """Every calculator answer says which law text and which tax year its rates come from."""
+    if isinstance(res, dict) and not res.get("error") and (name.startswith("calculate") or name == "tax_regime"):
+        book = "sta" if name in _SALES_TAX_TOOLS else "ito"
+        ty = (args or {}).get("tax_year") or ((res.get("result") or {}).get("tax_year") if isinstance(
+            res.get("result"), dict) else None) or tax_engine.CURRENT_TAX_YEAR
+        res.setdefault("source_version", {"law": law_search.BOOKS[book][1], "edition": law_search.BOOKS[book][2],
+                                          "tax_year": ty if book == "ito" else None})
+    return res
 
 
 def run_tool(name, args):
+    return _versioned(name, args, _run_tool(name, args))
+
+
+def _run_tool(name, args):
     if name in tax_engine.FUNCTIONS:
         try:
             return tax_engine.run(name, args)

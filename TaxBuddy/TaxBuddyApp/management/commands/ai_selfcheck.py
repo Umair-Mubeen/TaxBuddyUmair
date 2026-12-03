@@ -142,6 +142,11 @@ class Command(BaseCommand):
              (lambda r: (r["admissible_input"], r["payable_sales_tax"], r["total_unadjusted_input"])
               == (1_920_000, 0, 200_000))(st_engine.input_tax_adjustment(1_800_000, 2_000_000, 300_000)["result"])),
         ]
+        from TaxBuddyApp import ai_regimes
+        for k, e in ai_regimes.REGIMES.items():
+            ok = ai_regimes.evidence(e)["found"]
+            problems += not ok
+            self.stdout.write(("   ✓ " if ok else "   ✗ ") + f"regime {e['provision']}: {e['regime']}")
         ev = P.law_evidence()
         for e in ev:
             problems += not e["found"]

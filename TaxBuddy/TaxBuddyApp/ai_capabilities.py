@@ -36,6 +36,9 @@ TOOLS = {
                   "Not live FBR verification: the copy may be out of date. Use only when the user asks to check "
                   "their own (or a supplier's) status and gives the number"),
     "find_sro": ("Searches the site's SRO / circular tracker", "Only SROs entered in the tracker"),
+    "get_definition": ("Reads a defined term's clause from s.2 / r.2 (full text, not cut)", "The four books"),
+    "tax_regime": ("Final / minimum / adjustable / separate / exempt rule of one provision, with its own "
+                   "carry-forward and refund rule and the statutory words", "Listed provisions; others: read the section"),
     "search_law": ("Searches the bundled law texts", "ITO 2001, IT Rules 2002, STA 1990, ST Rules 2006 only"),
     "get_law_section": ("Reads one section / rule", "Same four books"),
     "get_law_schedule": ("Reads a schedule entry", "Same four books"),

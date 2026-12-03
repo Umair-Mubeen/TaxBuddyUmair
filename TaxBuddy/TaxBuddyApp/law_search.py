@@ -486,8 +486,173 @@ def get_section(book, number, focus=None):
     else:
         out.update(text=text[:MAX_SECTION_CHARS], truncated=len(text) > MAX_SECTION_CHARS)
         if out["truncated"]:
-            out["note"] = "Long section: call again with focus=<words> to read another part."
+            labs = []
+            for m in _LABEL.finditer(text):
+                if m.group(1) not in labs:
+                    labs.append(m.group(1))
+            out["clauses"] = labs[:120]
+            out["note"] = ("Long section: the text is cut. Read one sub-section / clause with clause=<label> "
+                           "(e.g. clause='43A'), or call again with focus=<words>.")
+    out["cross_references"] = cross_refs(book, text, num)
+    out["amendments"] = amendments(book, num)
     return out
+
+
+# ── sub-units, cross references, amendments ─────────────────────────────────
+_LABEL = re.compile(r"(?:^|(?<=[\s\[“\"—–-]))\((\d{1,3}[A-Z]{0,4})\)")
+
+
+def _full_text(book, number):
+    num = _norm(number)
+    try:
+        b = _parse(book)
+    except FileNotFoundError:
+        return None, None
+    s = b["sections"].get(num) if num else None
+    if not s:
+        return None, None
+    return num, "\n".join(b["lines"][s["start"]:s["end"]])
+
+
+def get_clause(book, number, clause):
+    """One sub-section / clause / sub-rule of a section or rule, e.g. ('sta', '2', '43A') -> clause (43A)
+    of section 2; ('it_rules', '81B', '6') -> sub-rule (6) of Rule 81B. Read from the FULL text, so a
+    definition deep in a long section is not lost to the length cut."""
+    if book not in BOOKS:
+        return None
+    num, text = _full_text(book, number)
+    if not text:
+        return None
+    c = re.sub(r"[^0-9A-Za-z]", "", str(clause)).upper()
+    labels = [(m.start(), m.group(1).upper()) for m in _LABEL.finditer(text)]
+    starts = [p for p, lab in labels if lab == c]
+    if not starts:
+        return None
+    def at_start(p):              # label opens a line (only spaces / brackets / quotes / footnote digits before it)
+        line = text[text.rfind("\n", 0, p) + 1:p]
+        return re.fullmatch(r"[\s\[“\"\d]*", line) is not None
+
+    # the clause proper: an occurrence that opens a line (not a cross reference such as "sub-rule (6)")
+    st = next((p for p in starts if at_start(p)), starts[0])
+    def key(lab):
+        m = re.match(r"(\d+)([A-Z]*)", lab)
+        return (int(m.group(1)), m.group(2)) if m else (0, "")
+
+    en = len(text)
+    for p, lab in labels:                 # the next sibling: a later number at a line start ("(1)" back-references skip)
+        if p > st and lab != c and re.match(r"\d+", lab) and at_start(p) and key(lab) > key(c):
+            en = p
+            break
+    body = text[st:en].strip()
+    return {"book": BOOKS[book][1], "edition": BOOKS[book][2], "section": num, "unit": BOOKS[book][3],
+            "clause": f"({c})", "text": body[:MAX_SECTION_CHARS], "truncated": len(body) > MAX_SECTION_CHARS,
+            "amendments": amendments(book, num)}
+
+
+_XREF = [
+    (re.compile(r"\bsub-sections?\s+\([\w]+\)(?:\s*(?:,|and|or)\s*\([\w]+\))*\s+of\s+section\s+(\d+[A-Z]{0,4})", re.I), None),
+    (re.compile(r"\bsections?\s+(\d+[A-Z]{0,4})(?:\s*(?:,|and|or)\s*(\d+[A-Z]{0,4}))?", re.I), None),
+    (re.compile(r"\brules?\s+(\d+[A-Z]{0,4})", re.I), "rules"),
+]
+_SCHED_REF = re.compile(r"\b(?:(Division\s+[IVXL]+[A-Z]{0,3})\s+of\s+)?(?:(Part[\s-]+[IVXL]+)\s+of\s+)?the\s+"
+                        r"(First|Second|Third|Fourth|Fifth|Sixth|Seventh|Eighth|Ninth|Tenth|Eleventh|Twelfth|"
+                        r"Thirteenth|Fourteenth)\s+Schedule", re.I)
+
+
+def cross_refs(book, text, self_num=None):
+    """Provisions a text refers to: other sections / rules / schedule divisions, so the related law can be
+    read too ("subject to section 7B", "Division IA of Part III of the First Schedule", "Rule 81B")."""
+    other = {"ito": "it_rules", "it_rules": "ito", "sta": "st_rules", "st_rules": "sta"}
+    out, seen = [], set()
+    t = str(text or "")
+    for rx, kind in _XREF:
+        for m in rx.finditer(t):
+            win = t[m.end(): m.end() + 80]
+            b = book
+            if kind == "rules":
+                b = book if book.endswith("rules") else other.get(book, book)
+            elif book.endswith("rules"):
+                b = other.get(book, book)                     # "section 153" in the Rules = the Act / Ordinance
+            if re.match(r"\s*of\s+the\s+Income\s+Tax\s+Ordinance", win, re.I):
+                b = "ito"
+            elif re.match(r"\s*of\s+the\s+(?:Sales\s+Tax\s+Act|Act)", win, re.I) and book in ("st_rules", "sta"):
+                b = "sta"
+            elif re.match(r"\s*of\s+the\s+(?:Customs|Federal\s+Excise)", win, re.I):
+                continue
+            for g in m.groups():
+                if not g:
+                    continue
+                key = (b, g.upper())
+                if key in seen or (b == book and g.upper() == str(self_num or "").upper()):
+                    continue
+                seen.add(key)
+                out.append({"book": b, "number": g.upper()})
+    for m in _SCHED_REF.finditer(t):
+        ref = " ".join(x for x in (m.group(3).title() + " Schedule", m.group(2), m.group(1)) if x)
+        if ref not in seen:
+            seen.add(ref)
+            out.append({"book": book if not book.endswith("rules") else other[book], "schedule": ref})
+    return out[:14]
+
+
+_FA = re.compile(r"(Finance\s+(?:\(Supplementary\)\s+)?Act|Tax\s+Laws\s+\(Amendment\)\s+(?:Act|Ordinance)|"
+                 r"Finance\s+Ordinance|S\.?R\.?O\.?\s*\d+)", re.I)
+
+
+_AMEND = {}
+
+
+def amendments(book, number):
+    """Cached: see _amendments."""
+    k = (book, _norm(number))
+    if k not in _AMEND:
+        _AMEND[k] = _amendments(book, number)
+    return list(_AMEND[k])
+
+
+def _amendments(book, number):
+    """Amendment footnotes printed within a section / rule (which Finance Act changed what), newest year
+    first, e.g. ['Finance Act, 2025: the words “or fails to issue electronic invoices after integration”
+    added']. Empty when the text carries none."""
+    if book not in BOOKS:
+        return []
+    num = _norm(number)
+    b = _parse(book)
+    s = b["sections"].get(num) if num else None
+    if not s:
+        return []
+    if book not in _HISTORY:
+        with open(os.path.join(LAW_DIR, BOOKS[book][0]), encoding="utf-8", errors="ignore") as f:
+            _HISTORY[book] = f.read()
+    raw = _HISTORY[book]
+    order = sorted(b["sections"].items(), key=lambda kv: kv[1]["start"])
+    names = [n for n, _v in order]
+    nxt = order[names.index(num) + 1] if names.index(num) + 1 < len(order) else None
+    head = re.compile(r"(?m)^\W{0,6}\d*\[?\s*" + re.escape(num) + r"\.\s*" +
+                      r"\s*".join(re.escape(w) for w in s["title"].split()[:3]))
+    hits = [m.start() for m in head.finditer(raw)]
+    if not hits:
+        return []
+    st = hits[-1]
+    en = len(raw)
+    if nxt:
+        nhead = re.compile(r"(?m)^\W{0,6}\d*\[?\s*" + re.escape(nxt[0]) + r"\.\s*" +
+                           r"\s*".join(re.escape(w) for w in nxt[1]["title"].split()[:3]))
+        nh = [m.start() for m in nhead.finditer(raw, st + 1)]
+        if nh:
+            en = nh[0]
+    out = []
+    for ln in raw[st:en].split("\n"):
+        ln = " ".join(ln.split())
+        other = re.match(r"^(?:New\s+)?(?:section|rule)s?\s+(\d+[A-Z]{0,4})\b", ln, re.I)
+        if other and other.group(1).upper() != num:
+            continue                                          # a neighbouring section's footnote on the same page
+        if _FA.search(ln) and re.search(r"(19|20)\d{2}", ln) and len(ln) < 400 and not re.match(r"^\(", ln):
+            ln = ln[:220]
+            if ln not in out:
+                out.append(ln)
+    yr = lambda x: max([int(y) for y in re.findall(r"(?:19|20)\d{2}", x)] or [0])
+    return sorted(out, key=yr, reverse=True)[:8]
 
 
 _ORD = ["FIRST", "SECOND", "THIRD", "FOURTH", "FIFTH", "SIXTH", "SEVENTH", "EIGHTH", "NINTH",
