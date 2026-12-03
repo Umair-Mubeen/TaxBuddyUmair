@@ -113,12 +113,12 @@ def index(request):
 
         default_faqs = [
             (
-                "What is the advance tax rate on property sale for filers in 2026-27?",
-                "Under Section 236C, filers pay 2.75% and non-filers pay 11.5% of the gross consideration for Tax Year 2026-27. The separate late-filer rate was removed by the Finance Act 2026."
+                "What is the advance tax rate on property sale for filers in 2025-26?",
+                "Under Section 236C, filers pay 4.5%, late filers pay 7.5%, and non-filers pay 11.5% advance tax on the sale of immovable property."
             ),
             (
-                "What is the advance tax rate on property purchase for filers in 2026-27?",
-                "Under Section 236K, filers pay 1.25% of fair market value for Tax Year 2026-27. Non-filers pay 10.5% (FMV up to Rs 50M), 14.5% (Rs 50M-100M) or 18.5% (above Rs 100M)."
+                "What is the advance tax rate on property purchase for filers in 2025-26?",
+                "Under Section 236K, filers pay 1.5%, late filers pay 4.5%, and non-filers pay 10.5% advance tax on the purchase of immovable property."
             ),
             (
                 "What is the withholding tax rate on bank profit (Section 151)?",
@@ -705,7 +705,7 @@ def SalaryCalculator(request):
             "Monthly and annual tax difference displayed",
         ],
         "notes": [
-            "Tax credits and exemptions are not included",
+            "Includes VPS pension tax credit (Section 63) if you enter a contribution",
             "Allowances may be taxable depending on law",
             "Final tax may vary based on individual profile",
         ],
@@ -727,8 +727,14 @@ def SalaryCalculator(request):
         tax_year_2 = request.POST.get('tax_year_2')
         yearly_income = income_amount * 12 if income_type == 'Monthly' else income_amount
 
+        # Optional VPS contribution (annual) for the Section 63 tax credit
         try:
-            result_context = FetchResult(tax_year_1, tax_year_2, 'Salary Individual', yearly_income)
+            vps = max(float((request.POST.get('vps_contribution') or '0').replace(',', '')), 0)
+        except ValueError:
+            vps = 0
+
+        try:
+            result_context = FetchResult(tax_year_1, tax_year_2, 'Salary Individual', yearly_income, vps)
             context.update(result_context)
             context['income_type'] = income_type
         except Exception as e:
@@ -794,10 +800,9 @@ def PropertyCalculator(request):
 
         # Statutory repair allowance = 1/5 (20%) of rent chargeable.
         # Auto-apply when the user leaves it blank (it is allowed without proof).
-        # s.15A(1)(a): fixed one-fifth of rent — any other figure is replaced.
-        repairs_allowance = round(yearly_rent * 0.20)
-        # s.15A(1)(h): admin / collection expenses capped at 4% of rent.
-        admin_expenses = min(admin_expenses, round(yearly_rent * 0.04))
+        repairs_allowance = to_int(request.POST.get('repairs_allowance'))
+        if repairs_allowance <= 0:
+            repairs_allowance = round(yearly_rent * 0.20)
 
         total_deductions = (
             repairs_allowance + insurance_premium + local_taxes +
@@ -827,7 +832,7 @@ def PropertyCalculator(request):
 # TAX CALCULATION CORE
 # ─────────────────────────────────────────────────────────────
 
-def FetchResult(tax_year_1, tax_year_2, taxpayer_type, yearly_income):
+def FetchResult(tax_year_1, tax_year_2, taxpayer_type, yearly_income, vps=0):
     """
     Fetch tax brackets for two years, calculate tax, and return a context dict.
     Raises exceptions — callers should catch them.
@@ -852,10 +857,10 @@ def FetchResult(tax_year_1, tax_year_2, taxpayer_type, yearly_income):
     brackets_1 = build_brackets(qs1)
     brackets_2 = build_brackets(qs2)
 
-    # Section 4AB surcharge (taxable income > Rs 10M), per taxpayer type:
-    #   TY2025 (FA2024): 10% for everyone
-    #   TY2026 (FA2025): 9% salaried, 10% others
-    #   TY2027 (FA2026): salaried omitted (0%), 10% others
+    # Section 4AB surcharge (taxable income above Rs 10 million), by taxpayer type:
+    #   TY2025: 10% for all individuals and AOPs
+    #   TY2026: 9% salaried, 10% others (Finance Act 2025 proviso)
+    #   TY2027: nil for salaried, 10% others (Finance Act 2026 proviso)
     def surcharge_rate(year):
         salaried = taxpayer_type == 'Salary Individual'
         return {
@@ -873,6 +878,11 @@ def FetchResult(tax_year_1, tax_year_2, taxpayer_type, yearly_income):
     result_1 = calculate_tax(yearly_income, brackets_1, surcharge_1)
     result_2 = calculate_tax(yearly_income, brackets_2, surcharge_2)
 
+    # Section 63 VPS pension tax credit (salary / business individuals only)
+    if taxpayer_type in ('Salary Individual', 'Business Individual'):
+        result_1 = apply_vps_credit(result_1, yearly_income, vps, surcharge_1)
+        result_2 = apply_vps_credit(result_2, yearly_income, vps, surcharge_2)
+
     return {
         'taxpayer_type': taxpayer_type,
         'tax_year_1': tax_year_1,
@@ -883,6 +893,7 @@ def FetchResult(tax_year_1, tax_year_2, taxpayer_type, yearly_income):
         'yearly_income': yearly_income,
         'surcharge_label_1': surcharge_label_1,
         'surcharge_label_2': surcharge_label_2,
+        'vps_contribution': round(float(vps or 0)),
     }
 
 
@@ -944,6 +955,32 @@ def calculate_tax(income, tax_brackets, surcharge_rate):
         'surcharge': 0,
     }
 
+
+def apply_vps_credit(result, income, vps, surcharge_rate):
+    """Apply the Section 63 VPS tax credit to a calculate_tax() result."""
+    SURCHARGE_THRESHOLD = 10_000_000
+    vps = max(float(vps or 0), 0)
+    result.update(vps_contribution=round(vps), vps_allowed=0, vps_credit=0,
+                  tax_after_credit=result['total_tax'])
+    if vps <= 0 or income <= 0 or result['total_tax'] <= 0:
+        return result
+
+    allowed = min(vps, 0.20 * income)                      # C
+    credit = round(result['total_tax'] / income * allowed)  # (A/B) x C
+    credit = min(credit, result['total_tax'])
+    net_tax = result['total_tax'] - credit
+
+    surcharge = round(net_tax * surcharge_rate) if income > SURCHARGE_THRESHOLD else 0
+    total = net_tax + surcharge
+    result.update(
+        vps_allowed=round(allowed),
+        vps_credit=credit,
+        tax_after_credit=net_tax,
+        surcharge=surcharge,
+        total_tax_with_surcharge=total,
+        per_month=round(total / 12),
+    )
+    return result
 
 # ─────────────────────────────────────────────────────────────
 # MCQ / QUIZ VIEWS
@@ -1364,18 +1401,56 @@ def delete_question(request, pk):
 
 from django.views.decorators.cache import cache_page
 
-@cache_page(60 * 60 * 24)
+# ═══ TaxBuddyApp/views.py ═══
+# 1) REPLACE your existing robots_txt function with this one.
+# 2) ADD security_txt below it.
+
 def robots_txt(request):
-    """Serve robots.txt — add to urls.py: path('robots.txt', views.robots_txt)"""
     lines = [
         "User-agent: *",
         "Allow: /",
         "Disallow: /Cpanel/",
         "Disallow: /admin/",
         "Disallow: /Login/",
-        f"Sitemap: https://www.taxbuddyumair.com/sitemap.xml",
+        "Disallow: /api/",
+        "",
+        "# AI search & assistant crawlers — allowed to read and cite TaxBuddy",
+        "User-agent: OAI-SearchBot",
+        "User-agent: ChatGPT-User",
+        "User-agent: GPTBot",
+        "User-agent: Claude-SearchBot",
+        "User-agent: Claude-User",
+        "User-agent: ClaudeBot",
+        "User-agent: PerplexityBot",
+        "User-agent: Perplexity-User",
+        "User-agent: Google-Extended",
+        "User-agent: Applebot-Extended",
+        "Allow: /",
+        "Disallow: /Cpanel/",
+        "Disallow: /admin/",
+        "Disallow: /Login/",
+        "Disallow: /api/",
+        "",
+        "Sitemap: https://www.taxbuddyumair.com/sitemap.xml",
     ]
-    return HttpResponse("\n".join(lines), content_type="text/plain")
+    return HttpResponse("\n".join(lines) + "\n", content_type="text/plain")
+
+
+def security_txt(request):
+    """RFC 9116 — /.well-known/security.txt"""
+    from datetime import date
+    expires = date(date.today().year + 1, 12, 31).isoformat() + "T23:59:59Z"
+    lines = [
+        "Contact: https://www.taxbuddyumair.com/#contact",
+        f"Expires: {expires}",
+        "Preferred-Languages: en, ur",
+        "Canonical: https://www.taxbuddyumair.com/.well-known/security.txt",
+    ]
+    return HttpResponse("\n".join(lines) + "\n", content_type="text/plain")
+
+# ═══ TaxBuddyApp/urls.py — add next to the robots.txt line ═══
+#    path('.well-known/security.txt', views.security_txt, name='security_txt'),
+#    path('security.txt', views.security_txt),
 
 
 def custom_404(request, exception=None):
@@ -1877,9 +1952,9 @@ def Withholding_Tax_Card(request):
             {'key': 'prizes', 'label': '🎁 Prizes'},
             {'key': 'vehicles', 'label': '🚗 Vehicles'},
             {'key': 'salary', 'label': '💰 Salary'},
-            {'key': 'distribution', 'label': '🚚 Distribution'},   # s.236G / 236H rows
             {'key': 'other', 'label': '📋 Other'},
         ]
+        print(categories)
         return render(request, 'partials/wht_calculator.html', {
             'categories': categories,
             'tax_year': tax_year,
@@ -2890,3 +2965,9 @@ def vehicle_tax_calculator(request):
 
 def section_153_calculator(request):
     return render(request, 'section-153-calculator.html', {})
+
+def late_filing_calculator(request):
+    return render(request, 'late-filing-penalty-calculator.html')
+
+def filing_checker(request):
+    return render(request, 'do-i-need-to-file-tax-return.html')
