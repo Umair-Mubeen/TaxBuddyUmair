@@ -147,6 +147,16 @@ class Command(BaseCommand):
             ok = ai_regimes.evidence(e)["found"]
             problems += not ok
             self.stdout.write(("   ✓ " if ok else "   ✗ ") + f"regime {e['provision']}: {e['regime']}")
+        from TaxBuddyApp import wht_law_audit as W
+        try:
+            from TaxBuddyApp.models import WHTRate
+            wres = W.audit(WHTRate.objects.filter(tax_year="2026-2027"))
+            wbad = [r["uid"] for r in wres if r["problems"]]
+            problems += bool(wbad)
+            self.stdout.write(("   ✗ " if wbad else "   ✓ ") + f"WHT rate card vs law: {len(wres)} rows checked"
+                              + (f", differ: {', '.join(wbad)} (python manage.py audit_wht_rates)" if wbad else ""))
+        except Exception as e:
+            self.stdout.write(f"   · WHT rate card not readable ({e.__class__.__name__})")
         ev = P.law_evidence()
         for e in ev:
             problems += not e["found"]

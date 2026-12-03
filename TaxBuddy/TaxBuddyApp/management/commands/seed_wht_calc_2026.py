@@ -21,6 +21,8 @@
 #     236C/236K which the API treats specially — there we still set
 #     late_filer separately but it equals filer for 2026-2027.
 #   • Rates verified vs KPMG TY2027 card + Ordinance (30 June 2026).
+#   • Re-checked row by row against the law text: TaxBuddyApp/wht_law_audit.py
+#     (python manage.py audit_wht_rates). The law text wins over any rate card.
 # ══════════════════════════════════════════════════════════════
 
 from django.core.management.base import BaseCommand
@@ -37,9 +39,9 @@ ROWS = [
     ('236K_over100_2627', '236K', 'property', 'Purchase of property (FMV above Rs 100M)', 'Fair market value above 100 million', 'percentage', 1.25, 1.25, 18.5, 'Advance Tax', 'Adjustable', None, None, None),
 
     # ---- BANKING (percentage) ----
-    ('151_bank_2627', '151', 'banking', 'Profit on bank deposits & savings', 'Final tax; NTR if profit exceeds Rs 5M', 'percentage', 20, 20, 40, 'WHT', 'Final Tax', None, None, None),
-    ('151_nss_2627', '151', 'banking', 'National Savings & Post Office schemes', 'Final tax; NTR if profit exceeds Rs 5M', 'percentage', 15, 15, 30, 'WHT', 'Final Tax', None, None, None),
-    ('151_govsec_ind_2627', '151', 'banking', 'Government securities (individual)', '', 'percentage', 15, 15, 30, 'WHT', 'Final Tax', None, None, None),
+    ('151_bank_2627', '151', 'banking', 'Profit on bank deposits & savings', 'Separate block (s.7B) up to Rs 5M of profit; above Rs 5M normal tax with the deduction as minimum tax (s.151(3))', 'percentage', 20, 20, 40, 'WHT', 'Separate Block', None, None, None),
+    ('151_nss_2627', '151', 'banking', 'National Savings & Post Office schemes', 'Separate block (s.7B) up to Rs 5M of profit; above Rs 5M normal tax with the deduction as minimum tax (s.151(3))', 'percentage', 15, 15, 30, 'WHT', 'Separate Block', None, None, None),
+    ('151_govsec_ind_2627', '151', 'banking', 'Government securities (individual)', 'Separate block (s.7B) up to Rs 5M of profit; above Rs 5M normal tax with the deduction as minimum tax (s.151(3))', 'percentage', 15, 15, 30, 'WHT', 'Separate Block', None, None, None),
     ('151_govsec_co_2627', '151', 'banking', 'Government securities (company / AOP)', '', 'percentage', 20, 20, 40, 'WHT', 'Adjustable', None, None, None),
     ('151A_2627', '151A', 'banking', 'Capital gain on debt securities', '', 'percentage', 20, 20, 40, 'WHT', 'Adjustable', None, None, None),
     ('231AB_2627', '231AB', 'banking', 'Cash withdrawal from bank', 'Exceeding Rs 50,000 per day', 'percentage', 0, 0, 0.8, 'Advance Tax', 'Adjustable', None, None, None),
@@ -72,7 +74,7 @@ ROWS = [
     ('153_rice_2627', '153', 'goods', 'Sale of rice / cotton seed / edible oil', '', 'percentage', 1.5, 1.5, 3, 'WHT', 'Minimum Tax', None, None, None),
     ('153_cig_2627', '153', 'goods', 'Distributors of cigarettes', '', 'percentage', 2.5, 2.5, 5, 'WHT', 'Minimum Tax', None, None, None),
     ('153_pharma_2627', '153', 'goods', 'Distributors — pharmaceutical', '', 'percentage', 1, 1, 2, 'WHT', 'Minimum Tax', None, None, None),
-    ('153_gold_2627', '153', 'goods', 'Sale of gold, silver & articles', '', 'percentage', 1, 1, 2, 'WHT', 'Adjustable', None, None, None),
+    ('153_gold_2627', '153', 'goods', 'Sale of gold, silver & articles', 'Goods under s.153(1)(a): minimum tax under s.153(3) (adjustable only for a manufacturer company or a listed company)', 'percentage', 1, 1, 2, 'WHT', 'Minimum Tax', None, None, None),
     ('153_goods_co_2627', '153(1)(a)', 'goods', 'Other goods — company (excl. toll)', '', 'percentage', 5, 5, 10, 'WHT', 'Minimum Tax', None, None, None),
     ('153_goods_co_toll_2627', '153(1)(a)', 'goods', 'Other goods — company (toll mfg)', '', 'percentage', 9, 9, 18, 'WHT', 'Minimum Tax', None, None, None),
     ('153_goods_ot_2627', '153(1)(a)', 'goods', 'Other goods — other taxpayers (excl. toll)', '', 'percentage', 5.5, 5.5, 11, 'WHT', 'Minimum Tax', None, None, None),
@@ -90,17 +92,17 @@ ROWS = [
     ('153_con_ot_2627', '153(1)(c)', 'contracts', 'Execution of contract — other taxpayers', '', 'percentage', 8, 8, 16, 'WHT', 'Minimum Tax', None, None, None),
     ('153_con_sport_2627', '153(1)(c)', 'contracts', 'Execution of contract — sportsperson', '', 'percentage', 15, 15, 30, 'WHT', 'Minimum Tax', None, None, None),
     ('153_ecom_2627', '153(2A)', 'services', 'E-commerce (digital/banking payment)', '', 'percentage', 1, 1, 2, 'WHT', 'Adjustable', None, None, None),
-    ('153_fmcg_2627', '153', 'goods', 'Distributors / dealers of FMCG (on ATL)', 'Second Schedule reduced rate', 'percentage', 0.25, 0.25, 0.5, 'WHT', 'Minimum Tax', None, None, None),
-    ('153_export_svc_2627', '153(1)(b)', 'services', 'Export house — stitching/dyeing/printing/embroidery/washing', '', 'percentage', 1, 1, 2, 'WHT', 'Minimum Tax', None, None, None),
+    ('153_fmcg_2627', '153', 'goods', 'Distributors / dealers of FMCG (on ATL)', 'Second Schedule Part II clause (24C): only if on BOTH ATLs (income tax and sales tax); otherwise the normal goods rate', 'percentage', 0.25, 0.25, 11, 'WHT', 'Minimum Tax', None, None, None),
+    ('153_export_svc_2627', '153(1)(b)', 'services', 'Export house — stitching/dyeing/printing/embroidery/washing', 's.153(2), Division IV(3) of Part III', 'percentage', 1.25, 1.25, 2.5, 'WHT', 'Minimum Tax', None, None, None),
     ('153_ecom_cod_2627', '153(2A)', 'services', 'E-commerce (cash on delivery, collected by courier)', '', 'percentage', 2, 2, 4, 'WHT', 'Adjustable', None, None, None),
 
     # ---- IMPORTS / EXPORTS ----
     ('148_p1_2627', '148', 'imports', 'Import — Part I, Twelfth Schedule', '', 'percentage', 1, 1, 2, 'Advance Tax', 'Minimum Tax', None, None, None),
     ('148_p2_2627', '148', 'imports', 'Import — Part II, Twelfth Schedule', '', 'percentage', 2, 2, 4, 'Advance Tax', 'Minimum Tax', None, None, None),
-    ('154_goods_2627', '154', 'exports', 'Export of goods (on proceeds)', '', 'percentage', 1.25, 1.25, 1.25, 'WHT', 'Minimum Tax', None, None, None),
-    ('154_b2b_2627', '154', 'exports', 'Sale to exporter (inland back-to-back)', '', 'percentage', 1.25, 1.25, 1.25, 'WHT', 'Minimum Tax', None, None, None),
-    ('154A_it_2627', '154A', 'exports', 'Export of IT / IT-enabled services — PSEB registered', 'Up to TY2029', 'percentage', 0.25, 0.25, 0.25, 'WHT', 'Final Tax', None, None, None),
-    ('154A_oth_2627', '154A', 'exports', 'Export of IT / IT-enabled services — not PSEB registered', '', 'percentage', 1, 1, 1, 'WHT', 'Final Tax', None, None, None),
+    ('154_goods_2627', '154', 'exports', 'Export of goods (on proceeds)', '', 'percentage', 1.25, 1.25, 2.5, 'WHT', 'Minimum Tax', None, None, None),
+    ('154_b2b_2627', '154', 'exports', 'Sale to exporter (inland back-to-back)', '', 'percentage', 1.25, 1.25, 2.5, 'WHT', 'Minimum Tax', None, None, None),
+    ('154A_it_2627', '154A', 'exports', 'Export of IT / IT-enabled services — PSEB registered', 'Up to TY2029', 'percentage', 0.25, 0.25, 0.5, 'WHT', 'Final Tax', None, None, None),
+    ('154A_oth_2627', '154A', 'exports', 'Export of IT / IT-enabled services — not PSEB registered', '', 'percentage', 1, 1, 2, 'WHT', 'Final Tax', None, None, None),
     ('154B_2627', '154B', 'services', 'Social media platform revenue (YouTube, TikTok etc.)', 'Deducted by bank / payment intermediary', 'percentage', 5, 5, 10, 'WHT', 'Minimum Tax', None, None, None),
 
     # ---- VEHICLES: 234 token (fixed Rs) ----
@@ -150,10 +152,20 @@ ROWS = [
     ('236Z_2627', '236Z', 'other', 'Bonus shares issued (value)', '', 'percentage', 10, 10, 10, 'WHT', 'Final Tax', None, None, None),
 
     # ---- UTILITIES (235 electricity, 236 phone) — percentage ----
-    ('235_comm_2627', '235', 'other', 'Electricity — commercial (over Rs 20,000)', 'Rs 1,950 + 12%', 'percentage', 12, 12, 12, 'Advance Tax', 'Minimum Tax', None, None, None),
-    ('235_ind_2627', '235', 'other', 'Electricity — industrial (over Rs 20,000)', 'Rs 1,950 + 5%', 'percentage', 5, 5, 5, 'Advance Tax', 'Adjustable', None, None, None),
+    ('235_comm_2627', '235', 'other', 'Electricity — commercial (over Rs 20,000)', 'Rs 1,950 + 12% over Rs 20,000. Non-company: minimum tax on bills up to Rs 360,000 a year, adjustable above Rs 30,000 a month; company: adjustable (s.235(4))', 'percentage', 12, 12, 12, 'Advance Tax', 'Minimum Tax', None, None, None),
+    ('235_ind_2627', '235', 'other', 'Electricity — industrial (over Rs 20,000)', 'Rs 1,950 + 5% over Rs 20,000. Non-company: minimum tax on bills up to Rs 360,000 a year, adjustable above Rs 30,000 a month; company: adjustable (s.235(4))', 'percentage', 5, 5, 5, 'Advance Tax', 'Adjustable', None, None, None),
     ('236_tel_2627', '236', 'other', 'Telephone bill over Rs 1,000', '', 'percentage', 10, 10, 10, 'Advance Tax', 'Adjustable', None, None, None),
     ('236_net_2627', '236', 'other', 'Internet / prepaid / mobile', '', 'percentage', 15, 15, 15, 'Advance Tax', 'Adjustable', None, None, None),
+    # ---- added after the law audit (wht_law_audit.NEW_ROWS, Dec 2026) ----
+    ('156_win_2627', '156', 'prizes', 'Raffle, lottery, quiz or sales-promotion winnings', 'On gross winning', 'percentage', 20, 20, 40, 'WHT', 'Final Tax', None, None, None),
+    ('148_comm_2627', '148', 'imports', 'Import — commercial importers (S.R.O. 1125(I)/2011 items)', '', 'percentage', 3, 3, 6, 'Advance Tax', 'Minimum Tax', None, None, None),
+    ('148_coal_2627', '148', 'imports', 'Import — coal', '', 'percentage', 4, 4, 8, 'Advance Tax', 'Minimum Tax', None, None, None),
+    ('148_ship_2627', '148', 'imports', 'Import — ship breakers (ships)', '', 'percentage', 4.5, 4.5, 9, 'Advance Tax', 'Minimum Tax', None, None, None),
+    ('148_ind_2627', '148', 'imports', 'Import — industrial undertakings (other)', 'Own-use imports by an industrial undertaking are adjustable (s.148(7)), except edible oil, packaging, paper, plastics (s.148(7A))', 'percentage', 5.5, 5.5, 11, 'Advance Tax', 'Adjustable', None, None, None),
+    ('148_co_2627', '148', 'imports', 'Import — companies (other)', '', 'percentage', 5.5, 5.5, 11, 'Advance Tax', 'Minimum Tax', None, None, None),
+    ('148_oth_2627', '148', 'imports', 'Import — all other persons', '', 'percentage', 6, 6, 12, 'Advance Tax', 'Minimum Tax', None, None, None),
+    ('236G_fert_atl_2627', '236G', 'distribution', 'Sales to distributors — fertilizer (on both ATLs)', 'Only if on the income tax AND sales tax ATLs', 'percentage', 0.25, 0.25, 1.4, 'Advance Tax', 'Adjustable', None, None, None),
+    ('235_dom_2627', '235', 'other', 'Electricity — domestic (monthly bill Rs 25,000 or more)', 'Domestic consumers on the ATL are outside s.235(1)', 'percentage', 0, 0, 7.5, 'Advance Tax', 'Adjustable', None, None, None),
 ]
 
 

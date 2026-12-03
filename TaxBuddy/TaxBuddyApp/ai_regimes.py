@@ -44,11 +44,12 @@ REGIMES = {
                rule="Taxed at Division IIIA of Part I, not added to taxable income (s.39(5)).",
                carry_forward="None.", refund="Tax deducted above the s.7B tax is refundable.",
                quote=("ito", "7B", "at the rate specified in Division IIIA of Part I of the First Schedule")),
-    "148": dict(regime="adjustable / minimum", provision="s.148 (imports)",
-                rule="Adjustable in general; minimum tax on income from importing edible oil, packaging "
-                     "material, paper and paper board, and plastics (s.148(7A)).",
-                carry_forward="None.", refund="Adjustable part refundable under s.168 / s.170.",
-                quote=("ito", "148", "shall be minimum tax on the income every person arising from imports")),
+    "148": dict(regime="minimum / adjustable", provision="s.148 (imports)",
+                rule="Minimum tax on the importer's income from the imports (s.148(7)); NOT minimum — adjustable — "
+                     "for an industrial undertaking importing for its own use, except edible oil, packaging "
+                     "material, paper and paper board and plastics, which are minimum for everyone (s.148(7A)).",
+                carry_forward="None.", refund="Adjustable part refundable under s.168 / s.170; no refund of the minimum part.",
+                quote=("ito", "148", "shall be minimum tax on the income of the importer arising from the imports")),
     "154A": dict(regime="final (conditional)", provision="s.154A (export of services)",
                  rule="Final only if the s.154A(2) conditions are met and the person does not opt out (s.154A(3)); "
                       "otherwise normal business income and the deduction is adjustable.",
