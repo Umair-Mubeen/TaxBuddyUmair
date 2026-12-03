@@ -19,6 +19,8 @@ TOOLS = {
     "update_case_facts": ("Saves and changes the facts of this chat", "This chat only"),
     "classify_loan_or_gift": ("Decides s.39(3) / s.39(1)(Ia) for loans, advances, share deposits and gifts",
                               "Needs the mode of receipt and the sender's NTN status"),
+    "calculate_input_tax_adjustment": ("Sales tax s.8B / s.10 input adjustment, payable, carry forward, refund",
+                                       "Starts from input already admissible under s.7 / s.8 / s.73"),
     "calculate_income_tax": ("Slab tax for one income type and year", "Tax years with verified tables only"),
     "get_tax_slabs": ("Verified slab tables", "Tax years 2023 to 2027"),
     "calculate_super_tax": ("s.4C super tax on a given income", "Year tables in the engine"),

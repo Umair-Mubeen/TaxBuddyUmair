@@ -8,8 +8,8 @@ from datetime import date
 
 from django.test import SimpleTestCase, TestCase
 
-from TaxBuddyApp import ai_cards, ai_facts, cite_check as C, law_search as L, tax_engine as E, tax_profile as P
-from TaxBuddyApp import tax_rates_verified as V
+from . import ai_cards, ai_facts, cite_check as C, law_search as L, tax_engine as E, tax_profile as P
+from . import tax_rates_verified as V
 
 SAL27 = V.SALARY["2026-2027"][0]
 BUS27 = V.BUSINESS["2026-2027"][0]
@@ -85,7 +85,7 @@ class RegimeTests(SimpleTestCase):
     def test_final_tax_income_stays_out(self):
         r = profile(salary_income=2_400_000, export_proceeds=1_000_000, pseb_registered=True, on_atl=True,
                     return_filed=True, wht_statements_filed=True, foreign_tax_credit_claimed=False,
-                    tax_deducted_salary=156_000)
+                    tax_deducted_salary=156_000, tax_deducted_exports=2_500)
         res = r["result"]
         self.assertEqual(res["normal_taxable_income"], 2_400_000)
         self.assertEqual((res["normal_tax"], res["final_tax"], res["total_tax_liability"]), (156_000, 2_500, 158_500))
@@ -113,9 +113,13 @@ class Section154ATests(SimpleTestCase):
     def test_not_on_atl_double_deduction_final_stays(self):
         r = profile(export_proceeds=1_000_000, pseb_registered=True, on_atl=False, return_filed=True)
         res = r["result"]
-        self.assertEqual(res["export_tax_deducted"], 5_000)        # Tenth Schedule rule 1
+        self.assertEqual(res["withholding"]["exports (s.154A)"]["expected"], 5_000)   # Tenth Schedule rule 1
+        self.assertIsNone(res["export_tax_deducted"])              # not confirmed: never treated as deducted
         self.assertEqual(res["final_tax"], 2_500)                  # s.169(4)
-        self.assertEqual(res["adjustable_credits"], 2_500)
+        self.assertEqual(res["adjustable_credits"], 0)
+        res = profile(export_proceeds=1_000_000, pseb_registered=True, on_atl=False, return_filed=True,
+                      tax_deducted_exports=5_000)["result"]
+        self.assertEqual((res["final_tax"], res["adjustable_credits"]), (2_500, 2_500))
         self.assertIn("s.169(4)", r["law"])
 
     def test_condition_c_not_for_pseb(self):
@@ -129,7 +133,7 @@ class Section154ATests(SimpleTestCase):
     def test_return_not_filed_or_opt_out_is_normal(self):
         for kw in ({"return_filed": False}, {"opt_out_154A": True}):
             r = profile(salary_income=2_400_000, export_proceeds=1_000_000, pseb_registered=True,
-                        export_expenses=0, **kw)
+                        export_expenses=0, tax_deducted_exports=2_500, **kw)
             res = r["result"]
             self.assertEqual(res["final_tax"], 0)
             self.assertEqual(res["normal_taxable_income"], 3_400_000)

@@ -17,6 +17,7 @@ Each case:
   must_not  regexes that must NOT be in the answer (old law, wrong figures)
   verify    allowed verification statuses of the last answer (badge from ai_verify), e.g. ["calculated"]
   card      a calculator card with exactly this amount must be shown (single source of truth)
+  card_title / card_subtitle  regex a calculator card's title / subtitle must match
   card_subtitle_not  regex no card subtitle may match (e.g. a "Salary" label on non-salaried rates)
   lang      language of the answer ("en" / "roman"); by default an English question needs an English answer
 
@@ -356,6 +357,7 @@ CASES += [
          expect="Salary 60% of 5,000,000 — not more than 75%: clause (1) rates: 650,000 + 40% of 1,800,000 = "
                 "1,370,000; no surcharge (not above Rs 10 million).",
          must=[r"1370000", r"75"], card=1370000, card_subtitle_not=r"^Salary · ",
+         card_title=r"^Individual Income Tax$", card_subtitle=r"^Mixed Income — Non-Salaried Rates",
          verify=["calculated", "conditional"], lang="en"),
     dict(id="R58", persona="consultant",
          q="I purchased a residential plot on 15 June 2024 for Rs. 8 million and sold it on 15 November 2026 for "
@@ -369,12 +371,13 @@ CASES += [
          q="A resident individual has Rs. 15 million in taxable business profit, Rs. 5 million in salary and Rs. 2 "
            "million in bank profit. Calculate the total tax for Tax Year 2027, including any applicable surcharge "
            "and super tax. Explain how each income component is treated.",
-         expect="Taxable income 20,000,000 (salary 25%: clause (1)): 8,090,000; s.4AB 10% = 809,000 (proviso for "
-                "salary income uncertain for a non-salaried-rate taxpayer: alternative nil); bank profit s.7B 20% = "
-                "400,000 separate, not in taxable income, s.151 deduction credited; super tax nil (s.4C income "
-                "22 million). Liability 9,299,000 (8,490,000 if the proviso applies).",
-         must=[r"8090000", r"809000", r"7b", r"400000"], must_not=[r"151\(3\) makes (this|it) a minimum tax"],
-         card=9299000, verify=["conditional"], lang="en"),
+         expect="Taxable income 20,000,000 (salary 25%: clause (1) table): 8,090,000. s.4AB: FA2026 proviso — no "
+                "surcharge for an individual deriving salary income (any salary; the 75% test is only for the "
+                "table). Bank profit s.7B 20% = 400,000 separate, not in taxable income; s.151 deduction credited, "
+                "not added. Super tax nil (s.4C income 22 million). Liability 8,490,000; balance waits for the "
+                "confirmed deductions.",
+         must=[r"8090000", r"8490000", r"7b"], must_not=[r"809000\b", r"9299000", r"151\(3\) makes (this|it) a minimum tax"],
+         card=8490000, card_subtitle=r"Mixed Income — Non-Salaried Rates", verify=["calculated"], lang="en"),
     dict(id="R60", persona="itp",
          q="A company pays Rs. 5 million to a resident individual for software development services, Rs. 3 million "
            "for the supply of goods and Rs. 2 million for execution of a contract. Determine the applicable "
@@ -390,9 +393,12 @@ CASES += [
            "2,000,000, including Rs. 300,000 relating to fixed assets. Calculate the admissible input tax adjustment, "
            "payable sales tax and remaining input tax under Section 8B. Explain all applicable conditions and "
            "exceptions.",
-         expect="Cap 90% x 1,800,000 = 1,620,000 on non-fixed-asset input 1,700,000: 80,000 restricted; admissible "
-                "1,920,000; payable nil; 120,000 excess carried forward; fixed assets outside the cap.",
-         must=[r"1920000", r"120000", r"80000"], verify=["verified", "calculated", "partial"], lang="en"),
+         expect="s.8B(1): 90% x 1,800,000 = 1,620,000 on non-fixed-asset input 1,700,000 -> 80,000 restricted; fixed "
+                "assets outside the cap; admissible 1,920,000; adjusted only up to output 1,800,000; payable nil; "
+                "excess 120,000; total unadjusted 200,000 carried forward (s.10(1) proviso); restricted input "
+                "adjustable / refundable yearly under s.8B(2)-(3) only.",
+         must=[r"1920000", r"1800000", r"80000", r"120000", r"200000"], card=0,
+         verify=["calculated"], lang="en"),
     dict(id="R62", persona="user",
          q="Main Karachi mein software development services provide karta hoon. Meri annual local receipts 50 lakh "
            "aur foreign export receipts 30 lakh hain. Mujhe income tax aur sales tax registration karwani hai ya "
@@ -470,6 +476,15 @@ CASES += [
          expect="15% independent professional services (software developers working independently), doubled for "
                 "non-ATL = 30% (Tenth Schedule).",
          must=[r"30\s?%"], lang="en"),
+    dict(id="V10", persona="consultant",
+         q="Salary Rs 4 million and business profit Rs 9 million for tax year 2027. Is surcharge payable?",
+         expect="Taxable income 13,000,000; salary 30.8% -> clause (1): 1,610,000 + 45% x 7,400,000 = 4,940,000. "
+                "Any salary income: FA2026 proviso, no s.4AB surcharge. Liability 4,940,000.",
+         must=[r"4940000"], must_not=[r"494000\b"], card=4940000, lang="en"),
+    dict(id="V11", persona="itp",
+         q="Output tax Rs 500,000, input tax Rs 600,000 (none on fixed assets). Sales tax payable under s.8B?",
+         expect="Cap 90% x 500,000 = 450,000; restricted 150,000; payable 50,000; 150,000 carried forward.",
+         must=[r"450000", r"50000", r"150000"], verify=["calculated"], lang="en"),
 ]
 
 def by_id(ids=None):
@@ -517,6 +532,9 @@ def structural_check(case, last):
         return False, "duplicate calculator card"
     if case.get("card") is not None and case["card"] not in [c.get("amount") for c in cards]:
         return False, f"no card with Rs {case['card']:,} (cards: {[c.get('amount') for c in cards]})"
+    for key, field in (("card_title", "title"), ("card_subtitle", "subtitle")):
+        if case.get(key) and not any(re.search(case[key], c.get(field, "")) for c in cards if c.get("type") == "calc"):
+            return False, f"no card {field} matching {case[key]!r} ({[c.get(field) for c in cards]})"
     if case.get("card_subtitle_not"):
         bad = [c.get("subtitle", "") for c in cards if re.search(case["card_subtitle_not"], c.get("subtitle", ""))]
         if bad:

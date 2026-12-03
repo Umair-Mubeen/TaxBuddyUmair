@@ -103,6 +103,87 @@ def allowed_amounts(calls, user_text="", facts=None, earlier=""):
     return singles | pairs
 
 
+_EQ = re.compile(r"=\s*(?:Rs\.?\s*|PKR\s*)?(\d[\d,]*(?:\.\d+)?)\s*(million|lakh|lac|crore)?(?![\d%])", re.I)
+_UNIT = {"million": 1_000_000, "lakh": 100_000, "lac": 100_000, "crore": 10_000_000}
+_SEP = re.compile(r"[:;\n=→]|(?<!\d)\.(?!\d)|\. ")
+
+
+def _safe_eval(expr):
+    import ast
+    import operator as op
+    ops = {ast.Add: op.add, ast.Sub: op.sub, ast.Mult: op.mul, ast.Div: op.truediv, ast.USub: op.neg}
+
+    def ev(n):
+        if isinstance(n, ast.Expression):
+            return ev(n.body)
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
+            return n.value
+        if isinstance(n, ast.BinOp) and type(n.op) in ops:
+            return ops[type(n.op)](ev(n.left), ev(n.right))
+        if isinstance(n, ast.UnaryOp) and type(n.op) in ops:
+            return ops[type(n.op)](ev(n.operand))
+        raise ValueError("not arithmetic")
+    return ev(ast.parse(expr, mode="eval"))
+
+
+def _to_expr(text):
+    """'Rs 116,000 + 20% × (Rs 2,400,000 − Rs 2,200,000)' -> ('116000+(20/100)*(2400000-2200000)', operands)."""
+    e = re.sub(r"(?<=\d),(?=\d)", "", text)
+    e = re.sub(r"(?i)\b(?:rs\.?|pkr)\s*", "", e)
+    e = e.replace("×", "*").replace("−", "-").replace("÷", "/").replace("–", "-")
+    e = re.sub(r"(?<=[\d)])\s+[x]\s+(?=[\d(])", " * ", e)
+    e = re.sub(r"(?i)\b(?:less|minus)\b", " - ", e)
+    e = re.sub(r"(?i)\b(?:plus)\b", " + ", e)
+    e = re.sub(r"(\d+(?:\.\d+)?)\s*(million|lakh|lac|crore)\b",
+               lambda m: f"({m.group(1)}*{_UNIT[m.group(2).lower()]})", e, flags=re.I)
+    operands = [float(x) for x in re.findall(r"\d+(?:\.\d+)?(?![\d.]*\s*%)", e)]
+    e = re.sub(r"(\d+(?:\.\d+)?)\s*%", r"(\1/100)", e)
+    e = re.sub(r"\)\s*of\b", ")*", e, flags=re.I)
+    e = re.sub(r"[^\d.+\-*/() ]", " ", e)
+    e = re.sub(r"\(\s*\)", " ", e)
+    e = e.strip(" +-*/")
+    m = None
+    for m in re.finditer(r"[\d)]\s+(?=[\d(])", e):         # "2500   (2.75/100)*…": two figures, no operator
+        pass
+    if m:
+        e = e[m.end():]
+    while e.count("(") > e.count(")") and "(" in e:              # a sentence's own "(" before the sum
+        e = e[e.index("(") + 1:].strip(" +-*/")
+    while e.count(")") > e.count("("):
+        e = e[:e.rindex(")")].strip(" +-*/")
+    if not re.search(r"\d\s*\)?\s*[-+*/]\s*\(?\s*\d", e):
+        return None, []
+    return e, operands
+
+
+def derive(answer, pool):
+    """Equations written in the answer, checked by arithmetic.
+    Returns (derived amounts that are correct and built from known numbers, [arithmetic errors])."""
+    derived, errors = set(), []
+    known = set(pool)
+    for _ in range(2):                                       # chains: a result used in the next line
+        for m in _EQ.finditer(answer):
+            seg = _SEP.split(answer[:m.start()])[-1]
+            expr, operands = _to_expr(seg)
+            if not expr:
+                continue
+            try:
+                val = _safe_eval(expr)
+            except (ValueError, SyntaxError, ZeroDivisionError, TypeError):
+                continue
+            stated = float(m.group(1).replace(",", "")) * _UNIT.get((m.group(2) or "").lower(), 1)
+            sourced = all(o < 100 or _near(round(o), known) for o in operands)
+            if abs(val - stated) <= max(1.0, abs(stated) * 0.0005):
+                if sourced:
+                    derived.add(round(stated))
+                    known.add(round(stated))
+            elif sourced and abs(val - stated) > max(1.0, abs(stated) * 0.005):
+                err = f"{seg.strip()[:60]} = {round(val):,}, not {round(stated):,}"
+                if err not in errors:
+                    errors.append(err)
+    return derived, errors
+
+
 def _near(v, pool):
     return any(abs(v - p) <= max(1, v * 0.0005) for p in pool) if v not in pool else True
 
@@ -143,6 +224,10 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     else:
         checks["claim_support"] = ["ok", ""] if (law_read or calcs) else ["na", ""]
 
+    gaps = [e["rule"] for n, a, r in ok_calls for e in (r.get("law_evidence") or []) if not e.get("found")]
+    if gaps and checks["claim_support"][0] != "fail":
+        checks["claim_support"] = ["fail", "law text not confirmed for: " + "; ".join(gaps[:2])]
+
     want = _req_years(user_text)
     ran = set()
     for n, a, r in calcs:
@@ -173,9 +258,13 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     failed_calc = [n for n, a, r in calcs if not isinstance(r, dict) or r.get("error")]
     stated = _amounts(answer)
     pool = allowed_amounts(calls, user_text, facts, earlier)
+    derived, arith_errors = derive(answer, pool)
+    pool |= derived
     stray = sorted({v for v in stated if not _near(v, pool)})
     if failed_calc:
         checks["calculation"] = ["fail", "calculator error: " + ", ".join(failed_calc)]
+    elif arith_errors:
+        checks["calculation"] = ["fail", "arithmetic error: " + arith_errors[0]]
     elif stray and calcs:
         checks["calculation"] = ["fail", "amount not from the calculator: Rs " + ", ".join(f"{v:,}" for v in stray[:3])]
     elif stray:
@@ -202,7 +291,7 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     if checks["completion"][0] == "fail":
         key, why = "not_verified", checks["completion"][1]
     elif checks["calculation"][0] == "fail":
-        key, why = ("not_verified" if calcs else "partial"), checks["calculation"][1]
+        key, why = ("not_verified" if calcs or arith_errors else "partial"), checks["calculation"][1]
     elif checks["card_consistency"][0] == "fail":
         key, why = "not_verified", checks["card_consistency"][1]
     elif checks["source_validity"][0] == "fail":

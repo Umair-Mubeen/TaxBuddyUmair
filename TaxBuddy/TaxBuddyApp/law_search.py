@@ -205,6 +205,20 @@ def _clean_page(page, carry):
         # old text quoted inside a footnote does not. Never drop a block with markers.
         # If the block has markers, keep it up to the last marked line, and move only
         # quoted old text ("“183. Penalty ...") that follows it after a wide gap.
+        # A live insertion opened just above the cut ("1[(4) Where the tax ... provision of") and closed
+        # inside the cut part ("... the Tenth Schedule.]") is live text split by a blank line: keep it up
+        # to its closing bracket (s.169(4)).
+        if cut is not None and not quoted:
+            above = next((k for k in range(cut - 1, -1, -1) if body[k].strip()), None)
+            if above is not None and _LIVE_MARK.search(body[above]):
+                depth = sum(ln.count("[") - ln.count("]") for ln in body[:cut])
+                if depth > 0:
+                    for k in range(cut, len(body)):
+                        depth += body[k].count("[") - body[k].count("]")
+                        if depth <= 0:
+                            nxt = next((i for i in range(k + 1, len(body)) if body[i].strip()), None)
+                            cut = nxt
+                            break
         gap = 0           # blank lines between the kept text and the cut block
         while cut is not None and cut + gap < len(body) and not body[cut + gap].strip():
             gap += 1

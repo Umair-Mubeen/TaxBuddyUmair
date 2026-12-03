@@ -111,6 +111,8 @@ _CALC = {   # tool -> (title EN, title Roman Urdu, headline key, headline label 
     "calculate_property_advance_tax": ("Property advance tax", "Property advance tax", "advance_tax", "Advance tax", "Advance tax"),
     "calculate_vehicle_tax": ("Vehicle tax", "Gaari ka tax", "advance_tax", "Advance tax", "Advance tax"),
     "calculate_karachi_fmv": ("FBR value — Karachi", "FBR value — Karachi", "fmv", "Fair market value", "Fair market value"),
+    "calculate_input_tax_adjustment": ("Sales tax — input adjustment (s.8B)", "Sales tax — input adjustment (s.8B)",
+                                       "payable_sales_tax", "Sales tax payable", "Qabil-e-adaigi sales tax"),
 }
 _CALC_UR = {   # tool -> (title, headline label) for Urdu-script answers
     "calculate_income_tax": ("انکم ٹیکس", "سالانہ ٹیکس"),
@@ -121,6 +123,7 @@ _CALC_UR = {   # tool -> (title, headline label) for Urdu-script answers
     "calculate_property_advance_tax": ("جائیداد ایڈوانس ٹیکس", "ایڈوانس ٹیکس"),
     "calculate_vehicle_tax": ("گاڑی کا ٹیکس", "ایڈوانس ٹیکس"),
     "calculate_karachi_fmv": ("ایف بی آر ویلیو — کراچی", "فیئر مارکیٹ ویلیو"),
+    "calculate_input_tax_adjustment": ("سیلز ٹیکس — ان پٹ ایڈجسٹمنٹ (8B)", "قابلِ ادائیگی سیلز ٹیکس"),
 }
 _EXTRA_UR = {"Mahana": "ماہانہ", "Rate": "شرح", "Munafa": "منافع", "Aakhri tareekh": "آخری تاریخ"}
 _NATURE_UR = {"final": "حتمی ٹیکس", "minimum": "کم از کم ٹیکس", "adjustable": "قابلِ ایڈجسٹ",
@@ -160,6 +163,35 @@ def _atl(args):
     return str(v).strip().lower() not in ("false", "0", "no", "non_filer", "nonfiler")
 
 
+_INCOME_L = {
+    "en": {"title": "Individual Income Tax", "title_aop": "AOP Income Tax",
+           "mixed": "Mixed Income", "salary": "Salary Income", "business": "Business Income",
+           "rental": "Property Income", "aop": "AOP Income",
+           "r_salary": "Salaried Rates", "r_business": "Non-Salaried Rates", "r_aop": "AOP Rates"},
+    "roman": {"title": "Individual Income Tax", "title_aop": "AOP Income Tax",
+              "mixed": "Mixed income", "salary": "Salary income", "business": "Business income",
+              "rental": "Kiraye ki income", "aop": "AOP income",
+              "r_salary": "salaried rates", "r_business": "non-salaried rates", "r_aop": "AOP rates"},
+    "ur": {"title": "انفرادی انکم ٹیکس", "title_aop": "AOP انکم ٹیکس",
+           "mixed": "مخلوط آمدنی", "salary": "تنخواہ کی آمدنی", "business": "کاروباری آمدنی",
+           "rental": "کرایہ کی آمدنی", "aop": "AOP آمدنی",
+           "r_salary": "تنخواہ دار شرح", "r_business": "غیر تنخواہ دار شرح", "r_aop": "AOP شرح"},
+}
+
+
+def income_label(res, lang="en", year=""):
+    """(title, subtitle) from the calculator's own income_composition and rates_used — never from words in
+    the question or the tool's income_type argument. None when the result has no composition."""
+    kind = res.get("income_composition")
+    if not kind:
+        return None
+    L = _INCOME_L.get(lang, _INCOME_L["en"])
+    rates = res.get("rates_used") or ("aop" if kind == "aop" else "business")
+    title = L["title_aop"] if kind == "aop" else L["title"]
+    sub = f"{L.get(kind, kind)} — {L.get('r_' + rates, rates)}"
+    return title, sub + (f" · {year}" if year else "")
+
+
 def calc_card(name, args, result, lang="en"):
     spec = _CALC.get(name)
     if not spec or not isinstance(result, dict) or result.get("error") or "result" not in result:
@@ -175,6 +207,11 @@ def calc_card(name, args, result, lang="en"):
         extra.append(["Monthly" if not ru else "Mahana", _amount(r.get("monthly_tax"))])
         if r.get("vps_credit"):
             extra.append(["VPS credit (s.63)", _amount(r.get("vps_credit"))])
+    if name == "calculate_input_tax_adjustment":
+        for k, lab in (("admissible_input", "Admissible input"), ("actual_adjustment", "Input adjusted"),
+                       ("restricted_input", "Restricted (s.8B(1))"), ("excess_admissible_input", "Excess input"),
+                       ("total_unadjusted_input", "Carried forward (s.10)")):
+            extra.append([lab, _amount(r.get(k))])
     for k, lab in (("rate_percent", "Rate"), ("capital_gain", "Gain" if not ru else "Munafa")):
         if r.get(k) not in (None, ""):
             extra.append([lab, (f"{r[k]:g}%" if k == "rate_percent" else _amount(r[k]))])
@@ -183,10 +220,7 @@ def calc_card(name, args, result, lang="en"):
     nature = result.get("tax_nature") or {}
     ntype = nature.get("type", "")
     sub = _subtitle(name, args)
-    if name == "calculate_income_tax" and r.get("other_income"):
-        rates = "salaried rates" if r.get("rates_used") == "salary" else "non-salaried rates"
-        sub = f"{str((args or {}).get('income_type', '')).title()} + other income · {rates} · " \
-              f"{(args or {}).get('tax_year') or '2026-2027'}"
+    own = income_label(r, lang, (args or {}).get("tax_year") or "2026-2027") if name == "calculate_income_tax" else None
     if name in ("calculate_property_advance_tax", "calculate_vehicle_tax", "calculate_cgt_property",
                 "calculate_cgt_securities"):
         sub = (sub + " · " if sub else "") + (("Filer" if _atl(args) else "Non-filer"))
@@ -194,10 +228,13 @@ def calc_card(name, args, result, lang="en"):
     nlabel = _NATURE_RU.get(ntype, ntype.title()) if ru else ntype.title()
     if lang == "ur":
         title, label = _CALC_UR.get(name, (title, label))
+    if own:
+        title, sub = own
         extra = [[_EXTRA_UR.get(k, k), v] for k, v in extra]
         nlabel = _NATURE_UR.get(ntype, nlabel)
+    checks = [_amount(r.get("admissible_input"))] if name == "calculate_input_tax_adjustment" else []
     return {
-        "type": "calc", "tool": name,
+        "type": "calc", "tool": name, "check_amounts": [c for c in checks if c],
         "title": title, "subtitle": sub,
         "label": label, "amount": head,
         "extra": [e for e in extra if e[1] not in (None, "")],
@@ -324,25 +361,40 @@ def profile_card(name, args, res, lang="en"):
                      ("minimum_tax_extra", "minimum"), ("super_tax", "super")):
         if r.get(key):
             extra.append([L[lab], _amount(r[key])])
-    ded = (r.get("adjustable_credits") or 0) + (r.get("final_tax_settled") or 0)
+    # only CONFIRMED deductions are shown as deducted; expected / unknown ones never are
+    ded = r.get("confirmed_withholding")
+    if ded is None:
+        ded = (r.get("adjustable_credits") or 0) + (r.get("final_tax_settled") or 0)
     if ded:
         extra.append([L["deducted"], _amount(ded)])
-    if r.get("payable_status") == "undetermined" or r.get("balance_payable") is None and r.get("refundable") is None:
+    pay, ref = r.get("remaining_payable", r.get("balance_payable")), r.get("potential_refund", r.get("refundable"))
+    if pay is None and ref is None:
         extra.append([L["pending"], "—"])
-    elif r.get("refundable"):
-        extra.append([L["refund"], _amount(r["refundable"])])
+    elif ref:
+        extra.append([L["refund"], _amount(ref)])
     else:
-        extra.append([L["bal"], _amount(r.get("balance_payable") or 0)])
+        extra.append([L["bal"], _amount(pay or 0)])
     cond = (r.get("liability_status") or r.get("status")) != "exact"
-    rates = {"salary": L["salaried"], "business": L["non"], "aop": L["aop"]}.get(r.get("rates_used"))
-    return {"type": "calc", "tool": name, "title": L["title"],
-            "subtitle": " · ".join(x for x in (r.get("tax_year", ""), rates) if x),
+    own = income_label(r, lang, r.get("tax_year", ""))
+    title, sub = own if own else (L["title"], r.get("tax_year", ""))
+    return {"type": "calc", "tool": name, "title": title, "subtitle": sub,
             "label": L["title"], "amount": _amount(r.get("total_tax_liability")),
             "extra": extra, "conditional": cond,
             "nature": {"type": "conditional" if cond else "exact", "label": L["cond"] if cond else L["exact"],
                        "why": L["why"] if cond else ""},
             "working": [str(w) for w in (res.get("working") or [])][:12],
-            "law": [str(x) for x in (res.get("law") or []) if x][:8], "link": None}
+            "law": [str(x) for x in (res.get("law") or []) if x][:8], "link": _profile_link(r)}
+
+
+def _profile_link(r):
+    """A site calculator that can actually redo this case: the single-income pages handle one slab income;
+    anything mixed (or with exports / profit on debt) goes to the AI calculator, which takes the whole case."""
+    from .tax_engine import LINKS
+    simple = not (r.get("final_tax") or r.get("separate_block_tax") or r.get("super_tax"))
+    kind = r.get("income_composition")
+    if simple and kind in ("salary", "business", "aop"):
+        return LINKS[kind]
+    return LINKS["mixed"]
 
 
 _DIGITS_UR = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
@@ -375,6 +427,8 @@ def consistent(cards, answer):
             amt = str(c.get("amount") or "")
             if amt and amt != "0" and amt not in numbers:
                 continue
+            if any(str(x) not in numbers for x in c.get("check_amounts") or []):
+                continue
         if c.get("type") == "law":
             if not section_cited(c.get("ref", ""), answer):
                 continue
@@ -389,7 +443,7 @@ def build(calls, lang="en"):
     cards += prof[-1:]                          # the last profile = the latest facts
     more, used = compare_cards(calls, lang)
     cards += more
-    shown = set()
+    shown = {(c["title"], c["subtitle"], c["amount"]) for c in cards if c.get("type") == "calc"}
     for i, (name, args, res) in enumerate(calls):
         if i in used:
             continue
@@ -488,9 +542,12 @@ def followups(calls, lang="en", asked=""):
         k = name
         if name == "get_law_section" and str((args or {}).get("number", "")).upper() in ("182", "182A"):
             k = "get_law_section:182"
-        if name == "calculate_income_tax":
-            it = str((args or {}).get("income_type", "")).lower()
-            it = "business" if it == "aop" else it
+        if name in ("calculate_income_tax", "calculate_tax_profile"):
+            r = (res or {}).get("result") or {} if isinstance(res, dict) else {}
+            # from what the calculator found (salary + business = mixed), not from the income_type argument
+            it = r.get("income_composition") or str((args or {}).get("income_type", "")).lower()
+            it = {"aop": "business", "mixed": "business"}.get(it, it)
+            name = "calculate_income_tax"
             k = f"{name}:{it}" if f"{name}:{it}" in _FOLLOW else name
         if k in _FOLLOW and not (isinstance(res, dict) and res.get("error")):
             items = list(_FOLLOW[k][key_lang])

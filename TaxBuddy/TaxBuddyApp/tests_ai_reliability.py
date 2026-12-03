@@ -36,28 +36,30 @@ class MixedIncomeTests(TestCase):
 
     def test_profit_on_debt_separate_block(self):
         self.assertEqual(self.res["separate_block_tax"], 400_000)            # 20% (Division IIIA (a))
-        self.assertEqual(self.res["profit_on_debt_tax_deducted"], 400_000)
+        self.assertIsNone(self.res["profit_on_debt_tax_deducted"])           # not confirmed
+        self.assertEqual(self.res["withholding"]["profit on debt (s.151)"]["expected"], 400_000)
         self.assertIn("separate", " ".join(d["regime"] for d in self.r["regime_decisions"]))
 
-    def test_surcharge_not_removed_by_any_salary(self):
-        self.assertEqual(self.res["surcharge"], 809_000)                     # 10% x 8,090,000
-        self.assertEqual(self.res["alternatives"]["surcharge_if_proviso_applies"], 0)
-        self.assertEqual(self.res["liability_status"], "conditional")
+    def test_surcharge_proviso_covers_any_salary(self):
+        self.assertEqual(self.res["surcharge"], 0)                           # FA2026 proviso, salary > 0
+        self.assertNotIn("alternatives", self.res)
+        self.assertEqual(self.res["liability_status"], "exact")
 
     def test_super_tax_and_total(self):
         self.assertEqual(self.res["super_tax"], 0)                           # s.4C income 22m < 500m
-        self.assertEqual(self.res["total_tax_liability"], 8_090_000 + 809_000 + 400_000)
+        self.assertEqual(self.res["tax_liability"], 8_090_000 + 400_000)
 
     def test_withholding_never_added_to_liability(self):
         r = profile(salary_income=5_000_000, business_profit=15_000_000, profit_on_debt=2_000_000,
                     tax_deducted_profit_on_debt=400_000, tax_deducted_salary=1_000_000)["result"]
-        self.assertEqual(r["total_tax_liability"], 9_299_000)
-        self.assertEqual(r["balance_payable"], 9_299_000 - 400_000 - 1_000_000)
+        self.assertEqual(r["tax_liability"], 8_490_000)
+        self.assertEqual(r["remaining_payable"], 8_490_000 - 400_000 - 1_000_000)
 
 
 class SurchargeYearTests(TestCase):
     def test_by_year_and_classification(self):
         cases = [((2027, "individual", 1, "salary"), 0.0), ((2027, "individual", 0, "business"), 0.10),
+                 ((2027, "individual", 1, "business"), 0.0), ((2026, "individual", 1, "business"), 0.09),
                  ((2027, "aop", 0, "aop"), 0.10), ((2026, "individual", 1, "salary"), 0.09),
                  ((2026, "individual", 0, "business"), 0.10), ((2025, "individual", 1, "salary"), 0.10),
                  ((2024, "individual", 0, "business"), 0.0)]
@@ -101,12 +103,15 @@ class ProfitOnDebtTests(TestCase):
         self.assertEqual(res["minimum_tax_extra"], 0)
         self.assertIn("minimum", " ".join(d["regime"] for d in r["regime_decisions"]))
 
-    def test_minimum_tax_bites_when_deduction_is_higher(self):
-        # 5.1m profit + 0 other: normal tax 1,610,000 + 45% x 0? -> 5,100,000 is in the 3.2-5.6m band:
-        # 650,000 + 40% x 1,900,000 = 1,410,000; deducted 2,000,000 -> extra 590,000 minimum tax
-        r = profile(profit_on_debt=5_100_000, tax_deducted_profit_on_debt=2_000_000)["result"]
-        self.assertEqual(r["normal_tax"], 1_410_000)
-        self.assertEqual(r["minimum_tax_extra"], 590_000)
+    def test_minimum_tax_from_deductible_not_actual_deduction(self):
+        # s.151(3): the minimum is the tax DEDUCTIBLE at the schedule rate (20% x 5,100,000 = 1,020,000), so the
+        # liability is the same whether or not the bank has deducted; normal tax on it is higher here
+        a = profile(profit_on_debt=5_100_000)["result"]
+        b = profile(profit_on_debt=5_100_000, tax_deducted_profit_on_debt=2_000_000)["result"]
+        self.assertEqual(a["normal_tax"], 1_410_000)                     # 650,000 + 40% x 1,900,000
+        self.assertEqual((a["minimum_tax_extra"], a["tax_liability"]), (0, 1_410_000))
+        self.assertEqual(a["tax_liability"], b["tax_liability"])
+        self.assertEqual(b["potential_refund"], 590_000)
 
 
 class LiabilityPayableTests(TestCase):
@@ -117,6 +122,10 @@ class LiabilityPayableTests(TestCase):
         self.assertEqual((res["total_tax_liability"], res["liability_status"]), (158_500, "exact"))
         self.assertEqual(res["payable_status"], "undetermined")
         self.assertIsNone(res["balance_payable"])
+        self.assertIsNone(res["remaining_payable"])
+        self.assertIsNone(res["potential_refund"])
+        self.assertIsNone(res["assumed_withholding"])
+        self.assertEqual(res["confirmed_withholding"], 0)
         self.assertTrue(r["missing_for_balance"])
 
     def test_balance_and_final_settled(self):
@@ -178,7 +187,7 @@ class VerificationGatewayTests(TestCase):
     def test_narrative_total_differs_from_card(self):
         call = _profile_call(salary_income=5_000_000, business_profit=15_000_000, profit_on_debt=2_000_000)
         built = ai_cards.build([call])
-        answer = "Total tax is Rs 8,490,000 (Rs 8,090,000 normal tax plus Rs 400,000 on bank profit)."
+        answer = "Total tax is Rs 9,299,000 (Rs 8,090,000 normal tax, Rs 809,000 surcharge, Rs 400,000 on bank profit)."
         kept = ai_cards.consistent(built, answer)
         v = ai_verify.evaluate([call], [], answer, cards_built=built, cards_kept=kept)
         self.assertEqual(v["status"], "not_verified")
@@ -239,12 +248,14 @@ class CardTests(TestCase):
     def test_profile_card_components_and_classification(self):
         call = _profile_call(salary_income=5_000_000, business_profit=15_000_000, profit_on_debt=2_000_000)
         c = ai_cards.profile_card(*call)
-        self.assertEqual(c["amount"], 9_299_000)
-        self.assertIn("non-salaried", c["subtitle"])
+        self.assertEqual(c["amount"], 8_490_000)
+        self.assertEqual((c["title"], c["subtitle"]), ("Individual Income Tax",
+                                                       "Mixed Income — Non-Salaried Rates · 2026-2027"))
         labels = [e[0] for e in c["extra"]]
-        for want in ("Normal tax", "Surcharge (s.4AB)", "Profit on debt tax (s.7B)", "Tax already deducted"):
-            self.assertIn(want, labels)
-        self.assertEqual(c["nature"]["type"], "conditional")
+        self.assertIn("Profit on debt tax (s.7B)", labels)
+        self.assertNotIn("Tax already deducted", labels)          # expected deduction is not shown as deducted
+        self.assertEqual(c["nature"]["type"], "exact")
+        self.assertEqual(c["link"], "/ai-tax-calculator/")
 
     def test_pending_balance_shown(self):
         c = ai_cards.profile_card(*_profile_call(salary_income=2_400_000))
@@ -334,17 +345,19 @@ class StreamEndToEndTests(TestCase):
         return next(e for e in ev if e["t"] == "cards")
 
     def test_before_wrong_total_is_blocked(self):
-        c = self._run("**Total tax: Rs 8,490,000** — normal tax Rs 8,090,000 plus Rs 400,000 on bank profit, "
-                      "no surcharge because he has salary income (s.4AB).")
+        c = self._run("**Total tax: Rs 9,299,000** — normal tax Rs 8,090,000, surcharge Rs 809,000 and Rs 400,000 "
+                      "on bank profit.")
         self.assertEqual(c["verify"]["status"], "not_verified")
-        self.assertFalse([x for x in c["items"] if x.get("amount") == 9_299_000])
+        self.assertFalse([x for x in c["items"] if x.get("amount") == 8_490_000])
 
     def test_after_correct_total_card_and_badge_agree(self):
-        c = self._run("**Total tax liability: Rs 9,299,000** (conditional). Normal tax Rs 8,090,000 (clause (1), "
-                      "salary 25%); s.4AB surcharge Rs 809,000 — Rs 0 if the salary proviso is read to cover him; "
-                      "s.7B tax on bank profit Rs 400,000, settled by the s.151 deduction; super tax Rs 0. "
-                      "Balance payable waits for the employer's s.149 deduction.")
-        self.assertEqual(c["verify"]["status"], "conditional")
+        c = self._run("**Total tax liability: Rs 8,490,000.** Normal tax: Rs 1,610,000 + 45% × (Rs 20,000,000 − "
+                      "Rs 5,600,000) = Rs 8,090,000 (clause (1), salary 25%). No s.4AB surcharge: FA2026 proviso for "
+                      "an individual deriving salary income. s.7B tax on bank profit: 20% × Rs 2,000,000 = Rs 400,000. "
+                      "Super tax Rs 0. Rs 8,090,000 + Rs 400,000 = Rs 8,490,000. The balance waits for the "
+                      "confirmed s.149 and s.151 deductions.")
+        self.assertEqual(c["verify"]["status"], "calculated")
         cards = [x for x in c["items"] if x.get("type") == "calc"]
-        self.assertEqual([x["amount"] for x in cards], [9_299_000])
-        self.assertIn("non-salaried", cards[0]["subtitle"])
+        self.assertEqual([x["amount"] for x in cards], [8_490_000])
+        self.assertEqual(cards[0]["title"], "Individual Income Tax")
+        self.assertTrue(cards[0]["subtitle"].startswith("Mixed Income — Non-Salaried Rates"))

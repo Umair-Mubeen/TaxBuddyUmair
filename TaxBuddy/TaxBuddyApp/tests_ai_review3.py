@@ -9,7 +9,7 @@ cut-off answer recovery, and the s.39(3) / s.7B / s.153 settled points.
 from types import SimpleNamespace
 from unittest import mock
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from . import agent_tools, ai_cards, ai_views
 
@@ -40,7 +40,7 @@ class CitedCardTests(SimpleTestCase):
         self.assertNotIn("None", " ".join(c["label"] for c in chips))
 
 
-class CardTests(SimpleTestCase):
+class CardTests(TestCase):
     def test_same_tool_twice_one_card(self):
         res = {"result": {"super_tax": 0, "rate_percent": 0}, "tax_nature": {"type": "separate tax"}}
         calls = [("calculate_super_tax", {"income": 22000000}, res)] * 2
@@ -48,11 +48,11 @@ class CardTests(SimpleTestCase):
         self.assertLessEqual(len(cards), 1)
 
     def test_salary_plus_other_income_label(self):
-        res = {"result": {"annual_tax": 1370000, "monthly_tax": 114167, "other_income": 2000000,
-                          "rates_used": "business"}, "tax_nature": {"type": "normal tax regime"}}
+        from . import tax_engine
+        res = tax_engine.income_tax("salary", 3_000_000, "2026-2027", other_income=2_000_000)   # real engine output
         c = ai_cards.calc_card("calculate_income_tax", {"income_type": "salary", "tax_year": "2026-2027"}, res)
-        self.assertIn("other income", c["subtitle"])
-        self.assertIn("non-salaried", c["subtitle"])
+        self.assertEqual(c["title"], "Individual Income Tax")
+        self.assertTrue(c["subtitle"].startswith("Mixed Income — Non-Salaried Rates"))
 
 
 class LanguageTests(SimpleTestCase):

@@ -34,6 +34,7 @@ LINKS = {
     "property": "/karachi-fmv-calculator/",
     "vehicle": "/motor-vehicle-tax-calculator/",
     "fmv": "/karachi-fmv-calculator/",
+    "mixed": "/ai-tax-calculator/",
     "wht": "/Withholding-Tax-Card/",
 }
 
@@ -139,12 +140,49 @@ def _out(result, working, law, nature, notes, link, **extra):
 
 
 # ═════════════════════ 1. income tax on slabs (+ s.63 VPS credit) ═════════════════════
+# s.4AB as enacted (law_texts/ito_2001.txt and its footnotes):
+#   FA2024 inserted s.4AB: "a surcharge shall be payable by every individual and association of persons at the
+#     rate of ten percent of the income tax payable ... where the taxable income exceeds ten million rupees".
+#   FA2025 added the proviso: "in case of an individual deriving income chargeable under the head Salary" the
+#     rate is nine percent (tax year 2026).
+#   FA2026 substituted it: "in case of an individual deriving income chargeable under the head Salary, no
+#     surcharge shall be payable" (tax year 2027).
+# Who is "an individual deriving income chargeable under the head Salary"? The words test whether the person
+# HAS salary income, not how much. Where the Ordinance wants a proportion it says so: clause (2) of Division I
+# of Part I of the First Schedule applies salaried rates only where salary "exceeds seventy-five per cent of
+# his taxable income". s.4AB has no such test, and a charging provision is read strictly, so a mixed-income
+# individual with any salary income falls in the proviso. The 75% test decides only the slab table.
+SURCHARGE_FROM_YEAR = 2025
+SURCHARGE_RATE = 0.10
+SALARY_PROVISO = {2026: (0.09, "FA2025 proviso: 9% for an individual deriving salary income"),
+                  2027: (0.0, "FA2026 proviso: no surcharge for an individual deriving salary income")}
+
+
+def surcharge_eligibility(tax_year, taxpayer="individual", salary_income=0, taxable_income=0):
+    """Deterministic s.4AB decision: {"applies", "rate", "reason", "law"}.
+    Threshold: taxable income must EXCEED Rs 10 million (equal is not enough)."""
+    ty = _year_end(tax_year)
+    law = ["s.4AB"]
+    if ty < SURCHARGE_FROM_YEAR:
+        return {"applies": False, "rate": 0.0, "law": law,
+                "reason": "s.4AB applies from tax year 2025 (inserted by the Finance Act 2024)"}
+    if (taxable_income or 0) <= SURCHARGE_THRESHOLD:
+        return {"applies": False, "rate": 0.0, "law": law,
+                "reason": "taxable income does not exceed Rs 10 million"}
+    if taxpayer not in ("individual", "aop"):
+        return {"applies": False, "rate": 0.0, "law": law, "reason": "s.4AB covers individuals and AOPs only"}
+    if taxpayer == "individual" and (salary_income or 0) > 0 and ty in SALARY_PROVISO:
+        rate, why = SALARY_PROVISO[ty]
+        return {"applies": rate > 0, "rate": rate, "law": law,
+                "reason": why + " (any salary income; the 75% test is for the slab table only)"}
+    return {"applies": True, "rate": SURCHARGE_RATE, "law": law,
+            "reason": "10% of the income tax: taxable income exceeds Rs 10 million"}
+
+
 def surcharge_rate(tax_year, income_type):
-    """Section 4AB surcharge (taxable income above Rs 10 million)."""
-    salaried = income_type == "salary"
-    return {"2024-2025": 0.10,
-            "2025-2026": 0.09 if salaried else 0.10,
-            "2026-2027": 0.0 if salaried else 0.10}.get(tax_year, 0.0)
+    """Rate for a person with only this kind of income above the threshold (kept for older callers)."""
+    return surcharge_eligibility(tax_year, "aop" if income_type == "aop" else "individual",
+                                 1 if income_type == "salary" else 0, SURCHARGE_THRESHOLD + 1)["rate"]
 
 
 def slab_tax(income, slabs):
@@ -271,10 +309,14 @@ def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
             working.append(f"VPS credit s.63: ({_rs(tax)} ÷ {_rs(income)}) × {_rs(allowed)} = {_rs(credit)}")
     net = tax - credit
 
-    sr = surcharge_rate(tax_year, rate_type)
-    surcharge = round(net * sr) if income > SURCHARGE_THRESHOLD else 0
+    sal_in = (income - other) if income_type == "salary" else 0
+    se = surcharge_eligibility(tax_year, "aop" if income_type == "aop" else "individual", sal_in, income)
+    sr = se["rate"]
+    surcharge = rupees(net * sr) if se["applies"] else 0
     if surcharge:
         working.append(f"Surcharge s.4AB {sr * 100:g}% of {_rs(net)} = {_rs(surcharge)}")
+    elif income > SURCHARGE_THRESHOLD:
+        working.append(f"No s.4AB surcharge: {se['reason']}")
     total = net + surcharge
 
     law = ["Division I of Part I of the First Schedule (rates)"]
@@ -296,8 +338,7 @@ def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
                      "(for example s.149, 231B, 236K) is credited against it in the return."}
     notes = ["Taxable income means income after exempt income and deductible allowances; tax credits other "
              "than VPS (s.61 donations, s.62 shares, s.63A housing loan, s.60D tuition) are not applied here."]
-    if income_type == "salary" and income > SURCHARGE_THRESHOLD:
-        notes.append(f"No surcharge for salaried individuals in {tax_year}." if not sr else "")
+
     if income_type == "rental":
         notes.append("Since the Finance Act 2021 there is no separate rate for rent: Division VIA and s.15(6) "
                      "were omitted, so rent is added to the person's other taxable income and taxed at the "
@@ -309,12 +350,35 @@ def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
     return _out(
         {"annual_tax": total, "monthly_tax": round(total / 12), "tax_before_credits": tax,
          "vps_credit": credit, "vps_allowed": allowed, "surcharge": surcharge,
-         "effective_rate_percent": round(total / income * 100, 2) if income else 0},
-        working, law, nature, [n for n in notes if n], income_type,
+         "effective_rate_percent": round(total / income * 100, 2) if income else 0,
+         **composition(income_type, sal_in if income_type == "salary" else 0,
+                       other if income_type == "salary" else income, rate_type)},
+        working, law, nature, [n for n in notes if n], "mixed" if other else income_type,
         inputs={"income_type": income_type, "annual_taxable_income": round(income),
                 "tax_year": tax_year, "vps_contribution": round(vps),
                 **({"other_income": round(other), "rates_used": rate_type} if other else {})},
         source=f"TaxBuddy slab tables ({income_type}), tax year {tax_year}")
+
+
+def composition(income_type, salary, other, rate_type):
+    """What the income is made of and which table taxed it — the card is labelled from THIS, never from the
+    words in the question or the tool's income_type argument."""
+    salary, other = round(salary or 0), round(other or 0)
+    total = salary + other
+    if income_type == "aop":
+        kind = "aop"
+    elif salary and other:
+        kind = "mixed"
+    elif salary:
+        kind = "salary"
+    elif income_type == "rental":
+        kind = "rental"
+    else:
+        kind = "business"
+    return {"income_composition": kind, "salary_income": salary, "other_income": other,
+            "taxable_income": total,
+            "salary_share_percent": round(salary / total * 100, 2) if total else 0,
+            "rates_used": rate_type if rate_type in ("salary", "aop") else "business"}
 
 
 # ═════════════════════ 2. super tax — section 4C ═════════════════════

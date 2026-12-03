@@ -13,7 +13,7 @@ Run it after editing slab tables in admin and after every deploy.
 """
 from django.core.management.base import BaseCommand
 
-from TaxBuddyApp import law_search, tax_engine, tax_rates_verified as V
+from TaxBuddyApp import law_search, st_engine, tax_engine, tax_rates_verified as V
 
 
 def _continuous(rows):
@@ -91,6 +91,9 @@ class Command(BaseCommand):
             ("ito", "169", "shall not be chargeable to tax under any head"),
             ("ito", "100BA", "Tenth Schedule"),
             ("ito", "4AB", "at the rate of ten percent"),
+            ("ito", "169", "the excess tax collected under the Tenth Schedule"),
+            ("sta", "8B", "shall not apply in case of fixed assets or Capital goods"),
+            ("sta", "10", "along with the input tax as is not adjustable in terms of sub-section (1) of section 8B"),
             ("ito", "4AB", "no surcharge shall be payable"),
             ("ito", "7B", "exceeds [five] million"),
             ("ito", "151", "profit on debt is taxable under section 7B"),
@@ -131,7 +134,18 @@ class Command(BaseCommand):
             ("s.4C 8% above Rs 500 million", tax_engine.super_tax_4c(600e6, "2026-2027")["result"]["rate_percent"] == 8),
             ("s.4C nil at Rs 500 million", tax_engine.super_tax_4c(500e6, "2026-2027")["result"]["super_tax"] == 0),
             ("s.154A PSEB 0.25% / other 1%", (P.PSEB_RATE, P.OTHER_RATE) == (0.0025, 0.01)),
+            ("s.4AB mixed income with any salary, tax year 2027 = 0%",
+             tax_engine.surcharge_eligibility("2026-2027", "individual", 1, 20_000_000)["rate"] == 0.0),
+            ("s.4AB not at exactly Rs 10 million",
+             not tax_engine.surcharge_eligibility("2026-2027", "individual", 0, 10_000_000)["applies"]),
+            ("s.8B: 1.8m output, 2m input incl. 0.3m fixed assets -> 1.92m admissible, nil payable, 0.2m c/f",
+             (lambda r: (r["admissible_input"], r["payable_sales_tax"], r["total_unadjusted_input"])
+              == (1_920_000, 0, 200_000))(st_engine.input_tax_adjustment(1_800_000, 2_000_000, 300_000)["result"])),
         ]
+        ev = P.law_evidence()
+        for e in ev:
+            problems += not e["found"]
+            self.stdout.write(("   ✓ " if e["found"] else "   ✗ ") + f"s.154A rule — {e['rule']} ({e['source']})")
         for label, ok in rules:
             problems += not ok
             self.stdout.write(("   ✓ " if ok else "   ✗ ") + label)

@@ -24,13 +24,8 @@ Rules applied (text checked in law_texts/, ITO as amended by the Finance Act 202
     excess is adjustable if the return is filed (s.169(4)).
   * Final-tax income stays out of taxable income (s.169(2)) but is still declared
     in the return.
-  * Surcharge s.4AB (inserted FA2024): 10% of Division I tax where taxable income
-    exceeds Rs 10 million. Proviso for "an individual deriving income chargeable under
-    the head Salary": 9% (FA2025, tax year 2026), no surcharge (FA2026, tax year 2027).
-    Whether a mixed-income individual taxed at the NON-salaried rates (salary not more
-    than 75%) gets the proviso is not settled by the text: the conservative figure
-    (surcharge charged) is the result, the proviso figure is given as the alternative,
-    and the liability is marked conditional (see SURCHARGE_MIXED_INCOME).
+  * Surcharge s.4AB: tax_engine.surcharge_eligibility — 10% above Rs 10 million; for an individual
+    deriving ANY salary income 9% in tax year 2026 (FA2025) and nil in tax year 2027 (FA2026).
   * Profit on debt of an individual / AOP: s.7B separate tax (Division IIIA: 20% bank
     accounts / deposits and, for persons other than individuals, Government securities;
     15% otherwise) where it does not exceed Rs 5 million; not part of taxable income
@@ -38,17 +33,62 @@ Rules applied (text checked in law_texts/, ITO as amended by the Finance Act 202
     (s.151(3)(b)). Above Rs 5 million: Income from Other Sources at the normal rates,
     and the s.151 deduction is minimum tax on that profit (s.151(3)).
   * Super tax s.4C on "income" (taxable income + profit on debt etc., s.4C(2)).
-  * Liability and payable are kept apart: unknown tax deducted leaves only the balance
-    payable / refundable undetermined, never the liability.
+  * Liability and payable are kept apart. Withholding is kept as expected (what the law requires
+    the payer to deduct), confirmed (what the user says was deducted) and assumed (never used: an
+    unknown deduction stays None). Only confirmed deductions are credited; while any needed
+    deduction is unknown, remaining_payable and potential_refund are None.
 """
 from . import tax_engine as E
 
 PSEB_RATE, OTHER_RATE = 0.0025, 0.01
 PSEB_YEARS = range(2024, 2030)          # Division IVA: "for tax years 2024 up to tax year 2029"
 POD_7B_LIMIT = 5_000_000                # s.7B(3)(b): s.7B does not apply where profit on debt exceeds Rs 5 million
-# s.4AB proviso for a mixed-income individual on non-salaried rates: "apply" = conservative (surcharge charged,
-# proviso figure as the alternative). Change to "proviso" if the FBR / a ruling settles that any salary qualifies.
-SURCHARGE_MIXED_INCOME = "apply"
+# Each s.154A rule the calculator applies, with the words it rests on. law_evidence() reads them from the
+# law text at run time, so a rule whose words are missing is reported, never silently treated as verified.
+EVIDENCE_154A = [
+    ("final tax on fulfilment of conditions", "ito", "154A", None, "shall be a final tax on the income arising"),
+    ("(a) return filed", "ito", "154A", None, "(a) return has been filed"),
+    ("(b) withholding statements", "ito", "154A", None,
+     "withholding tax statements for the relevant tax year have been filed if required"),
+    ("(c) sales tax returns", "ito", "154A", None,
+     "sales tax returns under Federal or Provincial laws have been filed, if required"),
+    ("(c) proviso: not for PSEB exporters", "ito", "154A", None,
+     "this condition shall not apply in case of an exporter mentioned in clause (a)"),
+    ("(a) of (1): PSEB-registered IT exporter", "ito", "154A", None,
+     "where the exporter is registered with and duly certified by the Pakistan Software Export Board"),
+    ("(d) no foreign tax credit", "ito", "154A", None, "no credit for foreign taxes paid shall be allowed"),
+    ("(3) not final if a condition fails or the person opts out", "ito", "154A", None,
+     "who opts not to be subject to final taxation"),
+    ("(3) proviso: option every year with the return", "ito", "154A", None,
+     "the option shall be exercised every year at the time of filing of return"),
+    ("Division IVA: 0.25% PSEB, tax years 2024-2029", "ito", None, ("First", "III", "IVA"), "0.25% of proceeds"),
+    ("Division IVA: PSEB rate up to tax year 2029", "ito", None, ("First", "III", "IVA"), "2029"),
+    ("Division IVA: 1% any other case", "ito", None, ("First", "III", "IVA"), "1% of proceeds"),
+    ("Tenth Schedule rule 1: non-ATL rate +100%", "ito", None, ("Tenth", None, None),
+     "shall be increased by hundred percent of the rate"),
+    ("s.169(4): final tax at the First Schedule rate, Tenth Schedule excess adjustable", "ito", "169", None,
+     "the excess tax collected under the Tenth Schedule"),
+]
+
+
+def _plain(t):
+    import re as _re
+    return " ".join(_re.sub(r"[\[\]]", "", str(t or "")).split()).lower()
+
+
+def law_evidence(rules=None):
+    """[{rule, source, quote, found}] — the words of each rule looked up in the law text now."""
+    from . import law_search
+    out = []
+    for rule, book, sec, sched, words in rules or EVIDENCE_154A:
+        if sec:
+            text = (law_search.get_section(book, sec) or {}).get("text", "")
+            src = f"s.{sec}"
+        else:
+            text = (law_search.get_schedule(book, sched[0], sched[1], division=sched[2]) or {}).get("text", "")
+            src = f"{sched[0]} Schedule" + (f" Part {sched[1]} Division {sched[2]}" if sched[1] else "")
+        out.append({"rule": rule, "source": src, "quote": words, "found": _plain(words) in _plain(text)})
+    return out
 
 
 def pod_rate(ty, source, taxpayer):
@@ -63,23 +103,10 @@ def pod_rate(ty, source, taxpayer):
     return 0.15, "15% — other profit on debt"
 
 
-def surcharge_for(ty, taxpayer, salary, rate_type):
-    """(rate, alternative rate or None, explanation) under s.4AB for that tax year."""
-    if ty < 2025:
-        return 0.0, None, "s.4AB applies from tax year 2025 (inserted by the Finance Act 2024)"
-    base = 0.10
-    if taxpayer != "individual" or not salary:
-        return base, None, "10% (s.4AB)"
-    proviso = 0.10 if ty == 2025 else (0.09 if ty == 2026 else 0.0)
-    pnote = {2025: "no proviso in tax year 2025", 2026: "proviso (FA2025): 9% for an individual deriving salary income",
-             }.get(ty, "proviso (FA2026): no surcharge for an individual deriving salary income")
-    if rate_type == "salary" or proviso == base:
-        return proviso, None, pnote
-    if SURCHARGE_MIXED_INCOME == "proviso":
-        return proviso, base, pnote + " — applied to a mixed-income individual on the plain words"
-    return base, proviso, ("10%: salary is not more than 75% of taxable income, so the person is taxed as non-salaried; "
-                           "whether the " + pnote + " also covers this person is not settled by the text — "
-                           "alternative shown")
+def surcharge_for(ty, taxpayer, salary, rate_type=None):
+    """(rate, None, reason) — the one s.4AB rule in tax_engine.surcharge_eligibility (above the threshold)."""
+    e = E.surcharge_eligibility(f"{ty - 1}-{ty}", taxpayer, salary, E.SURCHARGE_THRESHOLD + 1)
+    return e["rate"], None, e["reason"]
 
 
 def _num(v, name):
@@ -157,9 +184,11 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
     export_final = 0
     export_normal = 0
     final_tax = 0
-    wht_exports = 0
+    wht_exports = None
     export_adjustable = 0
     alternatives = {}
+    withholding = {}
+    evidence, conditions_154A = [], []
     if exports:
         fact("Export proceeds (s.154A)", E._rs(exports))
         law += ["s.154A", "Division IVA of Part III of the First Schedule"]
@@ -177,20 +206,29 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
             working.append(f"0.25% PSEB rate covers tax years 2024-2029 only; {tax_year} → 1%")
         rate_basis = "0.25% (PSEB-certified IT / IT-enabled services)" if rate == PSEB_RATE else "1% (any other case)"
         ded_rate = rate * (1 if atl_eff else 2)
-        wht_exports = E.rupees(exports * ded_rate)
-        working.append(f"Deduction by the bank: {ded_rate * 100:g}% × {E._rs(exports)} = {E._rs(wht_exports)}"
+        exp_expected = E.rupees(exports * ded_rate)
+        working.append(f"Deduction the bank must make: {ded_rate * 100:g}% × {E._rs(exports)} = {E._rs(exp_expected)}"
                        + ("" if atl_eff else " (not on ATL: rate doubled, Tenth Schedule rule 1)"))
-        actual = _num(tax_deducted_exports, "Tax deducted from exports")
-        if actual is not None and actual != wht_exports:
-            working.append(f"Tax actually deducted per the bank certificate: {E._rs(actual)} (used for credit)")
-            wht_exports = actual
+        wht_exports = _num(tax_deducted_exports, "Tax deducted from exports")     # confirmed, or None
+        withholding["exports (s.154A)"] = {"expected": exp_expected, "confirmed": wht_exports, "assumed": None}
+        if wht_exports is not None:
+            fact("Tax deducted from exports (confirmed)", E._rs(wht_exports))
 
+        evidence = law_evidence()
+        missing_law = [e["rule"] for e in evidence if not e["found"]]
+        if missing_law:
+            conditional = True
+            missing.append("Law text not confirmed for: " + "; ".join(missing_law))
         # s.154A(2) conditions
         conds = {"(a) return filed": _bool(return_filed),
                  "(b) withholding statements filed (if required)": _bool(wht_statements_filed),
                  "(c) sales tax returns filed (if required)": (True if pseb else _bool(sales_tax_returns_filed)),
                  "(d) no credit claimed for foreign tax": (None if foreign_tax_credit_claimed is None
                                                          else not _bool(foreign_tax_credit_claimed))}
+        conditions_154A = [{"condition": k, "status": ("not applicable (PSEB exporter, proviso)" if k.startswith("(c)")
+                                                       and pseb else {True: "met", False: "not met",
+                                                                      None: "not confirmed"}[v])}
+                           for k, v in conds.items()]
         failed = [k for k, v in conds.items() if v is False]
         unknown = [k for k, v in conds.items() if v is None]
         if pseb:
@@ -209,7 +247,7 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
             else:
                 export_normal = max(0, exports - ee)
                 working.append(f"Export profit = {E._rs(exports)} − {E._rs(ee)} = {E._rs(export_normal)}")
-            export_adjustable = wht_exports
+            export_adjustable = wht_exports or 0
         else:
             if unknown:
                 conditional = True
@@ -220,9 +258,12 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
             export_final = exports
             final_tax = E.rupees(exports * rate)
             working.append(f"Final tax = {rate_basis} × {E._rs(exports)} = {E._rs(final_tax)}")
-            if wht_exports > final_tax:
-                export_adjustable = wht_exports - final_tax
+            if not atl_eff:
                 law.append("s.169(4)")
+                working.append("Not on the ATL: the final tax stays at the First Schedule rate; the extra Tenth "
+                               "Schedule deduction is adjustable if the return is filed (s.169(4))")
+            if wht_exports is not None and wht_exports > final_tax:
+                export_adjustable = wht_exports - final_tax
                 working.append(f"Excess deducted {E._rs(export_adjustable)} is adjustable if the return is filed "
                                "(s.169(4))")
         components.append({"income": "Exports (s.154A)", "amount": exports,
@@ -232,23 +273,24 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
     # ── profit on debt: s.7B separate block or normal head ───────────────────
     pod = _num(profit_on_debt, "Profit on debt") or 0
     pod_src = str(profit_on_debt_source or "bank").lower()
-    pod_sep_tax = pod_normal = pod_ded = 0
+    pod_sep_tax = pod_normal = pod_deductible = 0
     pod_ded_known = True
     pod_min = False
     if pod:
         fact("Profit on debt", E._rs(pod) + f" ({pod_src.replace('_', ' ')})")
         law += ["s.7B", "s.151"]
-        d = _num(tax_deducted_profit_on_debt, "Tax deducted from profit on debt")
+        d = _num(tax_deducted_profit_on_debt, "Tax deducted from profit on debt")     # confirmed, or None
         prate, pbasis = pod_rate(ty, pod_src, taxpayer)
+        pod_expected = E.rupees(pod * prate * (1 if atl_eff else 2))
+        withholding["profit on debt (s.151)"] = {"expected": pod_expected, "confirmed": d, "assumed": None}
+        working.append(f"s.151 deduction the bank must make: {prate * (1 if atl_eff else 2) * 100:g}% × "
+                       f"{E._rs(pod)} = {E._rs(pod_expected)}")
         if d is None:
             pod_ded_known = False
-            d = E.rupees(pod * prate * (1 if atl_eff else 2))
-            assumptions.append(f"s.151 tax deducted from profit on debt = {E._rs(d)} ("
-                               f"{prate * (1 if atl_eff else 2) * 100:g}% of {E._rs(pod)}) — not stated; send the "
-                               "bank's deduction certificate")
         else:
-            fact("Tax deducted from profit on debt (s.151)", E._rs(d))
-        pod_ded = d
+            fact("Tax deducted from profit on debt (s.151, confirmed)", E._rs(d))
+
+        pod_deductible = E.rupees(pod * prate)          # the s.151(3) minimum: tax deductible at the schedule rate
         if pod <= POD_7B_LIMIT:
             pod_sep_tax = E.rupees(pod * prate)
             decisions.append({"income": "Profit on debt", "regime": "separate block (s.7B)",
@@ -266,7 +308,8 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
                                        "the minimum tax on it (s.151(3))"})
         components.append({"income": "Profit on debt", "amount": pod,
                            "regime": "separate (s.7B)" if pod_sep_tax or pod <= POD_7B_LIMIT else "normal / minimum",
-                           "tax": pod_sep_tax if pod <= POD_7B_LIMIT else None, "deducted": pod_ded})
+                           "tax": pod_sep_tax if pod <= POD_7B_LIMIT else None,
+                           "deducted": d})
 
     # ── normal regime: salary + business (+ exports out of final tax) ─────────
     other_normal = bp + export_normal + pod_normal
@@ -299,22 +342,16 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
             working.append("Within the 0% band → Rs 0")
         law.append(("Clause (2)" if rate_type == "salary" else "Clause (1)")
                    + " of Division I of Part I of the First Schedule")
-        if normal_income > E.SURCHARGE_THRESHOLD:
-            sr, alt_sr, why = surcharge_for(ty, taxpayer, salary, rate_type)
+        se = E.surcharge_eligibility(tax_year, taxpayer, salary, normal_income)
+        if se["applies"]:
             law.append("s.4AB")
-            surcharge = E.rupees(tax * sr)
-            working.append(f"Surcharge s.4AB: taxable income above Rs 10 million — {why}: "
-                           f"{sr * 100:g}% × {E._rs(tax)} = {E._rs(surcharge)}")
-            if alt_sr is not None:
-                conditional = True
-                alt = E.rupees(tax * alt_sr)
-                alternatives["surcharge_if_proviso_applies" if alt_sr < sr else "surcharge_if_proviso_not_applied"] = alt
-                assumptions.append(f"s.4AB proviso for an individual with salary income: surcharge taken as "
-                                   f"{E._rs(surcharge)}; {E._rs(alt)} if the proviso reading differs — "
-                                   "confirm with a tax practitioner / FBR")
-        decisions.append({"income": "Surcharge (s.4AB)", "regime": "on Division I tax",
-                          "basis": "taxable income above Rs 10 million" if normal_income > E.SURCHARGE_THRESHOLD
-                          else "not payable: taxable income not above Rs 10 million"})
+            surcharge = E.rupees(tax * se["rate"])
+            working.append(f"Surcharge s.4AB {se['rate'] * 100:g}% × {E._rs(tax)} = {E._rs(surcharge)} ({se['reason']})")
+        elif normal_income > E.SURCHARGE_THRESHOLD:
+            law.append("s.4AB")
+            working.append(f"No s.4AB surcharge: {se['reason']}")
+        decisions.append({"income": "Surcharge (s.4AB)", "regime": "charged" if se["applies"] else "not charged",
+                          "basis": se["reason"]})
         components.append({"income": "Normal-regime income", "amount": normal_income, "regime": "normal",
                            "rates": rate_type, "tax": tax + surcharge})
 
@@ -324,12 +361,15 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
         share_tax = E.rupees(tax * pod_normal / normal_income)
         working.append(f"Normal tax attributable to profit on debt = {E._rs(tax)} × {E._rs(pod_normal)} / "
                        f"{E._rs(normal_income)} = {E._rs(share_tax)}")
-        if pod_ded > share_tax:
-            minimum_extra = pod_ded - share_tax
-            working.append(f"s.151(3) minimum tax: deducted {E._rs(pod_ded)} is more, so the extra "
+        if pod_deductible > share_tax:
+            minimum_extra = pod_deductible - share_tax
+            working.append(f"s.151(3) minimum tax: tax deductible {E._rs(pod_deductible)} is more, so the extra "
                            f"{E._rs(minimum_extra)} is payable as minimum tax")
-        assumptions.append("Minimum tax on profit on debt compared with the normal tax attributable to it "
-                           "(proportionate share)")
+        else:
+            working.append(f"s.151(3) minimum tax {E._rs(pod_deductible)} (deductible at the schedule rate) is "
+                           "not more than that share: no extra tax")
+        assumptions.append("Minimum tax on profit on debt (tax deductible under s.151 at the schedule rate) "
+                           "compared with the normal tax attributable to it (proportionate share)")
 
     # ── super tax s.4C ───────────────────────────────────────────────────────
     super_tax = 0
@@ -340,7 +380,8 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
             super_tax = st["result"]["super_tax"]
             working.append(f"Super tax s.4C on income {E._rs(income_4c)} (taxable income + profit on debt + "
                            f"final-tax receipts, s.4C(2)): {st['result']['rate_percent']:g}% = {E._rs(super_tax)}")
-            law.append("s.4C")
+            if super_tax:
+                law.append("s.4C")
         except E.EngineError:
             pass
         if export_final:
@@ -348,25 +389,34 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
                                "s.4C(2)(iii), may be lower) — matters only near the super tax thresholds")
 
     # ── liability, credits and balance ───────────────────────────────────────
-    ded_sal = _num(tax_deducted_salary, "Tax deducted from salary")
+    ded_sal = _num(tax_deducted_salary, "Tax deducted from salary")       # confirmed, or None
+    if salary:
+        withholding["salary (s.149)"] = {"expected": None, "confirmed": ded_sal, "assumed": None}
     payable_missing = []
     if salary and ded_sal is None:
         payable_missing.append("Tax deducted by the employer under s.149 (from the salary certificate)")
     if pod and not pod_ded_known:
         payable_missing.append("Tax deducted by the bank under s.151 (deduction certificate)")
+    if exports and wht_exports is None:
+        payable_missing.append("Tax deducted by the bank from export proceeds under s.154A (bank certificate)")
     other_adj = _num(other_adjustable_tax, "Other adjustable tax") or 0
     normal_total = tax + surcharge
     total_liability = normal_total + final_tax + minimum_extra + pod_sep_tax + super_tax
-    final_settled = min(wht_exports, final_tax) if export_final else 0
-    final_short = final_tax - final_settled
-    pod_credit = pod_ded if pod else 0
+    final_settled = (E.rupees(min(wht_exports, final_tax)) if wht_exports is not None else None) if export_final else 0
+    final_short = final_tax - (final_settled or 0)
+    pod_credit = d if pod and d is not None else 0
     adjustable = E.rupees((ded_sal or 0) + export_adjustable + other_adj + pod_credit)
+    confirmed = E.rupees(sum(w["confirmed"] for w in withholding.values() if w["confirmed"] is not None) + other_adj)
+    expected = E.rupees(sum(w["expected"] for w in withholding.values() if w["expected"] is not None))
     still_due = normal_total + minimum_extra + pod_sep_tax + super_tax + final_short
-    balance = still_due - adjustable
+    balance = E.rupees(still_due - adjustable)
     payable_known = not payable_missing
     if payable_known:
         working.append(f"Balance = tax still due {E._rs(still_due)} − adjustable tax deducted {E._rs(adjustable)} = "
                        f"{E._rs(balance)}" + (" (refundable)" if balance < 0 else ""))
+    else:
+        working.append("Balance payable / refund not worked out: the tax actually deducted is not confirmed "
+                       "(expected deductions are not credited)")
     if final_settled:
         working.append(f"Final tax {E._rs(final_settled)} already settled by the bank deduction on exports")
 
@@ -380,13 +430,25 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
                    "normal_tax": tax, "surcharge": surcharge, "final_tax": final_tax,
                    "minimum_tax_extra": minimum_extra, "separate_block_tax": pod_sep_tax, "super_tax": super_tax,
                    "total_tax_liability": total_liability,
-                   "export_tax_deducted": wht_exports, "profit_on_debt_tax_deducted": pod_credit,
+                   "tax_liability": total_liability,
+                   "withholding": withholding,
+                   "expected_withholding": expected,
+                   "confirmed_withholding": confirmed,
+                   "assumed_withholding": None,
+                   "withholding_complete": payable_known,
+                   "export_tax_deducted": wht_exports, "profit_on_debt_tax_deducted": d if pod else None,
                    "final_tax_settled": final_settled,
                    "adjustable_credits": adjustable,
+                   "remaining_payable": (balance if balance > 0 else 0) if payable_known else None,
+                   "potential_refund": (-balance if balance < 0 else 0) if payable_known else None,
                    "balance_payable": (balance if balance > 0 else 0) if payable_known else None,
                    "refundable": (-balance if balance < 0 else 0) if payable_known else None,
+                   **E.composition("aop" if taxpayer == "aop" else ("salary" if salary else "business"),
+                                   salary, other_normal, rate_type or ("aop" if taxpayer == "aop" else "business")),
+                   "rates_used": rate_type,
                    **({"alternatives": alternatives} if alternatives else {})},
         "missing_for_balance": payable_missing,
+        **({"conditions_154A": conditions_154A, "law_evidence": evidence} if exports else {}),
         "regime_decisions": decisions,
         "components": components,
         "confirmed_facts": facts,
