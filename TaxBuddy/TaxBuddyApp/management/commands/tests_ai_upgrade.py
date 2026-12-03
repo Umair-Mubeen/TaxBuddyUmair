@@ -8,8 +8,8 @@ from datetime import date
 
 from django.test import SimpleTestCase, TestCase
 
-from . import ai_cards, ai_facts, cite_check as C, law_search as L, tax_engine as E, tax_profile as P
-from . import tax_rates_verified as V
+from TaxBuddyApp import ai_cards, ai_facts, cite_check as C, law_search as L, tax_engine as E, tax_profile as P
+from TaxBuddyApp import tax_rates_verified as V
 
 SAL27 = V.SALARY["2026-2027"][0]
 BUS27 = V.BUSINESS["2026-2027"][0]
@@ -257,11 +257,11 @@ class CitationTests(SimpleTestCase):
         t = C.Tracker()
         t.add_tool("get_law_section", {"book": "ito", "number": "2"},
                    {"section": "2", "text": "(22) “final tax” means tax under section 169 and minimum tax s.113"})
-        body_only = "Final tax is explained in section 169."
+        body_only = "Minimum tax is explained in section 113."
         self.assertEqual(C.check(body_only, t)[0], body_only)                     # mention: fine
-        ans = "Final tax ...\n\n**Reference:** Section 169, Income Tax Ordinance 2001"
+        ans = "Minimum tax ...\n\n**Reference:** Section 113, Income Tax Ordinance 2001"   # (169 is a settled point)
         clean, bad = C.check(ans, t)
-        self.assertIn("169", [n for _b, n, _e in bad])
+        self.assertIn("113", [n for _b, n, _e in bad])
         self.assertIn("could not be confirmed", clean)
 
     def test_non_existent_section_flagged(self):

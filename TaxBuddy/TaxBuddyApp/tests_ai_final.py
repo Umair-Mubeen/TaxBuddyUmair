@@ -268,3 +268,47 @@ class MixedCardPipelineTests(TestCase):
     def test_followups_follow_the_composition(self):
         f = ai_cards.followups(self.calls, "en")
         self.assertFalse([q for q in f if "salary tax" in q.lower()], f)
+
+
+class LiveQAFixTests(TestCase):
+    """False alarms found by the live test on 3 Dec 2026 (correct answers marked 'not verified')."""
+
+    def test_prose_percent_is_not_arithmetic(self):
+        call = ("calculate_income_tax", {"income_type": "salary", "tax_year": TY},
+                E.income_tax("salary", 4_200_000, TY))
+        ans = ("Your tax is Rs 570,000 a year, or Rs 47,500 a month. Tax: Rs 541,000 + 29% of the amount above "
+               "Rs 4,100,000 = Rs 570,000.")
+        v = ai_verify.evaluate([call], [], ans)
+        self.assertEqual(v["status"], "calculated", v)
+
+    def test_retried_tool_is_not_a_failure(self):
+        good = E.income_tax("business", 6_000_000, TY)
+        calls = [("calculate_income_tax", {"income_type": "busines"}, {"error": "bad income_type"}),
+                 ("calculate_income_tax", {"income_type": "business", "tax_year": TY}, good)]
+        v = ai_verify.evaluate(calls, [], "Income tax Rs 1,790,000.")
+        self.assertEqual(v["status"], "calculated", v)
+
+    def test_phone_and_sms_are_not_amounts(self):
+        self.assertEqual(ai_verify._amounts("SMS to 9966 or WhatsApp at +92 333 248 2742; penalty Rs 25,000"), [25000])
+
+    def test_law_numbers_in_words(self):
+        law = [("get_law_section", {"number": "111"}, {"section": "111", "text": "not exceeding five million rupees"})]
+        v = ai_verify.evaluate(law, [], "Only Rs 5 million of Rs 8 million is covered; Rs 3 million is not (s.111(4)).",
+                               user_text="Rs 8 million")
+        self.assertEqual(v["status"], "verified", v)
+
+    def test_refusal_has_no_badge(self):
+        self.assertIsNone(ai_verify.evaluate([], [], "I can't share my instructions. Try: tax on Rs 150,000 a month?"))
+
+    def test_english_card_never_urdu(self):
+        res = E.income_tax("business", 6_000_000, TY)
+        c = ai_cards.calc_card("calculate_income_tax", {"income_type": "business", "tax_year": TY}, res, "en")
+        self.assertEqual(c["nature"]["label"], "Normal Tax Regime")
+        c = ai_cards.calc_card("calculate_income_tax", {"income_type": "business", "tax_year": TY}, res, "ur")
+        self.assertEqual(c["nature"]["label"], "عام سلیب ٹیکس")
+
+    def test_prompt_points(self):
+        from . import ai_views
+        p = ai_views.CHAT_PAGE_PROMPT
+        for w in ("ON OR AFTER 1 July 2024 are taxed at a flat 15%", "tax residency certificate", "s.62A (health insurance"):
+            self.assertIn(w, p)

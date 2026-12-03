@@ -228,10 +228,10 @@ def calc_card(name, args, result, lang="en"):
     nlabel = _NATURE_RU.get(ntype, ntype.title()) if ru else ntype.title()
     if lang == "ur":
         title, label = _CALC_UR.get(name, (title, label))
-    if own:
-        title, sub = own
         extra = [[_EXTRA_UR.get(k, k), v] for k, v in extra]
         nlabel = _NATURE_UR.get(ntype, nlabel)
+    if own:
+        title, sub = own
     checks = [_amount(r.get("admissible_input"))] if name == "calculate_input_tax_adjustment" else []
     return {
         "type": "calc", "tool": name, "check_amounts": [c for c in checks if c],

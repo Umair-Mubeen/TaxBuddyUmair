@@ -51,14 +51,45 @@ def _amounts(text, minimum=1000):
             continue
         if not has_rs and not unit and "," not in num and 1990 <= v <= 2035:
             continue                                  # a year
-        if re.search(r"(section|s\.|rule|clause|sro|no\.|entry|serial)\s*$", before):
-            continue
+        if re.search(r"(section|s\.|rule|clause|sro|no\.|entry|serial|sms(?: to)?|whatsapp\D*|\+\d+|\d\s)\s*$", before):
+            continue                                           # also phone numbers and SMS codes ("SMS to 9966")
+        if re.match(r"\s\d{3,4}\b", text[m.end(): m.end() + 6]) and not has_rs:
+            continue                                           # "333 248 2742"
         after = text[m.end(): m.end() + 12].lower()
         if not has_rs and re.match(r"\s*(cc|sq|square|days?|months?|years?|hours?|%|percent)", after):
             continue
         if v >= minimum:
             out.append(round(v))
     return out
+
+
+_W = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen "
+                                  "fourteen fifteen sixteen seventeen eighteen nineteen".split())}
+_W.update({w: 10 * (i + 2) for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split())})
+_SCALE = {"thousand": 1_000, "lakh": 100_000, "million": 1_000_000, "crore": 10_000_000, "billion": 1_000_000_000}
+_N = "(?:%s)(?:[-\\s](?:%s))?" % ("|".join(_W), "|".join(_W))
+_WORDNUM = re.compile(r"\b(%s\s+hundred(?:\s+(?:and\s+)?%s)?|%s)\s+(%s)\b" % (_N, _N, _N, "|".join(_SCALE)), re.I)
+
+
+def _small(words):
+    total, cur = 0, 0
+    for w in re.split(r"[-\s]+", words.lower()):
+        if w == "and" or not w:
+            continue
+        if w == "hundred":
+            cur = (cur or 1) * 100
+        elif w in _W:
+            cur += _W[w]
+    return total + cur
+
+
+def word_amounts(text):
+    """'five million rupees' -> 5,000,000 ; 'three hundred million' -> 300,000,000 (law texts use words)."""
+    return {_small(m.group(1)) * _SCALE[m.group(2).lower()] for m in _WORDNUM.finditer(str(text or ""))}
+
+
+# thresholds stated in the system prompt's settled points (the law the model is given every turn)
+STATUTORY = {10_000_000, 5_000_000, 150_000_000, 500_000_000, 100_000_000, 300_000, 400_000, 600_000}
 
 
 def _walk(obj, out, text_out):
@@ -91,9 +122,12 @@ def allowed_amounts(calls, user_text="", facts=None, earlier=""):
     for v in (facts or {}).values():
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             atoms.add(round(v))
-    singles = set(atoms) | set(_amounts(earlier, minimum=1))
+    singles = set(atoms) | set(_amounts(earlier, minimum=1)) | STATUTORY
     for t in texts:
-        singles |= set(_amounts(t, minimum=1))
+        singles |= set(_amounts(t, minimum=1)) | word_amounts(t)
+    for _n, _a, r in calls:
+        singles |= word_amounts(r) if isinstance(r, str) else word_amounts(str(r))
+    atoms |= {a for a in singles if a >= 100_000}
     small = sorted(a for a in atoms if a >= 100)[:200]
     pairs = set()
     for i, x in enumerate(small):
@@ -128,6 +162,7 @@ def _safe_eval(expr):
 
 def _to_expr(text):
     """'Rs 116,000 + 20% × (Rs 2,400,000 − Rs 2,200,000)' -> ('116000+(20/100)*(2400000-2200000)', operands)."""
+    text = re.split(r"\b(?:and|then|so|but|while|which|giving)\b", text)[-1]   # "Rs 2,500 and 2.75% of …": last clause
     e = re.sub(r"(?<=\d),(?=\d)", "", text)
     e = re.sub(r"(?i)\b(?:rs\.?|pkr)\s*", "", e)
     e = e.replace("×", "*").replace("−", "-").replace("÷", "/").replace("–", "-")
@@ -139,6 +174,9 @@ def _to_expr(text):
     operands = [float(x) for x in re.findall(r"\d+(?:\.\d+)?(?![\d.]*\s*%)", e)]
     e = re.sub(r"(\d+(?:\.\d+)?)\s*%", r"(\1/100)", e)
     e = re.sub(r"\)\s*of\b", ")*", e, flags=re.I)
+    body = re.sub(r"^[^\d(]*", "", e)                      # leading label ("Tax:", "Example salary")
+    if re.search(r"[A-Za-z]{2,}", body):                   # "29% of the amount above Rs 4,100,000": prose, not a sum
+        return None, []
     e = re.sub(r"[^\d.+\-*/() ]", " ", e)
     e = re.sub(r"\(\s*\)", " ", e)
     e = e.strip(" +-*/")
@@ -255,7 +293,8 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     checks["regime"] = (["ok", ""] if all(p.get("regime_decisions") is not None for p in profiles) else
                         ["fail", "regime not decided"]) if profiles else ["na", ""]
 
-    failed_calc = [n for n, a, r in calcs if not isinstance(r, dict) or r.get("error")]
+    ok_names = {n for n, a, r in calcs if isinstance(r, dict) and not r.get("error")}
+    failed_calc = sorted({n for n, a, r in calcs if (not isinstance(r, dict) or r.get("error")) and n not in ok_names})
     stated = _amounts(answer)
     pool = allowed_amounts(calls, user_text, facts, earlier)
     derived, arith_errors = derive(answer, pool)
@@ -286,7 +325,7 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     else:
         checks["card_consistency"] = ["ok", ""] if calcs else ["na", ""]
 
-    if not calls and not cites and not stated:
+    if not calls and not cites:
         return None
     if checks["completion"][0] == "fail":
         key, why = "not_verified", checks["completion"][1]
