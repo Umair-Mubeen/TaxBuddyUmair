@@ -469,10 +469,16 @@ def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=N
         except Exception:
             logger.exception("verification failed")
             verify = {"status": "not_verified", "label": "Not verified — the checks could not run"}
+        evidence, saved_verify = None, verify
         if verify and verify.get("checks"):
             fails = [k for k, (st, _n) in verify["checks"].items() if st == "fail"]
+            fails += [f"dim_{k}" for k, d in (verify.get("dimensions") or {}).items()
+                      if k != "overall" and d.get("status") in ("fail", "partial")]
             if fails:
                 usage.tools.append("vfail:" + "/".join(fails))
+            evidence = verify.get("evidence")
+            saved_verify = {"status": verify["status"], "label": verify["label"],
+                            **({"dimensions": verify["dimensions"]} if verify.get("dimensions") else {})}
             verify = {"status": verify["status"], "label": verify["label"]}
         if cards or follow or verify:
             yield _sse({"t": "cards", "items": cards, "followups": follow, "lang": lang, "verify": verify})
@@ -481,7 +487,7 @@ def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=N
         if verify:
             usage.tools.append("verify:" + verify["status"])
         mid = ai_chats.finish_turn(conv, clean, sources[:6], status, cards=cards, followups=follow, lang=lang,
-                                   verify=verify)
+                                   verify=saved_verify, evidence=evidence)
         yield _sse({"t": "done", "mid": mid})
     except GeneratorExit:      # user pressed Stop / closed the tab
         status = "stopped"

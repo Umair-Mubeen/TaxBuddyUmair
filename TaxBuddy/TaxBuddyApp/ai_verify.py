@@ -438,6 +438,8 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
 
     if not calls and not cites:
         return None
+    if STRICT:
+        return _strict(checks, calls, bad, answer, user_text, facts, earlier, names, calcs, law_read, conditional)
     if checks["completion"][0] == "fail":
         key, why = "not_verified", checks["completion"][1]
     elif checks["calculation"][0] == "fail":
@@ -467,3 +469,67 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     else:
         key, why = "insufficient", "no law text or calculator was used"
     return {"status": key, "label": LABELS[key].format(why=why), "checks": checks}
+
+
+# ── strict, evidence-based decision (ai_evidence) ───────────────────────────
+STRICT = True          # False = the earlier rule-based decision (kept for comparison / emergency rollback)
+
+_HARD_GAPS = ("unsupported", "not_applicable_year", "exceptions_not_addressed")
+
+
+def _strict(checks, calls, bad, answer, user_text, facts, earlier, names, calcs, law_read, conditional):
+    """Badge from separate dimensions. A correct calculation never makes the law 'verified'; a tool call
+    is not evidence by itself; secondary sources (SRO summaries, articles, rate card, settled points)
+    never make an answer 'verified'."""
+    from . import ai_evidence
+    ledger = ai_evidence.build(calls, bad, answer, user_text=user_text, facts=facts, earlier=earlier)
+    dims = dict(ledger["dimensions"])
+    calc_fail = checks["calculation"][0] == "fail" or checks["card_consistency"][0] == "fail"
+    dims["calculation"] = ({"status": "fail", "reason": checks["calculation"][1] if checks["calculation"][0] == "fail"
+                            else checks["card_consistency"][1]} if calc_fail else
+                           {"status": "ok", "reason": ""} if calcs else {"status": "na", "reason": ""})
+    if checks["tax_year"][0] == "fail":
+        dims["tax_year"] = {"status": "fail", "reason": checks["tax_year"][1]}
+    if checks["regime"][0] == "fail":
+        dims["eligibility"] = {"status": "fail", "reason": checks["regime"][1]}
+    claims = ledger["claims"]
+    hard = [c for c in claims if c["result"] in _HARD_GAPS]
+    second = [c for c in claims if c["result"] == "supported_secondary"]
+    primary_read = any(s.get("type") == "primary" for s in ledger["sources"].values()) or law_read
+
+    def why(cs):
+        return "; ".join(f"{c['atom']} — {c['reason']}" for c in cs[:2])
+
+    if checks["completion"][0] == "fail":
+        key, reason = "not_verified", checks["completion"][1]
+    elif dims["calculation"]["status"] == "fail":
+        key, reason = "not_verified", dims["calculation"]["reason"]
+    elif dims["citation"]["status"] == "fail":
+        key, reason = "not_verified", dims["citation"]["reason"]
+    elif dims["legal"]["status"] == "fail":
+        key, reason = "not_verified", dims["legal"]["reason"]
+    elif hard:
+        key, reason = ("partial" if (primary_read or calcs) else "insufficient"), why(hard)
+    elif dims["citation"]["status"] == "partial":
+        key, reason = "partial", dims["citation"]["reason"]
+    elif checks["claim_support"][0] == "fail":
+        key, reason = "partial", checks["claim_support"][1]
+    elif dims["tax_year"]["status"] == "fail":
+        key, reason = "partial", dims["tax_year"]["reason"]
+    elif "notice_guide" in names:
+        key, reason = "review", ""
+    elif conditional:
+        key, reason = "conditional", ""
+    elif calcs:
+        key, reason = "calculated", ""
+    elif dims["legal"]["status"] == "verified" and primary_read:
+        key, reason = "verified", ""
+    elif second:
+        key, reason = "partial", "only secondary sources: " + why(second)
+    elif not primary_read:
+        key, reason = "insufficient", "no law text or calculator was used"
+    else:
+        key, reason = "partial", dims["legal"]["reason"]
+    dims["overall"] = {"status": key, "reason": reason}
+    return {"status": key, "label": LABELS[key].format(why=reason), "checks": checks, "dimensions": dims,
+            "evidence": ledger}

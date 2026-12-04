@@ -1,0 +1,18 @@
+<div class="box">
+  <span class="tag">{{ c.id }}</span><span class="tag">{{ c.category }}</span><b>{{ c.atom }}</b>
+  <span class="tag {% if c.result == 'supported' %}ok{% elif c.result == 'supported_secondary' %}sec{% elif c.result == 'contradicted' or c.result == 'conflict' or c.result == 'fabricated' %}bad{% else %}mid{% endif %}">{{ c.result }}</span>
+  <div class="quiet">Claim: “{{ c.text }}”{% if c.refs %} · cites {{ c.refs|join:", " }}{% endif %} · tax year {{ c.tax_year|default:"—" }}</div>
+  <div>{{ c.reason }}</div>
+  {% for e in c.evidence %}
+    <div class="ex">
+      <span class="tag {% if e.relationship == 'supports' %}{% if e.type == 'primary' %}ok{% else %}sec{% endif %}{% elif e.relationship == 'contradicts' %}bad{% else %}mid{% endif %}">{{ e.relationship }}</span>
+      <span class="tag">{{ e.type|default:"—" }}</span>
+      {{ e.label|default:"" }}{% if e.provision %} · {{ e.provision }}{% endif %}{% if e.document %} · {{ e.document }}{% endif %}{% if e.version %} ({{ e.version }}){% endif %}
+      {% if e.tool_name %}<span class="quiet"> · tool {{ e.tool_name }} ({{ e.tool }})</span>{% endif %}
+      {% if e.url %} · <a href="{{ e.url }}" target="_blank" rel="noopener">source</a>{% endif %}
+      {% if e.note %}<div class="quiet">{{ e.note }}</div>{% endif %}
+      {% if e.excerpt_text %}<div>“{{ e.excerpt_text }}”</div>{% endif %}
+      {% for p in e.exceptions %}<div class="prov">Proviso / exception nearby: “{{ p }}”</div>{% endfor %}
+    </div>
+  {% empty %}<div class="ex"><span class="tag mid">no evidence</span> No tool in this answer returned support for this claim.</div>{% endfor %}
+</div>

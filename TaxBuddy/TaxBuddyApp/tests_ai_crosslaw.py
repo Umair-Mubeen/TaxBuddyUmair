@@ -153,10 +153,15 @@ class ClaimEvidenceTests(TestCase):
         self.assertEqual(ai_verify.evaluate(calls, [], "Dividend: 15% for filers and 30% for non-filers (s.150).")["status"],
                          "verified")
 
-    def test_settled_points_count_as_evidence(self):
+    def test_settled_points_are_secondary_evidence(self):
+        # strict policy (ai_evidence): the prompt's settled points are a human-written summary — they
+        # support the figure as SECONDARY evidence, which can never make an answer "verified"
         calls = self.law("182A", "return not filed within due date")
         v = ai_verify.evaluate(calls, [], "To return to the ATL an individual pays a Rs 25,000 surcharge (s.182A).")
-        self.assertEqual(v["status"], "verified")
+        self.assertEqual(v["status"], "partial")
+        self.assertIn("secondary", v["label"])
+        amt = [c for c in v["evidence"]["claims"] if c["category"] == "amount"][0]
+        self.assertEqual(amt["result"], "supported_secondary")
 
     def test_dates_and_periods(self):
         calls = self.law("118", "on or before the 30th day of September next following the end of the tax year")

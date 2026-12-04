@@ -21,7 +21,38 @@ class AIUsageAdmin(admin.ModelAdmin):
 
     def get_urls(self):
         from django.urls import path
-        return [path("report/", self.admin_site.admin_view(self.report_view), name="ai_report")] + super().get_urls()
+        return [path("report/", self.admin_site.admin_view(self.report_view), name="ai_report"),
+                path("review/", self.admin_site.admin_view(self.review_view), name="ai_review"),
+                path("review/<int:mid>/", self.admin_site.admin_view(self.review_detail_view),
+                     name="ai_review_detail")] + super().get_urls()
+
+    def review_view(self, request):
+        from django.http import HttpResponse
+        from django.template.response import TemplateResponse
+        from . import ai_review
+        try:
+            days = max(1, min(int(request.GET.get("days", 7)), 365))
+        except ValueError:
+            days = 7
+        r = ai_review.queue(days, request.GET.get("kind", "all"))
+        if request.GET.get("format") == "csv":
+            resp = HttpResponse(ai_review.as_csv(r), content_type="text/csv; charset=utf-8")
+            resp["Content-Disposition"] = f'attachment; filename="ai_review_{days}d.csv"'
+            return resp
+        ctx = dict(self.admin_site.each_context(request), title="TaxBuddy Umair AI — review queue",
+                   r=r, day_choices=(7, 30, 90), opts=self.model._meta)
+        return TemplateResponse(request, "admin/ai_review.html", ctx)
+
+    def review_detail_view(self, request, mid):
+        from django.http import Http404
+        from django.template.response import TemplateResponse
+        from . import ai_review
+        d = ai_review.detail(mid)
+        if d is None:
+            raise Http404
+        ctx = dict(self.admin_site.each_context(request), title=f"Audit of answer #{mid}", d=d,
+                   opts=self.model._meta)
+        return TemplateResponse(request, "admin/ai_review_detail.html", ctx)
 
     def report_view(self, request):
         from django.template.response import TemplateResponse

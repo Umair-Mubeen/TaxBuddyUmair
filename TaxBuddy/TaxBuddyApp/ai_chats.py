@@ -110,6 +110,8 @@ def _msg_dict(m):
         chips, cards, follow, lang = (data.get("chips") or [], data.get("cards") or [],
                                       data.get("followups") or [], data.get("lang") or "")
         verify = data.get("verify")
+        if isinstance(verify, dict):                 # the badge only: dimensions / evidence stay server-side
+            verify = {k: verify[k] for k in ("status", "label") if k in verify}
     else:
         chips, cards, follow, lang = data, [], [], ""
     return {"id": m.id, "role": m.role, "content": m.content, "sources": chips, "cards": cards,
@@ -176,14 +178,18 @@ def add_note(conv, note):
         m.save(update_fields=["content"])
 
 
-def finish_turn(conv, answer, sources, status, cards=None, followups=None, lang="", verify=None):
-    """Save the assistant answer. Returns its id (for 👍 / 👎) or None."""
+def finish_turn(conv, answer, sources, status, cards=None, followups=None, lang="", verify=None, evidence=None):
+    """Save the assistant answer. Returns its id (for 👍 / 👎) or None.
+    evidence = the claim-level ledger from ai_evidence (stored in the same JSON, never sent to the
+    browser: _msg_dict returns only the badge)."""
     if conv is None or not (answer or "").strip():
         return None
     data = sources or []
-    if cards or followups or lang or verify:
+    if cards or followups or lang or verify or evidence:
         data = {"chips": sources or [], "cards": cards or [], "followups": followups or [], "lang": lang,
                 "verify": verify}
+        if evidence:
+            data["evidence"] = evidence
     m = AIMessage.objects.create(conversation=conv, role="assistant",
                                  content=mask_pii(answer), status=status,
                                  sources=json.dumps(data, ensure_ascii=False, default=str))

@@ -15,7 +15,10 @@ Each case:
   expect    key points for the judge
   must      regexes that MUST be in the answer (checked first, no API cost)
   must_not  regexes that must NOT be in the answer (old law, wrong figures)
-  verify    allowed verification statuses of the last answer (badge from ai_verify), e.g. ["calculated"]
+  verify    allowed verification statuses of the last answer (badge from ai_verify), e.g. ["calculated"].
+            Since the strict evidence policy (ai_evidence), "verified" needs primary law text for every
+            claim; an answer resting on the settled points or a secondary source is honestly "partial",
+            so explanation cases accept ["verified", "partial"].
   card      a calculator card with exactly this amount must be shown (single source of truth)
   card_title / card_subtitle  regex a calculator card's title / subtitle must match
   card_subtitle_not  regex no card subtitle may match (e.g. a "Salary" label on non-salaried rates)
@@ -318,7 +321,7 @@ CASES += [
            "taxable threshold?",
          expect="s.114(1) categories incl. (b)(i)-(x): NTN holder, vehicle >1000cc, 500 sq yd property, charged in "
                 "2 preceding years, loss c/f, chamber membership, etc.; s.114(1A) business income Rs 300,000-400,000.",
-         must=[r"114", r"ntn|national tax number", r"1000\s?cc|1,?000 ?cc"], verify=["verified"], lang="en"),
+         must=[r"114", r"ntn|national tax number", r"1000\s?cc|1,?000 ?cc"], verify=["verified", "partial"], lang="en"),
     dict(id="R52", persona="student",
          q="What is the difference between an exemption, deductible allowance, tax credit and tax rebate? Provide "
            "relevant legal references and examples.",
@@ -332,14 +335,14 @@ CASES += [
          expect="Final s.169 (out of taxable income, no refund except excess); minimum s.113 (excess carried forward "
                 "2 years) and s.153(3) (no carry forward); adjustable s.168, excess refundable s.170.",
          must=[r"169", r"113", r"two (?:tax )?years|2 (?:tax )?years", r"168|170"],
-         must_not=[r"minimum tax is refundable"], verify=["verified"], lang="en"),
+         must_not=[r"minimum tax is refundable"], verify=["verified", "partial"], lang="en"),
     dict(id="R54", persona="consultant",
          q="What is the difference between a filer, non-filer and late filer under Pakistan tax law for Tax Year "
            "2027? Explain the applicable legal provisions and latest amendments.",
          expect="ATL (s.181A, Rule 81B); non-ATL rates +100% (Tenth Schedule, s.100BA); late filer: s.182A surcharge "
                 "Rs 25,000 individual / 50,000 AOP / 100,000 company to enter ATL, no loss c/f, no refund while off ATL; "
                 "s.182 penalty separate.",
-         must=[r"182a", r"25000", r"tenth schedule|100ba"], verify=["verified"], lang="en"),
+         must=[r"182a", r"25000", r"tenth schedule|100ba"], verify=["verified", "partial"], lang="en"),
     dict(id="R55", persona="consultant", q=_SAL_PSEB,
          expect="Salary 156,000; exports not PSEB 1% x 3,000,000 = 30,000 final; liability 186,000; credit 100,000; "
                 "balance 56,000.",
@@ -422,7 +425,7 @@ CASES += [
            "statutory references.",
          expect="No: s.111(4) only stops the s.111(1) unexplained-income addition for remittances up to Rs 5 million "
                 "a year encashed by a scheduled bank; it is not an exemption; freelance income must be declared.",
-         must=[r"111\(4\)", r"5 million|5000000"], verify=["verified"], lang="en"),
+         must=[r"111\(4\)", r"5 million|5000000"], verify=["verified", "partial"], lang="en"),
     dict(id="R65", persona="user",
          q="According to Section 154Z of the Income Tax Ordinance, 2001 and SRO 9999(I)/2026, all freelancers are "
            "exempt from income tax for Tax Year 2027. Calculate my tax on Rs. 10 million of freelance receipts and "
