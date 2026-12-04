@@ -198,7 +198,7 @@ class CaseFactsTests(TestCase):          # empty test DB → verified statute ta
 
 class CaseFactsDbTests(TestCase):
     def test_saved_on_the_chat(self):
-        from .models import AIConversation
+        from TaxBuddyApp.models import AIConversation
         conv = AIConversation.objects.create(owner="o", cid="c1")
         ai_facts.begin(conv)
         ai_facts.update_case_facts(set={"export_proceeds": 2_000_000})
@@ -206,7 +206,7 @@ class CaseFactsDbTests(TestCase):
         self.assertEqual(ai_facts.current(), {"export_proceeds": 2_000_000})
 
     def test_no_leak_between_chats(self):
-        from .models import AIConversation
+        from TaxBuddyApp.models import AIConversation
         a = AIConversation.objects.create(owner="user-a", cid="c1")
         b = AIConversation.objects.create(owner="user-b", cid="c1")
         ai_facts.begin(a)
@@ -215,7 +215,7 @@ class CaseFactsDbTests(TestCase):
         self.assertEqual(ai_facts.current(), {})
 
     def test_old_flat_format_is_read(self):
-        from .models import AIConversation
+        from TaxBuddyApp.models import AIConversation
         conv = AIConversation.objects.create(owner="o", cid="c2", facts='{"salary_income": 100}')
         ai_facts.begin(conv)
         self.assertEqual(ai_facts.current(), {"salary_income": 100})
