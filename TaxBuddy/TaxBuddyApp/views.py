@@ -175,7 +175,7 @@ def index(request):
             'wht_rates': wht_rates,
         })
     except Exception as e:
-        return HttpResponse(str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 def Login(request):
@@ -200,7 +200,7 @@ def Login(request):
 
         return render(request, 'Login.html')
     except Exception as e:
-        return HttpResponse(str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 def Logout(request):
@@ -301,7 +301,7 @@ def viewBlogs(request, slug=None):
     except Http404:
         raise
     except Exception as e:
-        return HttpResponse('Exception at View Blogs Page: ' + str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 
@@ -314,7 +314,7 @@ def blog_index(request):
         ).order_by('-created_at')
         return render(request, "clone.html", {"blogs": blogs, "category_name": "All Posts"})
     except Exception as e:
-        return HttpResponse('Exception at Blog Index: ' + str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 @staff_required
 def userComments(request):
@@ -341,7 +341,7 @@ def userComments(request):
             return redirect(reverse('BlogDetails', kwargs={'slug': slug}))
 
     except Exception as e:
-        return HttpResponse(str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 def contact(request):
@@ -403,29 +403,35 @@ def privacy_policy(request):
     try:
         return render(request, 'partials/privacy_policy.html')
     except Exception as e:
-        return HttpResponse("Exception: " + str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 def terms_and_conditions(request):
     try:
         return render(request, 'partials/terms_conditions.html')
     except Exception as e:
-        return HttpResponse("Exception: " + str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 
 
 
 def legacy_blog_redirect(request, slug):
-    """Redirect old blog URLs /<slug>/ to new /articles/<slug>/"""
+    """Redirect old blog URLs /<slug>/ to /articles/<slug>/ — only when that
+    published article exists. Anything else is a clean 404 (no redirect-to-404)."""
     from django.shortcuts import redirect
-    return redirect('BlogDetails', slug=slug, permanent=True)
+    real = (Blog.objects
+            .filter(slug__iexact=slug.strip(), status='published', is_deleted=False)
+            .values_list('slug', flat=True).first())
+    if not real:
+        raise Http404("No article with this address")
+    return redirect('BlogDetails', slug=real, permanent=True)
 
 def disclaimer(request):
     try:
         return render(request, 'partials/disclaimer.html')
     except Exception as e:
-        return HttpResponse("Exception: " + str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 def income_tax_guides(request):
     try:
@@ -439,7 +445,7 @@ def income_tax_guides(request):
             'meta_description': 'Complete income tax guides for Pakistan — salary tax, property tax, business income, withholding tax and filer vs non-filer rates. Updated per Finance Act 2025.',
         })
     except Exception as e:
-        return HttpResponse(str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 def sales_tax_guides(request):
@@ -454,7 +460,7 @@ def sales_tax_guides(request):
             'meta_description': 'Complete sales tax guides for Pakistan — GST 18%, zero-rated goods, exempt goods, input tax, output tax, Tier-1 retailers and SRO 350/2024. Updated per Sales Tax Act 1990.',
         })
     except Exception as e:
-        return HttpResponse(str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 def income_tax_rates(request):
@@ -509,7 +515,7 @@ def income_tax_rates(request):
         })
 
     except Exception as e:
-        return HttpResponse("Exception: " + str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 def withholding_tax_rates(request):
@@ -546,24 +552,26 @@ def withholding_tax_rates(request):
             'tax_year':        tax_year,
         })
     except Exception as e:
-        return HttpResponse("Exception: " + str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 def online_services(request):
     try:
         return render(request, "partials/online_services.html")
     except Exception as e:
-        return HttpResponse("Exception: " + str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
+@staff_required
 def layout(request):
     try:
         blogs = Blog.objects.filter(status='published', is_deleted=False)
         return render(request, 'layout.html', {"blogs": blogs})
     except Exception as e:
-        return HttpResponse("Exception: " + str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
+@staff_required
 def test(request):
     return render(request, 'test.html')
 
@@ -1011,7 +1019,7 @@ def manage_wht_rates(request):
             'rates': rates, 'active_cat': active_cat, 'tax_year': tax_year,
         })
     except Exception as e:
-        return HttpResponse("Exception: " + str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 @staff_required
@@ -1140,14 +1148,14 @@ def question_list(request, category_slug=None):
         })
 
     except Exception as e:
-        return HttpResponse("Exception: " + str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 def TaxCalculator4C(request):
     try:
         return render(request, 'TaxCalculator4C.html')
     except Exception as e:
-        return HttpResponse("Exception: " + str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 def section_4c_rate_view(request):
@@ -1184,7 +1192,7 @@ def Dashboard(request):
         total_wht_rates = WithholdingTaxRate.objects.filter(is_active=True).count()
         return render(request, 'Cpanel/Dashboard.html')
     except Exception as e:
-        return HttpResponse(str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 @staff_required
@@ -1243,7 +1251,7 @@ def deleteBlog(request, slug=None):
         messages.success(request, "Blog deleted successfully.")
         return redirect('ManageBlogs')
     except Exception as e:
-        return HttpResponse('Exception at Delete Blog: ' + str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 @staff_required
@@ -1252,7 +1260,7 @@ def ManageBlogs(request):
         result = Blog.objects.filter(is_deleted=False).order_by('-id')
         return render(request, 'Cpanel/ManageBlogs.html', {'result': result})
     except Exception as e:
-        return HttpResponse('Exception at Manage Blog Page: ' + str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 @staff_required
@@ -1292,7 +1300,7 @@ def add_salary_tax_brackets(request):
         return render(request, 'Cpanel/add_salary_tax_brackets.html')
 
     except Exception as e:
-        return HttpResponse(f"Error: {str(e)}")
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 @staff_required
@@ -1406,33 +1414,27 @@ from django.views.decorators.cache import cache_page
 # 2) ADD security_txt below it.
 
 def robots_txt(request):
-    lines = [
-        "User-agent: *",
-        "Allow: /",
-        "Disallow: /Cpanel/",
-        "Disallow: /admin/",
-        "Disallow: /Login/",
-        "Disallow: /api/",
-        "",
-        "# AI search & assistant crawlers — allowed to read and cite TaxBuddy",
-        "User-agent: OAI-SearchBot",
-        "User-agent: ChatGPT-User",
-        "User-agent: GPTBot",
-        "User-agent: Claude-SearchBot",
-        "User-agent: Claude-User",
-        "User-agent: ClaudeBot",
-        "User-agent: PerplexityBot",
-        "User-agent: Perplexity-User",
-        "User-agent: Google-Extended",
-        "User-agent: Applebot-Extended",
-        "Allow: /",
-        "Disallow: /Cpanel/",
-        "Disallow: /admin/",
-        "Disallow: /Login/",
-        "Disallow: /api/",
-        "",
-        "Sitemap: https://www.taxbuddyumair.com/sitemap.xml",
+    """robots.txt. Access to private pages is enforced by login/staff checks;
+    these rules only keep crawlers out. /ai-chat/ and shared chats stay
+    crawlable so Google can read their noindex. Calculator data APIs
+    (/api/wht-rates/ etc.) stay open so Google can render those pages."""
+    private = [
+        "/admin/", "/login/", "/logout/", "/dashboard/",
+        "/manage-", "/add-", "/edit-", "/delete-", "/questions/",
+        "/layout/", "/test/",
+        "/api/ai/", "/api/ai-chat/", "/api/atl-search/",
     ]
+    ai_bots = [
+        "OAI-SearchBot", "ChatGPT-User", "GPTBot",
+        "Claude-SearchBot", "Claude-User", "ClaudeBot",
+        "PerplexityBot", "Perplexity-User",
+        "Google-Extended", "Applebot-Extended",
+    ]
+    rules = [f"Disallow: {path}" for path in private]
+    lines = ["User-agent: *", "Allow: /", *rules, "",
+             "# AI search & assistant crawlers - allowed to read and cite TaxBuddy",
+             *[f"User-agent: {bot}" for bot in ai_bots], "Allow: /", *rules, "",
+             "Sitemap: https://www.taxbuddyumair.com/sitemap.xml"]
     return HttpResponse("\n".join(lines) + "\n", content_type="text/plain")
 
 
@@ -1966,7 +1968,7 @@ def Withholding_Tax_Card(request):
             ),
         })
     except Exception as e:
-        return HttpResponse("Exception: " + str(e))
+        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
 def wht_rates_api(request):
@@ -2512,7 +2514,7 @@ def subscribe(request):
 
 # ─── ADMIN / CPANEL: MANAGE SROs ─────────────────────────────
 
-@login_required(login_url='Login')
+@staff_required
 def manage_sros(request):
     qs = Instrument.objects.all()
     active_type = request.GET.get('type', 'all')
@@ -2525,7 +2527,7 @@ def manage_sros(request):
     })
 
 
-@login_required(login_url='Login')
+@staff_required
 def add_edit_sro(request, pk=None):
     instrument = get_object_or_404(Instrument, pk=pk) if pk else None
 
@@ -2565,7 +2567,7 @@ def add_edit_sro(request, pk=None):
     })
 
 
-@login_required(login_url='Login')
+@staff_required
 def delete_sro(request, pk):
     instrument = get_object_or_404(Instrument, pk=pk)
     number = instrument.number
@@ -2640,14 +2642,14 @@ def glossary_detail(request, slug):
 
 # ─── ADMIN / CPANEL: MANAGE GLOSSARY ─────────────────────────
 
-@login_required(login_url='Login')
+@staff_required
 def manage_glossary(request):
     return render(request, 'Cpanel/manage_glossary.html', {
         'terms': GlossaryTerm.objects.all(),
     })
 
 
-@login_required(login_url='Login')
+@staff_required
 def add_edit_glossary(request, pk=None):
     term = get_object_or_404(GlossaryTerm, pk=pk) if pk else None
 
@@ -2682,7 +2684,7 @@ def add_edit_glossary(request, pk=None):
     })
 
 
-@login_required(login_url='Login')
+@staff_required
 def delete_glossary(request, pk):
     term = get_object_or_404(GlossaryTerm, pk=pk)
     name = term.term

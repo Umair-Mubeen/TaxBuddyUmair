@@ -1,0 +1,67 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<style>
+.airv{max-width:1200px;font-size:14px}
+.airv .bar a{margin-right:10px}.airv .bar a.on{font-weight:700;text-decoration:underline}
+.airv .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0 18px}
+.airv .k{border:1px solid var(--hairline-color,#e5e7eb);border-radius:10px;padding:12px 14px}
+.airv .k span{display:block;font-size:12px;color:var(--body-quiet-color,#666)}
+.airv .k b{font-size:20px}
+.airv table{width:100%;border-collapse:collapse}
+.airv td,.airv th{padding:8px;border-bottom:1px solid var(--hairline-color,#eee);text-align:left;vertical-align:top}
+.airv .q{font-weight:600;margin-bottom:4px}.airv .a{color:var(--body-quiet-color,#555);font-size:13px}
+.airv .tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;margin:0 4px 4px 0;background:#FEF3C7;color:#92400E}
+.airv .tag.not_verified{background:#FEE2E2;color:#B91C1C}.airv .tag.down{background:#FCE7F3;color:#9D174D}
+.airv .fail{font-size:12px;color:#B91C1C;margin:2px 0}
+</style>
+<div class="airv">
+  <p class="bar">Period:
+    {% for d in day_choices %}<a href="?days={{ d }}&kind={{ r.kind }}" class="{% if d == r.days %}on{% endif %}">{{ d }} days</a>{% endfor %}
+    · Show:
+    <a href="?days={{ r.days }}&kind=all" class="{% if r.kind == 'all' %}on{% endif %}">All</a>
+    <a href="?days={{ r.days }}&kind=badge" class="{% if r.kind == 'badge' %}on{% endif %}">Badge failed</a>
+    <a href="?days={{ r.days }}&kind=down" class="{% if r.kind == 'down' %}on{% endif %}">👎 only</a>
+    <a href="?days={{ r.days }}&kind=audit" class="{% if r.kind == 'audit' %}on{% endif %}">All with evidence</a>
+    · <a href="?days={{ r.days }}&kind={{ r.kind }}&format=csv">⬇ CSV</a>
+    · <a href="{% url 'admin:ai_report' %}">📊 Weekly report</a></p>
+
+  <div class="row">
+    <div class="k"><span>Answers to review</span><b>{{ r.total }}</b><span>since {{ r.since|date:"j M Y" }}</span></div>
+    <div class="k"><span>Badge not verified / partial / insufficient</span><b>{{ r.badge }}</b>
+      <span>{% for s, n in r.statuses %}{{ s }} {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}</span></div>
+    <div class="k"><span>👎 from users</span><b>{{ r.down }}</b>
+      <span>{% for c, n in r.categories %}{{ c }} {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}</span></div>
+    <div class="k"><span>Checks failing most</span><b>{% if r.checks %}{{ r.checks.0.0 }}{% else %}—{% endif %}</b>
+      <span>{% for c, n in r.checks %}{{ c }} {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}</span></div>
+  </div>
+
+  {% if r.rows %}
+  <table>
+    <tr><th>When</th><th>Question / answer</th><th>Why it is here</th><th></th></tr>
+    {% for x in r.rows %}
+    <tr>
+      <td style="white-space:nowrap">{{ x.created|date:"j M H:i" }}</td>
+      <td><div class="q">{{ x.question|default:"(no question)" }}</div><div class="a">{{ x.answer }}…</div></td>
+      <td>
+        {% if x.status %}<span class="tag {{ x.status }}">{{ x.status }}</span>{% endif %}
+        {% if x.down %}<span class="tag down">👎{% if x.category %} {{ x.category }}{% endif %}</span>{% endif %}
+        {% if x.msg_status != "ok" %}<span class="tag">{{ x.msg_status }}</span>{% endif %}
+        {% if x.legacy %}<span class="tag">legacy (no evidence)</span>{% else %}
+        <div class="a">claims: {{ x.claims.supported|default:0 }} supported · {{ x.claims.secondary|default:0 }} secondary only · {{ x.claims.missing|default:0 }} missing · {{ x.claims.contradicted|default:0 }} contradicted</div>{% endif %}
+        {% for f in x.failed %}<div class="fail">✗ {{ f }}</div>{% endfor %}
+        {% if x.note %}<div class="a">“{{ x.note }}”</div>{% endif %}
+      </td>
+      <td style="white-space:nowrap">
+        <a href="{% url 'admin:ai_review_detail' x.id %}"><b>Audit #{{ x.id }}</b></a><br>
+        <a href="{% url 'admin:TaxBuddyApp_aimessage_change' x.id %}">Message</a><br>
+        <a href="{% url 'admin:TaxBuddyApp_aiconversation_change' x.conversation_id %}">Chat</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="a" style="margin-top:10px">To fix one: open the message, select it in AI messages and run “Create draft Verified Answers”, correct the answer, set it to Verified.</p>
+  {% else %}
+  <p>Nothing to review in this period. 🎉</p>
+  {% endif %}
+</div>
+{% endblock %}

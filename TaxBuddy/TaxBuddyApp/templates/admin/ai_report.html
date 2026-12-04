@@ -37,7 +37,7 @@
   {% else %}<p>No test run yet. Run: <code>python manage.py ai_test --limit 30</code></p>{% endif %}
 
   <h2>Latest 👎 answers</h2>
-  {% if r.latest_down %}<table>{% for d in r.latest_down %}<tr><td><a href="{% url 'admin:TaxBuddyApp_aimessage_change' d.id %}">#{{ d.id }}</a></td><td>{{ d.feedback_note|default:"(no note)" }}</td><td style="color:#666">{{ d.content }}…</td></tr>{% endfor %}</table>
+  {% if r.latest_down %}<table>{% for d in r.latest_down %}<tr><td>{% url 'admin:TaxBuddyApp_aimessage_change' d.id as msg_url %}{% if msg_url %}<a href="{{ msg_url }}">#{{ d.id }}</a>{% else %}#{{ d.id }}{% endif %}</td><td>{{ d.feedback_note|default:"(no note)" }}</td><td style="color:#666">{{ d.content }}…</td></tr>{% endfor %}</table>
   <p style="color:#666">Tip: in "AI messages", select these and use the action to turn them into Verified Answer drafts.</p>
   {% else %}<p>None.</p>{% endif %}
 

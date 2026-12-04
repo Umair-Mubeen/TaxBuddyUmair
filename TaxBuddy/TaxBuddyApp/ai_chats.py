@@ -52,7 +52,7 @@ def owner_id(request):
     if not re.fullmatch(r"[A-Za-z0-9_-]{20,64}", raw or ""):
         raw = getattr(request, "_tbai_new_uid", None) or secrets.token_urlsafe(24)
         request._tbai_new_uid = raw
-    return ai_guard._hash("uid:" + raw)
+    return ai_guard._hash("uid:" + raw, "owner")
 
 
 def attach_cookie(request, response):

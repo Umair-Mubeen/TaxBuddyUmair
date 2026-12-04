@@ -50,7 +50,7 @@
   <!-- Blog grid -->
   <div class="cards-grid" id="blog-grid">
     {% for blog in blogs %}
-    <a href="/{{ blog.slug }}/" class="card blog-item"
+    <a href="{% url 'BlogDetails' blog.slug %}" class="card blog-item"
        data-type="{% if blog.type == '1' %}income{% else %}sales{% endif %}"
        style="text-decoration:none;">
       <div class="card-img">

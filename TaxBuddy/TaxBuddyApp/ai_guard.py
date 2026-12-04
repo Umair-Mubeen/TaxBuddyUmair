@@ -50,9 +50,17 @@ def _cache():
         return caches["default"]
 
 
-def _hash(value):
-    salt = settings.SECRET_KEY[:16]
-    return hashlib.sha256((salt + str(value or "")).encode()).hexdigest()[:24]
+def _salt(kind=""):
+    """Separate salts so rotating SECRET_KEY does not orphan saved chats (owner)
+    and IP hashes are not reversible with a leaked key (ip). Empty setting =
+    old behaviour (SECRET_KEY[:16])."""
+    name = {"owner": "AI_OWNER_SALT", "ip": "AI_IP_SALT"}.get(kind)
+    salt = getattr(settings, name, "") if name else ""
+    return salt or settings.SECRET_KEY[:16]
+
+
+def _hash(value, kind=""):
+    return hashlib.sha256((_salt(kind) + str(value or "")).encode()).hexdigest()[:24]
 
 
 # ── who is asking ────────────────────────────────────────────────────────────
@@ -105,7 +113,7 @@ def check_limits(request):
     ip = client_ip(request)
     if ip in _LOOPBACK:
         logger.warning("AI guard: no client IP (nginx must send X-Real-IP); IP limit skipped")
-    elif _bump(f"ai:ip:{_hash(ip)}:{hour}", 3700) > IP_HOURLY:
+    elif _bump(f"ai:ip:{_hash(ip, 'ip')}:{hour}", 3700) > IP_HOURLY:
         return "Too many questions from your network this hour. Please try again later."
     day = _today()
     if DAILY_TOKENS and (c.get(f"ai:tok:{day}") or 0) >= DAILY_TOKENS:
@@ -178,7 +186,7 @@ def record(request, endpoint, usage, status="ok", question=""):
             endpoint=endpoint,
             model=usage.model[:60],
             session_hash=_hash(request.session.session_key) if request.session.session_key else "",
-            ip_hash=_hash(client_ip(request)),
+            ip_hash=_hash(client_ip(request), "ip"),
             question_chars=len(question or ""),
             input_tokens=usage.input,
             output_tokens=usage.output,

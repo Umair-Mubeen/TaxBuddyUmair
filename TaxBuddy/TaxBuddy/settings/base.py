@@ -13,7 +13,10 @@ AI_MODEL = os.getenv("AI_MODEL", "claude-haiku-5-5")
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
-SECRET_KEY = 'your-secret-key'
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "")
+RECAPTCHA_SECRET_KEY = os.getenv("RECAPTCHA_SECRET_KEY", "")
+AI_IP_SALT = os.getenv("AI_IP_SALT", "")
+AI_OWNER_SALT = os.getenv("AI_OWNER_SALT", "")
 ALLOWED_HOSTS = []
 
 INSTALLED_APPS = [
