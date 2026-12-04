@@ -1,5 +1,17 @@
 from .base import *
 
+from django.core.exceptions import ImproperlyConfigured
+
+
+def _required(name):
+    value = os.getenv(name, "")
+    if not value:
+        raise ImproperlyConfigured(f"{name} is missing from TaxBuddy/TaxBuddy/.env")
+    return value
+
+
+SECRET_KEY = _required("DJANGO_SECRET_KEY")
+
 DEBUG = False
 # Static files
 STATIC_URL = '/static/'
@@ -17,31 +29,16 @@ ALLOWED_HOSTS = ['taxbuddyumair.com', 'www.taxbuddyumair.com', '.taxbuddyumair.c
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'taxbuddyumair',
-        'USER': 'taxbuddyuser',            # your MySQL user
-        'PASSWORD': 'Kotri@786', # your MySQL user's password
-        'HOST': 'localhost',
-        'PORT': '3306',
+        'NAME': os.getenv("DB_NAME", "taxbuddyumair"),
+        'USER': os.getenv("DB_USER", "taxbuddyuser"),
+        'PASSWORD': _required("DB_PASSWORD"),
+        'HOST': os.getenv("DB_HOST", "localhost"),
+        'PORT': os.getenv("DB_PORT", "3306"),
     }
 }
 ROOT_URLCONF = 'TaxBuddy.urls'
 WSGI_APPLICATION = 'TaxBuddy.wsgi.application'
 
-
-# ═══ ADD TO TaxBuddy/settings/production.py (end of file) ═══
-
-# 1) Security headers handled by Django
-SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
-X_FRAME_OPTIONS = "SAMEORIGIN"
-
-# 2) ETag + CSP/Permissions-Policy middleware
-#    (inserted right after SecurityMiddleware; MIDDLEWARE comes from base.py)
-_i = MIDDLEWARE.index('django.middleware.security.SecurityMiddleware') + 1
-for _m in ('TaxBuddyApp.security_headers.SecurityHeadersMiddleware',
-           'django.middleware.http.ConditionalGetMiddleware'):
-    if _m not in MIDDLEWARE:
-        MIDDLEWARE.insert(_i, _m)
-
-# HSTS is added in nginx (see nginx_snippet.conf) — nginx always knows the request is HTTPS.
-
+# Cookies only over HTTPS (the site is HTTPS-only behind Nginx).
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = True
