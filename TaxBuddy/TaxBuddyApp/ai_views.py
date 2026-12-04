@@ -36,7 +36,7 @@ from . import ai_attach
 from . import ai_router
 
 # ── Agent instructions ──
-PROMPT_VERSION = "2026-12-03.cross-legislation-7"     # logged with every answer (AIUsage.tools "pv:")
+PROMPT_VERSION = "2026-12-04.evidence-8"     # logged with every answer (AIUsage.tools "pv:")
 
 SYSTEM_PROMPT = """You are "TaxBuddy Umair AI", the Pakistan tax assistant on taxbuddyumair.com, a free tax-education platform by Umair Mubeen (a Pakistani tax educator).
 
@@ -102,6 +102,8 @@ YOU HAVE TOOLS. USE THEM — never answer from memory:
 CONNECTED LAW: do not stop at the section the user named. get_law_section returns `cross_references` (other sections, rules and schedule divisions the text points to) and `related`: read the ones the answer depends on — the rate division, the definition (get_definition), the proviso or exception, the matching Rule and, for sales tax, the Schedule. A long section is cut: read the needed sub-section with clause= (e.g. Rule 81B clause='6').
 
 AMENDMENTS AND SOURCES: every rate you give belongs to a tax year and a text version — say which ("ITO as amended by the Finance Act 2026, tax year 2026-27"). get_law_section returns `amendments` (which Finance Act changed the section): mention a recent change when it matters. When a rate card, a blog or an older figure conflicts with the law text, the law text wins; say so once. Never invent an SRO number, a deadline, a penalty amount or a section.
+
+EVIDENCE: every answer is checked statement by statement against the law text read in this conversation. A rate, threshold, exemption, due date, penalty or final / minimum / adjustable classification counts as verified only when the provision's own text was read here (get_law_section, get_law_schedule, get_definition, tax_regime). The settled points above tell you WHAT to read — they are not evidence: read the provision they name before stating its figure. Calculator results prove the arithmetic, not the law. An SRO summary or the rate card is a secondary source: when a statement rests only on one, say so. For an earlier tax year the current law text is not evidence: use the calculator for that year, or say the text for that year is not in the library.
 
 ANSWER SHAPE: direct answer first, then the working or explanation, then the conditions and exceptions, then the Reference line. Ask ONE focused question only when a missing fact changes the answer. No repeated disclaimers, no "check the official site" when you read the law text, and no WhatsApp / contact line unless the user asks for personal help. Definitions: use get_definition; regimes (final / minimum / adjustable, carry forward, refund): use tax_regime for that exact provision — never carry one provision's carry-forward or refund rule over to another.
 CASE FACTS AND REASONING ORDER:
@@ -335,12 +337,91 @@ def _alternate(msgs):
     return out
 
 
+EVIDENCE_REPAIR = getattr(settings, "AI_EVIDENCE_REPAIR", True)   # False = no evidence round (rollback switch)
+REPAIR_TOOL_ROUNDS = 2
+_GAP_RESULTS = ("unsupported", "exceptions_not_addressed", "supported_secondary", "not_applicable_year",
+                "fabricated", "contradicted", "conflict")
+_RANK = {"verified": 6, "calculated": 5, "conditional": 4, "review": 4, "partial": 2, "insufficient": 1,
+         "not_verified": 0, None: -1}
+
+
+def evidence_gaps(verify):
+    """Statements of the answer that the law text did not back (from the evidence ledger), when one
+    evidence round could help: not for a wrong calculation or a cut-off answer."""
+    if not isinstance(verify, dict) or verify.get("status") not in ("partial", "insufficient", "not_verified"):
+        return []
+    dims = verify.get("dimensions") or {}
+    if (dims.get("calculation") or {}).get("status") == "fail":
+        return []
+    checks = verify.get("checks") or {}
+    if (checks.get("completion") or ("ok",))[0] == "fail":
+        return []
+    claims = ((verify.get("evidence") or {}).get("claims")) or []
+    return [c for c in claims if c.get("result") in _GAP_RESULTS][:8]
+
+
+def better(new, old):
+    """Keep the rewritten answer only if its badge is better, or equal with fewer gaps."""
+    rn, ro = _RANK.get((new or {}).get("status"), -1), _RANK.get((old or {}).get("status"), -1)
+    if rn != ro:
+        return rn > ro
+    return len(evidence_gaps(new)) < len(evidence_gaps(old))
+
+
+def _repair_prompt(gaps):
+    lines = "\n".join(f"- {c.get('atom')}: \"{c.get('text', '')[:160]}\" — {c.get('reason')}" for c in gaps)
+    return ("Before this answer is shown, check these statements against the law text:\n" + lines + "\n\n"
+            "For each one: read the provision with get_law_section / get_law_schedule / get_definition / "
+            "tax_regime and keep the statement only if the text says it (with its proviso or exception). "
+            "If the text does not say it, remove it, or say plainly that it could not be confirmed from the law "
+            "text. A rate for an earlier tax year must come from the calculator for that year. A statement "
+            "supported only by an SRO summary or a rate card must name that source. Never invent a section, "
+            "SRO, rate or date. Do not mention this check. Then write the COMPLETE final answer again, in the "
+            "same language and format as before.")
+
+
+def _repair_answer(client, model, max_tokens, system, tools, msgs, draft, gaps, tracker, calls, usage,
+                   sources, seen):
+    """One evidence round (generator: yields status events, returns the new answer text or None)."""
+    work = list(msgs) + [{"role": "assistant", "content": draft},
+                         {"role": "user", "content": _repair_prompt(gaps)}]
+    for rnd in range(REPAIR_TOOL_ROUNDS + 1):
+        kw = dict(model=model, max_tokens=max_tokens, system=system, tools=tools, messages=_alternate(work))
+        if rnd == REPAIR_TOOL_ROUNDS:
+            kw["tool_choice"] = {"type": "none"}
+        resp = client.messages.create(**kw)
+        usage.add(resp.usage)
+        if resp.stop_reason != "tool_use":
+            text = "".join(getattr(b, "text", "") for b in resp.content if getattr(b, "type", "") == "text").strip()
+            return text if resp.stop_reason != "max_tokens" and len(text) >= 0.5 * len(draft.strip()) else None
+        work.append({"role": "assistant", "content": resp.content})
+        results = []
+        for b in resp.content:
+            if b.type != "tool_use":
+                continue
+            yield _sse({"t": "status", "text": _tool_status(b.name, b.input)})
+            usage.tools.append(b.name)
+            res = agent_tools.run_tool(b.name, b.input)
+            tracker.add_tool(b.name, b.input, res)
+            calls.append((b.name, b.input, res))
+            for s in _tool_sources(b.name, b.input, res):
+                k = (s["label"], s.get("url"))
+                if k not in seen:
+                    seen.add(k)
+                    sources.append(s)
+            results.append({"type": "tool_result", "tool_use_id": b.id,
+                            "content": json.dumps(res, default=str, ensure_ascii=False)[:MAX_TOOL_RESULT_CHARS]})
+        work.append({"role": "user", "content": results})
+    return None
+
+
 def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=None, user_msg="",
-                  route=None):
+                  route=None, info=None):
     """Same tool loop as _run_agent, but yields SSE events while it works:
     status (tool running), delta (answer text), sources, done / error.
     When it finishes it saves the answer to the conversation and logs usage.
-    route = (model, price_in, price_out, reason) from ai_router.pick, or None for AI_MODEL."""
+    route = (model, price_in, price_out, reason) from ai_router.pick, or None for AI_MODEL.
+    info (a dict, used by the benchmark) receives the final answer, the full verification and usage."""
     model, p_in, p_out, why = route or (AI_MODEL, None, None, "")
     model = model or AI_MODEL
     usage = ai_guard.Usage(model, p_in, p_out)
@@ -443,11 +524,50 @@ def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=N
                 text = redo
                 complete = True
                 yield _sse({"t": "fix", "text": text})
-        fixed = ai_cards.fix_script(text, lang)      # stray Hindi / Urdu letters in Roman words
-        clean, bad = cite_check.check(fixed, tracker)
+        def settle(draft):
+            """Citation check, cards and the evidence-based badge for one draft of the answer."""
+            fixed_ = ai_cards.fix_script(draft, lang)      # stray Hindi / Urdu letters in Roman words
+            clean_, bad_ = cite_check.check(fixed_, tracker)
+            cards_, follow_, built_ = [], [], []
+            try:
+                built_ = ai_cards.build(calls, lang)
+                cards_ = ai_cards.consistent(built_, clean_)
+                follow_ = ai_cards.followups(calls, lang, user_msg)
+            except Exception:
+                logger.exception("AI cards failed")
+            try:
+                verify_ = verification_status(calls, bad_, clean_, user_text=user_msg, cards_built=built_,
+                                              cards_kept=cards_, complete=complete, facts=ai_facts.current(),
+                                              earlier="\n".join(earlier[:4]))
+            except Exception:
+                logger.exception("verification failed")
+                verify_ = {"status": "not_verified", "label": "Not verified — the checks could not run"}
+            return clean_, bad_, cards_, follow_, verify_
+
+        clean, bad, cards, follow, verify = settle(text)
+        gaps = evidence_gaps(verify) if complete and EVIDENCE_REPAIR else []
+        if gaps:
+            # one evidence round: the model reads the provisions for the unsupported statements and
+            # rewrites; the new draft is kept only if its badge is better (never worse)
+            usage.tools.append("repair:" + str(len(gaps)))
+            yield _sse({"t": "status", "text": "Checking the answer against the law text…"})
+            redo = None
+            try:
+                redo = yield from _repair_answer(client, model, max_tokens, system, tools, msgs, text, gaps,
+                                                 tracker, calls, usage, sources, seen)
+            except Exception:
+                logger.exception("evidence repair failed")
+            if redo:
+                again = settle(redo)
+                if better(again[4], verify):
+                    usage.tools.append(f"repair_ok:{verify.get('status')}>{again[4].get('status')}")
+                    text = redo
+                    clean, bad, cards, follow, verify = again
+                else:
+                    usage.tools.append("repair_kept")
         if bad:
             usage.tools.append("cite_bad:" + "/".join(n for _b, n, _e in bad))
-        if bad or clean != text:
+        if clean != "".join(answer):
             yield _sse({"t": "fix", "text": clean})
         # an article chip only if the answer actually links that article
         sources = [x for x in sources if not str(x.get("url") or "").startswith("/articles/")
@@ -455,20 +575,8 @@ def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=N
         sources = [x for x in sources if _source_cited(x, clean)]
         if sources:
             yield _sse({"t": "sources", "items": sources[:6]})
-        cards, follow, built = [], [], []
-        try:
-            built = ai_cards.build(calls, lang)
-            cards = ai_cards.consistent(built, clean)
-            follow = ai_cards.followups(calls, lang, user_msg)
-        except Exception:
-            logger.exception("AI cards failed")
-        try:
-            verify = verification_status(calls, bad, clean, user_text=user_msg, cards_built=built,
-                                         cards_kept=cards, complete=complete, facts=ai_facts.current(),
-                                         earlier="\n".join(earlier[:4]))
-        except Exception:
-            logger.exception("verification failed")
-            verify = {"status": "not_verified", "label": "Not verified — the checks could not run"}
+        if info is not None:
+            info.update(answer=clean, verify=verify, calls=calls, usage=usage)
         evidence, saved_verify = None, verify
         if verify and verify.get("checks"):
             fails = [k for k, (st, _n) in verify["checks"].items() if st == "fail"]
