@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ meta_title }}{% endblock %}
+{% block meta_desc %}{{ meta_description }}{% endblock %}
+
+{% block schema_extra %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.taxbuddyumair.com/" },
+    { "@type": "ListItem", "position": 2, "name": "Income Tax Guides", "item": "https://www.taxbuddyumair.com/income-tax-guides/" },
+    { "@type": "ListItem", "position": 3, "name": "{{ hub.h1|escapejs }}", "item": "https://www.taxbuddyumair.com{{ request.path }}" }
+  ]
+}
+</script>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.hub-card{background:var(--white,#fff);border:1px solid var(--border,#E2E8F0);border-radius:var(--radius-lg,12px);padding:24px 28px;margin-bottom:22px;color:var(--text-mid,#475569);line-height:1.75;font-size:15px}
+.hub-card h2{font-size:19px;font-weight:700;color:var(--navy,#0A2647);margin:0 0 10px}
+.hub-card p{margin:0 0 12px}
+.hub-tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.hub-tools a{display:block;border:1px solid var(--border,#E2E8F0);border-radius:10px;padding:12px 14px;font-weight:600;color:var(--navy,#0A2647);text-decoration:none}
+.hub-tools a:hover{border-color:var(--green,#0D9E72);color:var(--green,#0D9E72)}
+.hub-list{margin:0;padding-left:18px}
+.hub-list li{margin-bottom:6px}
+.hub-list a{color:var(--green,#0D9E72);font-weight:600;text-decoration:none}
+.hub-ai{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;background:var(--green-light,#E6F7F2);border:1px solid #BCE8D9}
+.hub-ai a{padding:10px 16px;border-radius:10px;background:var(--green,#0D9E72);color:#fff;font-weight:700;text-decoration:none;white-space:nowrap}
+.hub-others{display:flex;flex-wrap:wrap;gap:8px}
+.hub-others a{font-size:13px;font-weight:600;color:var(--navy,#0A2647);background:var(--bg,#F6F9FC);border:1px solid var(--border,#E2E8F0);border-radius:999px;padding:6px 12px;text-decoration:none}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="article-hero">
+  <div class="article-hero-inner">
+    <div class="breadcrumb">
+      <a href="{% url 'index' %}">Home</a><span class="breadcrumb-sep">›</span>
+      <a href="{% url 'income_tax_guides' %}">Income Tax Guides</a><span class="breadcrumb-sep">›</span>
+      <span>{{ hub.h1 }}</span>
+    </div>
+    <h1>{{ hub.h1 }}</h1>
+    <div class="article-meta"><span>Income Tax Ordinance 2001</span><span>Tax Year 2026-27</span></div>
+  </div>
+</div>
+
+<div class="content-grid">
+  <main class="content-main">
+
+    <section class="hub-card">
+      {% for para in hub.intro %}<p>{{ para }}</p>{% endfor %}
+    </section>
+
+    <section class="hub-card" aria-labelledby="hub-tools">
+      <h2 id="hub-tools">Calculators and rates</h2>
+      <nav class="hub-tools" aria-label="Calculators and rates">
+        {% for label, name in hub.tools %}<a href="{% url name %}">{{ label }}</a>{% endfor %}
+      </nav>
+    </section>
+
+    <section class="hub-card" aria-labelledby="hub-articles">
+      <h2 id="hub-articles">Guides on this topic</h2>
+      {% if articles %}
+      <ul class="hub-list">
+        {% for a in articles %}<li><a href="{% url 'BlogDetails' a.slug %}">{{ a.title }}</a></li>{% endfor %}
+      </ul>
+      {% else %}
+      <p>New guides on this topic are on the way. Meanwhile, use the calculators above or ask the AI assistant.</p>
+      {% endif %}
+    </section>
+
+    <section class="hub-card hub-ai">
+      <p style="margin:0;flex:1 1 280px"><strong>Have a question on this topic?</strong> TaxBuddy Umair AI answers from the Income Tax Ordinance 2001 and Sales Tax Act 1990, with section references.</p>
+      <a href="{% url 'ai_tax_assistant' %}?q={{ hub.ai_q|urlencode }}" rel="nofollow">Ask TaxBuddy Umair AI →</a>
+    </section>
+
+    <section class="hub-card" aria-labelledby="hub-more">
+      <h2 id="hub-more">More tax topics</h2>
+      <nav class="hub-others" aria-label="More tax topics">
+        {% for s, name in other_hubs %}<a href="{% url 'topic_hub' s %}">{{ name }}</a>{% endfor %}
+        <a href="{% url 'sales_tax_guides' %}">Sales tax</a>
+      </nav>
+      <p style="margin:14px 0 0;font-size:12.5px;color:var(--text-light,#64748B)">Educational content, not tax or legal advice. TaxBuddy Umair is not affiliated with FBR. <a href="{% url 'editorial_policy' %}">How we check our content</a>.</p>
+    </section>
+
+  </main>
+  <aside class="content-sidebar">
+    {% include 'partials/sidebar.html' %}
+  </aside>
+</div>
+{% endblock %}

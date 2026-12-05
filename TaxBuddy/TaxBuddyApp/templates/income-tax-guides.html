@@ -78,6 +78,20 @@
       </div>
     </div>
 
+    <!-- Topic hubs -->
+    <div style="background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px 24px;margin-bottom:24px;">
+      <h2 style="font-size:18px;font-weight:700;color:var(--navy);margin:0 0 12px;">Tax topics</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <a href="{% url 'topic_hub' 'salary' %}" style="font-size:13px;font-weight:600;color:var(--navy);background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:6px 12px;text-decoration:none;">Salary tax</a>
+        <a href="{% url 'topic_hub' 'business' %}" style="font-size:13px;font-weight:600;color:var(--navy);background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:6px 12px;text-decoration:none;">Business income tax</a>
+        <a href="{% url 'topic_hub' 'property' %}" style="font-size:13px;font-weight:600;color:var(--navy);background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:6px 12px;text-decoration:none;">Property tax</a>
+        <a href="{% url 'topic_hub' 'withholding' %}" style="font-size:13px;font-weight:600;color:var(--navy);background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:6px 12px;text-decoration:none;">Withholding tax</a>
+        <a href="{% url 'topic_hub' 'freelancers-it-exporters' %}" style="font-size:13px;font-weight:600;color:var(--navy);background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:6px 12px;text-decoration:none;">Freelancers &amp; IT exporters</a>
+        <a href="{% url 'topic_hub' 'overseas-pakistanis' %}" style="font-size:13px;font-weight:600;color:var(--navy);background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:6px 12px;text-decoration:none;">Overseas Pakistanis</a>
+        <a href="{% url 'sales_tax_guides' %}" style="font-size:13px;font-weight:600;color:var(--navy);background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:6px 12px;text-decoration:none;">Sales tax</a>
+      </div>
+    </div>
+
     <!-- Static guide cards -->
     <div class="section-header" style="margin-bottom:20px;">
       <div>

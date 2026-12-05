@@ -133,6 +133,7 @@ class LegalSitemap(Sitemap):
         return [
             'privacy_policy',
             'terms_and_conditions',
+            'editorial_policy',
         ]
 
     def location(self, item):
@@ -195,3 +196,17 @@ class CalculatorSitemap(Sitemap):
 #     'legal':       LegalSitemap,
 # }
 # ---------------------------------------------------------------------------
+
+
+class TopicHubSitemap(Sitemap):
+    """Topic hub pages (/tax-guides/<slug>/)."""
+    changefreq = 'weekly'
+    priority = 0.8
+    protocol = 'https'
+
+    def items(self):
+        from .topic_hubs import ORDER
+        return ORDER
+
+    def location(self, item):
+        return reverse('topic_hub', args=[item])

@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ meta_title }}{% endblock %}
+{% block meta_desc %}{{ meta_description }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.ep-card{background:var(--white,#fff);border:1px solid var(--border,#E2E8F0);border-radius:var(--radius-lg,12px);padding:24px 28px;margin-bottom:20px;color:var(--text-mid,#475569);line-height:1.75;font-size:15px}
+.ep-card h2{font-size:19px;font-weight:700;color:var(--navy,#0A2647);margin:0 0 10px}
+.ep-card ul{margin:0;padding-left:20px}
+.ep-card li{margin-bottom:6px}
+.ep-card a{color:var(--green,#0D9E72);font-weight:600}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="article-hero">
+  <div class="article-hero-inner">
+    <div class="breadcrumb">
+      <a href="{% url 'index' %}">Home</a><span class="breadcrumb-sep">›</span><span>Editorial Policy</span>
+    </div>
+    <h1>Editorial policy</h1>
+    <div class="article-meta"><span>How we research, check, update and correct our content</span></div>
+  </div>
+</div>
+
+<div class="content-grid">
+  <main class="content-main">
+
+    <section class="ep-card">
+      <h2>Who we are</h2>
+      <p>TaxBuddy Umair is an independent Pakistan tax education platform run by <a href="{% url 'about_us' %}">Umair Mubeen</a>. It is not affiliated with, endorsed by or speaking for the Federal Board of Revenue (FBR) or any government body. Everything on the site is educational information, not tax, legal or financial advice.</p>
+    </section>
+
+    <section class="ep-card">
+      <h2>Sources we rely on</h2>
+      <ul>
+        <li>The Income Tax Ordinance 2001 and Income Tax Rules 2002, as amended by each Finance Act.</li>
+        <li>The Sales Tax Act 1990 and Sales Tax Rules 2006.</li>
+        <li>FBR SROs, circulars and the withholding tax rate card for the tax year.</li>
+      </ul>
+      <p style="margin-top:10px">Where a guide states a rate, threshold or deadline, it names the section or schedule it comes from so you can check it yourself.</p>
+    </section>
+
+    <section class="ep-card">
+      <h2>How rates and calculators are checked</h2>
+      <ul>
+        <li>Slab tables used by the calculators are compared row by row with the text of the Ordinance. On the salary calculator, if the stored table and the law do not match, the worked examples are hidden instead of showing wrong numbers.</li>
+        <li>Calculators state the tax year they apply to and list what they leave out (for example tax credits or exemptions).</li>
+        <li>Rates are not changed on the site until the change is in force by law.</li>
+      </ul>
+    </section>
+
+    <section class="ep-card">
+      <h2>The AI assistant</h2>
+      <p>TaxBuddy Umair AI answers from the bundled law texts and the FBR rate card. Each answer lists the sections it used and shows a check status, and answers that cannot be supported by the law text are flagged. The AI can still make mistakes; confirm important decisions with FBR or a tax practitioner. Chats are private unless you create a share link.</p>
+    </section>
+
+    <section class="ep-card">
+      <h2>Updates</h2>
+      <p>Tax law in Pakistan changes mainly with the Federal Budget each June and through SROs during the year. Calculators, rate pages and guides affected by a change are updated after the change is enacted, and pages show the tax year they cover.</p>
+    </section>
+
+    <section class="ep-card">
+      <h2>Corrections</h2>
+      <p>If you find an error, please tell us through the <a href="{% url 'contact' %}">contact page</a> with the page address and the section of law you are relying on. Confirmed errors are corrected on the page.</p>
+    </section>
+
+    <section class="ep-card">
+      <h2>Advertising and services</h2>
+      <p>The site shows Google AdSense advertising and offers paid tax services on the <a href="{% url 'online_services' %}">Services</a> page. Neither affects what our guides, calculators or the AI assistant say.</p>
+    </section>
+
+  </main>
+  <aside class="content-sidebar">
+    {% include 'partials/sidebar.html' %}
+  </aside>
+</div>
+{% endblock %}

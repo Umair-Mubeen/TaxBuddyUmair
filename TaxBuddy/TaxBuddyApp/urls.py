@@ -6,7 +6,7 @@ from django.views.generic import TemplateView
 from . import llms_views          # upar imports mein
 from django.views.generic import RedirectView
 from .sitemaps import (
-    HomeSitemap, StaticSitemap, LegalSitemap, CalculatorSitemap,
+    HomeSitemap, StaticSitemap, LegalSitemap, CalculatorSitemap, TopicHubSitemap,
     BlogSitemap, BlogCategorySitemap, GlossarySitemap, SROSitemap,
 )
 from . import views
@@ -24,6 +24,7 @@ sitemaps = {
     'sros':        SROSitemap,
     'glossary':    GlossarySitemap,
     'legal':       LegalSitemap,
+    'topics':      TopicHubSitemap,
 }
 
 urlpatterns = [
@@ -50,6 +51,8 @@ urlpatterns = [
     # ── GUIDES & RATES ────────────────────────────────────────
     path('income-tax-guides/', views.income_tax_guides, name='income_tax_guides'),
     path('sales-tax-guides/', views.sales_tax_guides, name='sales_tax_guides'),
+    path('tax-guides/<slug:slug>/', views.topic_hub, name='topic_hub'),
+    path('editorial-policy/', views.editorial_policy, name='editorial_policy'),
     path('income-tax-rates/', views.income_tax_rates, name='income_tax_rates'),
     path('withholding-tax-rates/', views.withholding_tax_rates, name='withholding_tax_rates'),
 

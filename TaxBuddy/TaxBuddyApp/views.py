@@ -561,6 +561,33 @@ def income_tax_rates(request):
         "history": history,
     })
 
+# ── Topic hubs + editorial policy (Batch 7) ───────────────────────────────────
+def topic_hub(request, slug):
+    """/tax-guides/<slug>/ — one hub per topic cluster (see topic_hubs.py)."""
+    from . import topic_hubs
+    hub = topic_hubs.HUBS.get(slug)
+    if not hub:
+        raise Http404("Unknown topic")
+    match = Q()
+    for word in hub["keywords"]:
+        match |= Q(title__icontains=word)
+    articles = (Blog.objects.filter(status='published', is_deleted=False)
+                .filter(match).order_by('-id').only('title', 'slug')[:30])
+    others = [(s, topic_hubs.HUBS[s]["h1"]) for s in topic_hubs.ORDER if s != slug]
+    return render(request, "partials/topic_hub.html", {
+        "hub": hub, "slug": slug, "articles": articles, "other_hubs": others,
+        "meta_title": f"{hub['title']} | TaxBuddy Umair",
+        "meta_description": hub["description"],
+    })
+
+
+def editorial_policy(request):
+    return render(request, "partials/editorial_policy.html", {
+        "meta_title": "Editorial Policy — How TaxBuddy Umair Checks Tax Content",
+        "meta_description": "How TaxBuddy Umair researches, verifies, updates and corrects its Pakistan tax "
+                            "guides, calculators and AI assistant answers.",
+    })
+
 def online_services(request):
     try:
         return render(request, "partials/online_services.html")
