@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}TaxBuddy Umair AI — Free Pakistan Tax Chat Assistant 2026-27{% endblock %}
+{% block title %}AI Tax Assistant Pakistan 2026-27 — Free Tax Chat | TaxBuddy Umair AI{% endblock %}
+{% block schema_extra %}{% include 'partials/schema_calculator.html' with calc_name='TaxBuddy Umair AI — Pakistan Tax Assistant' calc_url='/ai-chat/' %}{% endblock %}
 {% block meta_desc %}Free AI tax assistant for Pakistan. Ask about income tax, sales tax, withholding tax, filer status and FBR filing. Answers come from the Income Tax Ordinance 2001, Sales Tax Act 1990 and the FBR rate card.{% endblock %}
 
 {# Full-screen app: no site header, footer or ads on this page #}
@@ -71,6 +72,13 @@ body{background:var(--ta-bg)}
 .ta-hello h1{font-size:26px;font-weight:800;margin:0 0 8px;letter-spacing:-.01em;color:var(--ta-text)}
 .ta-hello p{color:var(--ta-mid);font-size:14.5px;margin:0 auto;max-width:520px;line-height:1.6}
 .ta-sugs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:26px}
+.ta-about{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px;text-align:left}
+.ta-about section{border:1px solid var(--ta-line);border-radius:12px;padding:14px 16px}
+.ta-about h2{font-size:14px;font-weight:700;margin:0 0 6px;color:var(--ta-text)}
+.ta-about p,.ta-about li{font-size:13px;line-height:1.6;color:var(--ta-mid);margin:0}
+.ta-about ul{margin:0;padding-left:18px}
+.ta-about a{color:var(--ta-green);text-decoration:none}
+@media(max-width:640px){.ta-about{grid-template-columns:1fr}}
 .ta-sug{text-align:left;border:1px solid var(--ta-line);background:var(--ta-bg);border-radius:12px;padding:12px 14px;cursor:pointer;color:var(--ta-text);font-size:13.5px;line-height:1.45;transition:border-color .15s,box-shadow .15s}
 .ta-sug:hover{border-color:var(--ta-green);box-shadow:var(--ta-shadow)}
 .ta-sug b{display:block;font-size:12px;color:var(--ta-green);margin-bottom:3px;font-weight:700}
@@ -301,7 +309,43 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
     </div>
 
     <div class="ta-scroll" id="taScroll">
-      <div class="ta-col" id="taCol"></div>
+      <div class="ta-col" id="taCol">
+        {# Server-rendered start screen: readable without JavaScript and by search engines. #}
+        <div class="ta-hello">
+          <div class="ta-logo">T</div>
+          <h1>Pakistan tax AI assistant</h1>
+          <p>Pakistan tax ka koi bhi sawal poochein — income tax, sales tax, withholding tax, ATL ya FBR filing. Jawab ITO 2001, STA 1990 aur FBR rate card se, section ke reference ke saath.</p>
+          <div class="ta-sugs">
+            <button type="button" class="ta-sug" data-q="Meri salary 2 lakh mahana hai, 2026-27 mein kitna tax banega?"><b>Salary tax</b>Meri salary 2 lakh mahana hai, 2026-27 mein kitna tax banega?</button>
+            <button type="button" class="ta-sug" data-q="Filer 1 crore ka plot khareede to 236K advance tax kitna hoga?"><b>Property</b>Filer 1 crore ka plot khareede to 236K advance tax kitna hoga?</button>
+            <button type="button" class="ta-sug" data-q="Section 182A ka ATL surcharge kya hai aur kitna hai?"><b>Law</b>Section 182A ka ATL surcharge kya hai aur kitna hai?</button>
+            <button type="button" class="ta-sug" data-q="Sales tax return late file karne ki penalty kya hai?"><b>Sales tax</b>Sales tax return late file karne ki penalty kya hai?</button>
+          </div>
+          <div class="ta-about">
+            <section>
+              <h2>What you can ask</h2>
+              <p>Salary, business and property income tax, withholding tax on 80+ transactions, filer and ATL status, sales tax returns and penalties, and FBR IRIS filing. Ask in English, Roman Urdu or Urdu.</p>
+            </section>
+            <section>
+              <h2>Where answers come from</h2>
+              <p>The Income Tax Ordinance 2001, Income Tax Rules 2002, Sales Tax Act 1990, Sales Tax Rules 2006 and the FBR withholding rate card for 2026-27. Each answer lists the sections it used and shows a check status.</p>
+            </section>
+            <section>
+              <h2>Calculators and guides</h2>
+              <ul>
+                <li><a href="{% url 'SalaryCalculator' %}">Salary tax calculator</a> · <a href="{% url 'Withholding_Tax_Card' %}">WHT calculator</a></li>
+                <li><a href="{% url 'PropertyCalculator' %}">Property tax</a> · <a href="{% url 'freelancer_calculator' %}">Freelancer &amp; IT export</a></li>
+                <li><a href="{% url 'withholding_tax_rates' %}">Withholding tax rates</a> · <a href="{% url 'atl_check' %}">ATL check</a></li>
+                <li><a href="{% url 'income_tax_guides' %}">Income tax guides</a> · <a href="{% url 'glossary_list' %}">Tax glossary</a> · <a href="{% url 'sro_list' %}">SRO tracker</a></li>
+              </ul>
+            </section>
+            <section>
+              <h2>Privacy</h2>
+              <p>Your chats are saved for this browser only and stay private. A chat becomes visible only if you create a share link; shared links are read-only, hide CNIC and NTN numbers, are kept out of Google and can be switched off any time. Do not type passwords or bank details.</p>
+            </section>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="ta-foot">
@@ -356,6 +400,7 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
   var ta=$('ta'), list=$('taList'), col=$('taCol'), scroll=$('taScroll'), search=$('taSearch'),
       input=$('taInput'), send=$('taSend'), form=$('taForm'), titleEl=$('taTitle'),
       shareBtn=$('taShareBtn'), modal=$('taModal'), shareUrl=$('taShareUrl');
+  var HELLO = col.innerHTML;   // server-rendered start screen (same for every new chat)
   var chats = [], cur = null, busy = false, ctrl = null, query = '';
 
   function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
@@ -517,12 +562,8 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
 
   /* ── conversation view ── */
   function hello(){
-    var h='<div class="ta-hello"><div class="ta-logo">T</div><h1>Pakistan tax ka koi bhi sawal poochein</h1>'+
-      '<p>Income tax, sales tax, withholding tax, ATL ya FBR filing — jawab ITO 2001, STA 1990 aur FBR rate card se, section ke reference ke saath.</p>'+
-      '<div class="ta-sugs">';
-    SUGS.forEach(function(s,i){ h+='<button type="button" class="ta-sug" data-i="'+i+'"><b>'+esc(s[0])+'</b>'+esc(s[1])+'</button>'; });
-    col.innerHTML=h+'</div></div>';
-    col.querySelectorAll('.ta-sug').forEach(function(b){ b.addEventListener('click', function(){ ask(SUGS[+b.dataset.i][1]); }); });
+    col.innerHTML=HELLO;
+    col.querySelectorAll('.ta-sug').forEach(function(b){ b.addEventListener('click', function(){ ask(b.dataset.q); }); });
   }
   function userRow(text){
     var r=document.createElement('div'); r.className='ta-msg user';

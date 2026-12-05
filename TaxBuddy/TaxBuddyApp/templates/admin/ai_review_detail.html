@@ -18,7 +18,7 @@
 <div class="aud">
   <p><a href="{% url 'admin:ai_review' %}">← Review queue</a> ·
      {% url 'admin:TaxBuddyApp_aimessage_change' d.message.id as msg_url %}{% if msg_url %}<a href="{{ msg_url }}">Message in admin</a>{% else %}Message in admin{% endif %} ·
-     <a href="{% url 'admin:TaxBuddyApp_aiconversation_change' d.message.conversation_id %}">Chat</a> ·
+     {% url 'admin:TaxBuddyApp_aiconversation_change' d.message.conversation_id as chat_url %}{% if chat_url %}<a href="{{ chat_url }}">Chat</a>{% else %}Chat{% endif %} ·
      {{ d.message.created|date:"j M Y H:i" }}</p>
 
   <h2>Verification decision</h2>

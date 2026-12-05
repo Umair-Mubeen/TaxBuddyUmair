@@ -437,6 +437,16 @@
       {{ blog.content|safe }}
     </article>
 
+    <!-- Ask the AI about this article (contextual link to the AI assistant) -->
+    {% with ai_q="Explain in simple words: "|add:blog.title %}
+    <aside class="ask-ai" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:24px 0;padding:16px 18px;background:var(--green-light,#E6F7F2);border:1px solid #BCE8D9;border-radius:12px;">
+      <p style="margin:0;font-size:14px;line-height:1.6;color:var(--text,#0F172A);flex:1 1 280px;">
+        <strong>Is article ke baare mein sawal hai?</strong> TaxBuddy Umair AI answers from the Income Tax Ordinance 2001 and Sales Tax Act 1990, with section references.
+      </p>
+      <a href="{% url 'ai_tax_assistant' %}?q={{ ai_q|urlencode }}" rel="nofollow" class="ask-ai-link" style="display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:10px;background:var(--green,#0D9E72);color:#fff;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap;">Ask TaxBuddy Umair AI →</a>
+    </aside>
+    {% endwith %}
+
     <!-- After-article ad -->
     {% include 'partials/ad_unit.html' with slot='9024554259' min_height='280px' %}
 

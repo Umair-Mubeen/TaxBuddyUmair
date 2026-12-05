@@ -54,7 +54,7 @@
       <td style="white-space:nowrap">
         <a href="{% url 'admin:ai_review_detail' x.id %}"><b>Audit #{{ x.id }}</b></a><br>
         {% url 'admin:TaxBuddyApp_aimessage_change' x.id as msg_url %}{% if msg_url %}<a href="{{ msg_url }}">Message</a>{% else %}Message{% endif %}<br>
-        <a href="{% url 'admin:TaxBuddyApp_aiconversation_change' x.conversation_id %}">Chat</a>
+        {% url 'admin:TaxBuddyApp_aiconversation_change' x.conversation_id as chat_url %}{% if chat_url %}<a href="{{ chat_url }}">Chat</a>{% else %}Chat{% endif %}
       </td>
     </tr>
     {% endfor %}
