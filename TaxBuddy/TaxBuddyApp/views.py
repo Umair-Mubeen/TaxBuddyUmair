@@ -689,6 +689,67 @@ def BusinessCalculator(request):
     return render(request, 'partials/business_slab.html', context)
 
 
+# ── Salary page: example table + slab check (Batch 3) ─────────────────────────
+SALARY_EXAMPLE_MONTHLY = [50_000, 75_000, 100_000, 150_000, 200_000, 250_000,
+                          300_000, 400_000, 500_000, 700_000, 1_000_000]
+
+
+def _salary_slabs_verified(year):
+    """True when the database salary slabs for `year` match tax_rates_verified
+    (the same check as `manage.py ai_selfcheck`)."""
+    try:
+        from .management.commands.ai_selfcheck import compare
+        rows = [(float(s.income_min), float(s.income_max) if s.income_max is not None else None,
+                 float(s.rate), float(s.base_income), float(s.base_tax))
+                for s in TaxBracket.objects.filter(year=year).order_by("income_min")]
+        if not rows:
+            return False
+        diff, _ = compare("salary", year, rows)
+        return diff == []
+    except Exception:
+        return False
+
+
+def _salary_examples(years):
+    """Take-home examples computed by FetchResult/calculate_tax — the same engine
+    as the calculator. Shown only when the database slabs match the verified table."""
+    if not years or not _salary_slabs_verified(years[0]):
+        return {}
+    try:
+        return _salary_example_rows(years)
+    except Exception:          # never break the calculator page because of the examples
+        return {}
+
+
+def _salary_example_rows(years):
+    cur = years[0]
+    prev = years[1] if len(years) > 1 else None
+    rows = []
+    for monthly in SALARY_EXAMPLE_MONTHLY:
+        annual = monthly * 12
+        r = FetchResult(cur, prev or cur, 'Salary Individual', annual)
+        a, b = r['tax_year_1_result'], r['tax_year_2_result']
+        tax_year = a['total_tax_with_surcharge']
+        rows.append({
+            'monthly': monthly,
+            'annual': annual,
+            'tax_month': a['per_month'],
+            'tax_year': tax_year,
+            'net_month': round((annual - tax_year) / 12),
+            'net_year': annual - tax_year,
+            'change_month': (a['per_month'] - b['per_month']) if prev else None,
+            'change_abs': abs(a['per_month'] - b['per_month']) if prev else None,
+        })
+    return {'examples': rows, 'examples_year': cur, 'examples_prev': prev}
+
+
+def _salary_related_articles(limit=6):
+    """Published articles about salary tax, newest first (internal links)."""
+    return list(Blog.objects.filter(status='published', is_deleted=False)
+                .filter(Q(title__icontains='salary') | Q(tag__icontains='salary'))
+                .order_by('-id').only('title', 'slug')[:limit])
+
+
 def SalaryCalculator(request):
     content = {
         "title": "Salary Income Tax Calculator – Pakistan",
@@ -720,12 +781,13 @@ def SalaryCalculator(request):
     }
 
     years = list(TaxBracket.objects.values_list("year", flat=True).distinct().order_by("-year"))
-    print(years)
     context = {'content': content, 'title': 'Salary Individual', 'url': '/SalaryCalculator', 'years': years}
+    context.update(_salary_examples(years))
+    context['slabs_verified'] = bool(context.get('examples'))
+    context['related_articles'] = _salary_related_articles()
 
     if request.method == 'POST':
         income_amount, error = validate_income(request.POST)
-        print('income_amount', income_amount)
         if error:
             messages.error(request, error)
             return render(request, 'partials/salary_slab.html', context)
@@ -744,6 +806,10 @@ def SalaryCalculator(request):
         try:
             result_context = FetchResult(tax_year_1, tax_year_2, 'Salary Individual', yearly_income, vps)
             context.update(result_context)
+            # take-home from the final monthly tax shown on the page (after any credit)
+            month_tax = result_context['tax_year_1_result'].get('per_month') or 0
+            context['take_home_year'] = yearly_income - month_tax * 12
+            context['take_home_month'] = round(yearly_income / 12 - month_tax)
             context['income_type'] = income_type
         except Exception as e:
             messages.error(request, "Could not calculate tax. Please check your inputs.")
@@ -2027,7 +2093,9 @@ def wht_rates_api(request):
 
 
 def SalaryCalculator2027(request):
-    return render(request, 'salary-tax-calculator-2026-27.html')
+    """Merged into /SalaryCalculator/ (examples, 2025-26 comparison, FAQ).
+    Permanent redirect keeps any links and rankings pointing at one page."""
+    return redirect('SalaryCalculator', permanent=True)
 
 
 def refund_analyzer(request):

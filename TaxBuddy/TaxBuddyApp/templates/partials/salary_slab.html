@@ -2,8 +2,8 @@
 {% load static %}
 {% load humanize %}
 
-{% block title %}Salary Income Tax Calculator Pakistan 2026-27 | TaxBuddy Umair{% endblock %}
-{% block meta_desc %}Free salary & income tax calculator Pakistan for 2026-27. Calculate monthly and yearly salary tax on FBR-notified slabs and compare tax across tax years.{% endblock %}
+{% block title %}Salary Tax Calculator 2026-27 Pakistan: Monthly Tax & Take-Home Pay | TaxBuddy Umair{% endblock %}
+{% block meta_desc %}Free salary tax calculator for Pakistan 2026-27 on the Finance Act 2026 slabs. See monthly and annual tax, take-home pay and the change from 2025-26 for any salary.{% endblock %}
 {% block schema_extra %}{% include 'partials/schema_calculator.html' with calc_name='Salary Income Tax Calculator Pakistan 2026-27' calc_url='/SalaryCalculator/' %}{% endblock %}
 
 {% block extra_css %}
@@ -530,6 +530,11 @@
           </div>
 
 
+          {% if take_home_month %}
+          <div style="margin-top:14px;background:#E6F7F2;border:1px solid #BCE8D9;border-radius:10px;padding:12px 16px;font-size:14px;color:#0A2647">
+            💰 Take-home ({{ tax_year_1 }}): <strong>Rs. {{ take_home_month|floatformat:0|intcomma }} a month</strong> · Rs. {{ take_home_year|floatformat:0|intcomma }} a year
+          </div>
+          {% endif %}
           <div class="calc-cta" style="margin-top:14px">
             <div class="calc-cta-text">Want us to file this return? <strong>Starting PKR 3,000</strong></div>
             <a href="https://wa.me/923332482742" class="btn-wa-sm" target="_blank" rel="noopener">💬 WhatsApp to File</a>
@@ -597,11 +602,42 @@
 
 
 
+{% if examples %}
+<!-- ── TAKE-HOME EXAMPLES (computed by the calculator engine) ── -->
+    <section style="background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px 28px;margin-top:24px;">
+      <h2 style="font-size:21px;font-weight:700;color:var(--navy);margin:0 0 6px;">Salary tax and take-home pay {{ examples_year }} — examples</h2>
+      <p style="font-size:13px;color:var(--text-light);margin:0 0 14px;">Tap a salary to load it into the calculator.</p>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:14px;min-width:560px;">
+          <thead><tr style="background:var(--navy);color:#fff;">
+            <th style="text-align:left;padding:10px 12px;">Monthly salary</th>
+            <th style="text-align:right;padding:10px 12px;">Tax / month</th>
+            <th style="text-align:right;padding:10px 12px;">Take-home / month</th>
+            <th style="text-align:right;padding:10px 12px;">Tax / year</th>
+            <th style="text-align:right;padding:10px 12px;">Take-home / year</th>
+            {% if examples_prev %}<th style="text-align:right;padding:10px 12px;">vs {{ examples_prev }} (per month)</th>{% endif %}
+          </tr></thead>
+          <tbody>
+          {% for r in examples %}<tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:10px 12px;"><a href="#calc-form" class="ex-use" data-amount="{{ r.monthly }}" style="color:var(--green);font-weight:600;">Rs. {{ r.monthly|intcomma }}</a></td>
+            <td style="padding:10px 12px;text-align:right;">Rs. {{ r.tax_month|intcomma }}</td>
+            <td style="padding:10px 12px;text-align:right;font-weight:700;color:var(--navy);">Rs. {{ r.net_month|intcomma }}</td>
+            <td style="padding:10px 12px;text-align:right;">Rs. {{ r.tax_year|intcomma }}</td>
+            <td style="padding:10px 12px;text-align:right;">Rs. {{ r.net_year|intcomma }}</td>
+            {% if examples_prev %}<td style="padding:10px 12px;text-align:right;">{% if r.change_month < 0 %}Rs {{ r.change_abs|intcomma }} less{% elif r.change_month > 0 %}Rs {{ r.change_abs|intcomma }} more{% else %}No change{% endif %}</td>{% endif %}
+          </tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:12px;color:var(--text-light);margin:12px 0 0;">Computed with the same engine as the calculator above, on gross taxable salary for Tax Year {{ examples_year }}. Tax credits (e.g. VPS, s.63), exempt allowances and other income are not included.</p>
+    </section>
+{% endif %}
+
 <!-- ── EDITORIAL CONTENT (SEO + value) ── -->
     <article style="background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);padding:28px;margin-top:24px;line-height:1.75;color:var(--text-mid);font-size:15px;">
       <h2 style="font-size:21px;font-weight:700;color:var(--navy);margin:0 0 12px;">How Salary Income Tax Is Calculated in Pakistan (2026–27)</h2>
       <p style="margin:0 0 16px;">
-        Salaried individuals in Pakistan are taxed on a <strong>progressive slab system</strong> under the Income Tax Ordinance, 2001. Your annual taxable salary falls into one of six brackets notified by FBR for tax year 2026–2027, and each bracket applies a fixed base tax plus a percentage on the amount exceeding the slab's lower limit. This calculator applies those exact slabs so you can see your monthly and yearly liability instantly — and compare two tax years side by side to understand how Finance Act changes affect your take-home pay.
+        Salaried individuals in Pakistan are taxed on a <strong>progressive slab system</strong> under the Income Tax Ordinance, 2001. Your annual taxable salary falls into one of eight slabs notified for tax year 2026–2027, and each bracket applies a fixed base tax plus a percentage on the amount exceeding the slab's lower limit. This calculator applies those exact slabs so you can see your monthly and yearly liability instantly — and compare two tax years side by side to understand how Finance Act changes affect your take-home pay.
       </p>
       <h3 style="font-size:17px;font-weight:700;color:var(--navy);margin:20px 0 10px;">Salary Tax Slabs — Tax Year 2026–27</h3>
       <div style="overflow-x:auto;margin-bottom:16px;">
@@ -621,18 +657,45 @@
       </div>
       <h3 style="font-size:17px;font-weight:700;color:var(--navy);margin:20px 0 10px;">Worked Example</h3>
       <p style="margin:0 0 16px;">
-     Suppose your monthly salary is <strong>Rs. 200,000</strong>, so your annual salary is Rs. 2,400,000. This falls in the third slab (2,200,001 – 3,200,000). Your tax = Rs. 116,000 base + 20% of (2,400,000 − 2,200,000) = Rs. 116,000 + Rs. 40,000 = <strong>Rs. 156,000 per year</strong>, or about <strong>Rs. 13,000 per month</strong>. The calculator applies your exact figures and compares two tax years side by side.
+     Suppose your monthly salary is <strong>Rs. 200,000</strong>, so your annual salary is Rs. 2,400,000. This falls in the fourth slab (2,200,001 – 3,200,000). Your tax = Rs. 116,000 base + 20% of (2,400,000 − 2,200,000) = Rs. 116,000 + Rs. 40,000 = <strong>Rs. 156,000 per year</strong>, or about <strong>Rs. 13,000 per month</strong>. The calculator applies your exact figures and compares two tax years side by side.
       </p>
       <h3 style="font-size:17px;font-weight:700;color:var(--navy);margin:20px 0 10px;">Frequently Asked Questions</h3>
       <p style="margin:0 0 10px;"><strong>Is my whole salary taxed at one rate?</strong><br>
         No. Only the income above each slab's threshold is taxed at that slab's rate, plus the fixed base tax for that bracket. This is why the effective rate is always lower than the headline slab rate.</p>
       <p style="margin:0 0 10px;"><strong>Does this include allowances and bonuses?</strong><br>
         Taxable salary includes basic pay plus most allowances, bonuses, and perquisites. Enter your gross salary before deductions for the most accurate estimate.</p>
+      <p style="margin:0 0 10px;"><strong>What is the tax-free salary limit for 2026-27?</strong><br>
+        Annual taxable salary up to Rs. 600,000 (Rs. 50,000 a month) is taxed at 0%. Income above that is taxed progressively, from 1% up to 35% above Rs. 7,000,000 a year.</p>
+      <p style="margin:0 0 10px;"><strong>What changed from 2025-26?</strong><br>
+        Up to Rs. 2,200,000 a year the slabs are the same. Above that, the Finance Act 2026 lowered the rates (20%, 25%, 29% and 32% bands before the 35% top rate above Rs. 7,000,000), so salaried people earning more than about Rs. 183,000 a month pay less tax in 2026-27. The examples table above shows the difference at each salary.</p>
       <p style="margin:0 0 10px;"><strong>Does the calculator include the VPS pension tax credit?</strong><br>
         Yes — enter your annual contribution to an approved Voluntary Pension System (VPS) fund. Under Section 63 the tax credit is (tax ÷ taxable income) × the lower of your contribution or 20% of taxable income. For example, on a Rs 2,400,000 salary (tax Rs 156,000 for 2026-27) a Rs 300,000 VPS contribution gives a credit of about Rs 19,500.</p>
       <p style="margin:0;"><strong>Is the result final?</strong><br>
         It's an estimate. Your final liability depends on tax credits, withholding already deducted, and any exemptions. Always confirm on the <a href="https://iris.fbr.gov.pk" target="_blank" rel="noopener" style="color:var(--green);font-weight:600;">FBR IRIS portal</a> or with a tax professional.</p>
     </article>
+
+    <!-- ── LEGAL BASIS ── -->
+    <section style="background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px 28px;margin-top:24px;line-height:1.7;color:var(--text-mid);font-size:14.5px;">
+      <h2 style="font-size:19px;font-weight:700;color:var(--navy);margin:0 0 10px;">Legal basis</h2>
+      <ul style="margin:0 0 12px 18px;">
+        <li>Income Tax Ordinance, 2001 — First Schedule, Part I, Division I, clause (2): rates for individuals whose salary exceeds 75% of taxable income (table as substituted by the Finance Act, 2026).</li>
+        <li>Section 4AB — surcharge; not applicable to salary income from Tax Year 2027 (Finance Act, 2026).</li>
+        <li>Section 12 — what counts as salary; Section 63 — VPS pension tax credit.</li>
+      </ul>
+      {% if slabs_verified %}<p style="margin:0 0 8px;font-size:13px;">✅ The {{ examples_year }} slab table used on this page matches the Ordinance text as amended up to 30 June 2026 (automatic row-by-row check).</p>{% endif %}
+      <p style="margin:0;font-size:13px;">Rate history and sources: <a href="{% url 'salary_rate_history' %}" style="color:var(--green);font-weight:600;">salary tax slabs by year</a> · <a href="{% url 'income_tax_rates' %}" style="color:var(--green);font-weight:600;">income tax rates</a> · <a href="https://www.fbr.gov.pk" target="_blank" rel="noopener" style="color:var(--green);font-weight:600;">FBR</a></p>
+    </section>
+
+    {% if related_articles %}
+    <!-- ── SALARY TAX GUIDES (internal links) ── -->
+    <section style="background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px 28px;margin-top:24px;">
+      <h2 style="font-size:19px;font-weight:700;color:var(--navy);margin:0 0 12px;">Salary tax guides</h2>
+      <ul style="margin:0 0 0 18px;line-height:1.9;">
+        {% for b in related_articles %}<li><a href="{% url 'BlogDetails' b.slug %}" style="color:var(--green);font-weight:600;">{{ b.title }}</a></li>{% endfor %}
+        <li><a href="{% url 'ai_tax_assistant' %}" style="color:var(--green);font-weight:600;">Ask the AI tax assistant</a></li>
+      </ul>
+    </section>
+    {% endif %}
 
     {% if tax_year_1_result and tax_year_2_result %}
     <!-- High-intent ad: renders only after a calculation -->
@@ -650,5 +713,17 @@
 
 {% block extra_js %}
 <script src="{% static 'js/calculators.js' %}"></script>
+<script>
+document.querySelectorAll('.ex-use').forEach(function (a) {
+  a.addEventListener('click', function (e) {
+    e.preventDefault();
+    var m = document.getElementById('tog-monthly'), inp = document.getElementById('income_amount');
+    if (m) m.checked = true;
+    if (inp) { inp.value = a.dataset.amount; inp.dispatchEvent(new Event('input', {bubbles: true})); }
+    var f = document.getElementById('calc-form');
+    if (f) f.scrollIntoView({behavior: 'smooth', block: 'start'});
+  });
+});
+</script>
 
 {% endblock %}
