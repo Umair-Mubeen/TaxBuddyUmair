@@ -2,6 +2,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9107458294991357"
      crossorigin="anonymous"></script>
@@ -13,7 +15,22 @@
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
 
-  gtag('config', 'G-V2T7QFW14J');
+  // Privacy: never send shared-chat tokens or query strings (search terms, AI questions) to GA.
+  // Only utm_* and gclid are kept for campaign attribution.
+  window.tbCleanUrl = function (u) {
+    try {
+      var x = new URL(u || location.href), keep = new URLSearchParams();
+      x.searchParams.forEach(function (v, k) { if (/^utm_|^gclid$/.test(k)) keep.set(k, v); });
+      x.pathname = x.pathname.replace(/^\/ai-chat\/s\/[^/]+/, '/ai-chat/s/_');
+      x.search = keep.toString() ? '?' + keep.toString() : '';
+      x.hash = '';
+      return x.toString();
+    } catch (e) { return location.origin + '/'; }
+  };
+  gtag('config', 'G-V2T7QFW14J', {
+    page_location: window.tbCleanUrl(),
+    page_referrer: document.referrer ? window.tbCleanUrl(document.referrer) : ''
+  });
 </script>
 
   <link rel="icon" href="{% static 'favicon/favicon.ico' %}" sizes="any">
@@ -23,9 +40,6 @@
 <link rel="apple-touch-icon" sizes="180x180" href="{% static 'favicon/apple-touch-icon.png' %}">
 <link rel="manifest" href="{% static 'favicon/site.webmanifest' %}">
 
-
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <!-- SEO Meta -->
   <title>{% block title %}{{ meta_title|default:"TaxBuddy Umair | Pakistan Tax Education Platform" }}{% endblock %}</title>
@@ -40,14 +54,14 @@
   <meta property="og:description" content="{% block og_desc %}{{ meta_description|default:"Pakistan's free tax education platform. Free income tax & sales tax guides, calculators & MCQs by TaxBuddy Umair." }}{% endblock %}">
   <meta property="og:type"        content="{% block og_type %}website{% endblock %}">
   <meta property="og:url"         content="https://www.taxbuddyumair.com{{ request.path }}">
-  <meta property="og:image"       content="{% block og_image %}{% static 'images/og-image.png' %}{% endblock %}">
+  <meta property="og:image"       content="{% block og_image %}https://www.taxbuddyumair.com{% static 'images/og-image.png' %}{% endblock %}">
   <meta property="og:site_name"   content="TaxBuddy Umair">
 
   <!-- Twitter Card -->
   <meta name="twitter:card"        content="summary_large_image">
   <meta name="twitter:title"       content="{% block tw_title %}{{ meta_title|default:'TaxBuddy Umair | Pakistan Tax Education Platform' }}{% endblock %}">
   <meta name="twitter:description" content="{% block tw_desc %}{{ meta_description|default:"Pakistan's free tax education platform. Free income tax & sales tax guides explained simply by TaxBuddy Umair." }}{% endblock %}">
-  <meta name="twitter:image"       content="{% block tw_image %}{% static 'images/og-image.png' %}{% endblock %}">
+  <meta name="twitter:image"       content="{% block tw_image %}https://www.taxbuddyumair.com{% static 'images/og-image.png' %}{% endblock %}">
 
   <!-- Schema.org: Website -->
   <script type="application/ld+json">
@@ -350,6 +364,7 @@ body.tb-no-scroll{overflow:hidden;position:fixed;width:100%}
 
   <!-- ── SCRIPTS ─────────────────────────────────────────── -->
   <script src="{% static 'dist/js/main.js' %}" defer></script>
+  <script src="{% static 'dist/js/tb-analytics.js' %}" defer></script>
   {% block extra_js %}{% endblock %}
 
 <script>

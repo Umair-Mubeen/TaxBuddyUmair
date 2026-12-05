@@ -6,10 +6,10 @@
 {% block og_title %}{{ blog.meta_title|default:blog.title }}{% endblock %}
 {% block og_desc %}{{ blog.meta_description|default:blog.title }}{% endblock %}
 {% block og_type %}article{% endblock %}
-{% block og_image %}{% if blog.featured_image %}{{ blog.featured_image.url }}{% else %}{% static 'images/og-image.png' %}{% endif %}{% endblock %}
+{% block og_image %}https://www.taxbuddyumair.com{% if blog.featured_image %}{{ blog.featured_image.url }}{% else %}{% static 'images/og-image.png' %}{% endif %}{% endblock %}
 {% block tw_title %}{{ blog.meta_title|default:blog.title }}{% endblock %}
 {% block tw_desc %}{{ blog.meta_description|default:blog.title }}{% endblock %}
-{% block tw_image %}{% if blog.featured_image %}{{ blog.featured_image.url }}{% else %}{% static 'images/og-image.png' %}{% endif %}{% endblock %}
+{% block tw_image %}https://www.taxbuddyumair.com{% if blog.featured_image %}{{ blog.featured_image.url }}{% else %}{% static 'images/og-image.png' %}{% endif %}{% endblock %}
 {% block schema_extra %}{% include 'partials/schema_blog.html' with blog=blog %}{% endblock %}
 {% block content_bottom_ad %}{% endblock %}
 

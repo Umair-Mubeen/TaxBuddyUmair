@@ -154,12 +154,12 @@ document.addEventListener('DOMContentLoaded', () => {
       if (typeof gtag !== 'undefined') {
         gtag('event', 'whatsapp_click', {
           event_category: 'contact',
-          event_label: window.location.pathname,
+          event_label: (window.tbCleanUrl ? new URL(window.tbCleanUrl()).pathname : window.location.pathname),
         });
       }
       // Track in GA Universal if available
       if (typeof ga !== 'undefined') {
-        ga('send', 'event', 'Contact', 'WhatsApp Click', window.location.pathname);
+        ga('send', 'event', 'Contact', 'WhatsApp Click', (window.tbCleanUrl ? new URL(window.tbCleanUrl()).pathname : window.location.pathname));
       }
     });
   });
