@@ -109,7 +109,7 @@
           <td>
             <div class="action-btns">
               <a href="{% url 'edit_wht_rate' rate.pk %}" class="btn-edit">Edit</a>
-              <a href="{% url 'delete_wht_rate' rate.pk %}" class="btn-del" onclick="return confirm('Delete this rate?')">Delete</a>
+              <form method="post" action="{% url 'delete_wht_rate' rate.pk %}" style="display:inline;margin:0" onsubmit="return confirm('Delete this rate?')">{% csrf_token %}<button type="submit" class="btn-del" style="cursor:pointer;font-family:inherit;line-height:inherit">Delete</button></form>
             </div>
           </td>
         </tr>

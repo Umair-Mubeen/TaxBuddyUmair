@@ -29,7 +29,7 @@
           <td>{% if guide.is_active %}<span class="badge-pub">Active</span>{% else %}<span class="badge-draft">Inactive</span>{% endif %}</td>
           <td><div style="display:flex;gap:6px">
             <a href="{% url 'edit_guide' pk=guide.pk %}" style="padding:5px 10px;background:var(--gold-light);border:1px solid var(--gold);border-radius:6px;font-size:12px;color:#7a4a10;text-decoration:none">Edit</a>
-            <a href="{% url 'delete_guide' pk=guide.pk %}" onclick="return confirm('Delete?')" style="padding:5px 10px;background:var(--red-light);border:1px solid #fca5a5;border-radius:6px;font-size:12px;color:var(--red);text-decoration:none">Delete</a>
+            <form method="post" action="{% url 'delete_guide' pk=guide.pk %}" style="display:inline;margin:0" onsubmit="return confirm('Delete?')">{% csrf_token %}<button type="submit" style="padding:5px 10px;background:var(--red-light);border:1px solid #fca5a5;border-radius:6px;font-size:12px;color:var(--red);text-decoration:none;cursor:pointer;font-family:inherit;line-height:inherit">Delete</button></form>
           </div></td>
         </tr>
         {% empty %}<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text-light)">No income tax guides yet. <a href="{% url 'add_guide' %}" style="color:var(--green)">Add first →</a></td></tr>
@@ -57,7 +57,7 @@
           <td>{% if guide.is_active %}<span class="badge-pub">Active</span>{% else %}<span class="badge-draft">Inactive</span>{% endif %}</td>
           <td><div style="display:flex;gap:6px">
             <a href="{% url 'edit_guide' pk=guide.pk %}" style="padding:5px 10px;background:var(--gold-light);border:1px solid var(--gold);border-radius:6px;font-size:12px;color:#7a4a10;text-decoration:none">Edit</a>
-            <a href="{% url 'delete_guide' pk=guide.pk %}" onclick="return confirm('Delete?')" style="padding:5px 10px;background:var(--red-light);border:1px solid #fca5a5;border-radius:6px;font-size:12px;color:var(--red);text-decoration:none">Delete</a>
+            <form method="post" action="{% url 'delete_guide' pk=guide.pk %}" style="display:inline;margin:0" onsubmit="return confirm('Delete?')">{% csrf_token %}<button type="submit" style="padding:5px 10px;background:var(--red-light);border:1px solid #fca5a5;border-radius:6px;font-size:12px;color:var(--red);text-decoration:none;cursor:pointer;font-family:inherit;line-height:inherit">Delete</button></form>
           </div></td>
         </tr>
         {% empty %}<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text-light)">No sales tax guides yet. <a href="{% url 'add_guide' %}" style="color:var(--green)">Add first →</a></td></tr>

@@ -1,177 +1,134 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Income Tax Rates Pakistan {{ selected_year }} | TaxBuddy Umair{% endblock %}
-{% block meta_desc %}{{ meta_description|default:"Complete income tax rates Pakistan 2026-27 — salary slabs, business tax, AOP rates and company tax. FBR notified rates updated per Finance Act 2026." }}{% endblock %}
-{% block content %}
+{% block title %}Income Tax Rates Pakistan 2026-27 — Salary, Business, AOP &amp; Company | TaxBuddy Umair{% endblock %}
+{% block meta_desc %}Income tax rates for Tax Year 2026-27 under the Income Tax Ordinance 2001: salary slabs, business individual and AOP slabs, company rates, super tax (s.4C), surcharge and earlier years' slabs.{% endblock %}
 
+{% block extra_css %}
+<style>
+.itr-card{background:var(--white,#fff);border:1px solid var(--border,#E2E8F0);border-radius:var(--radius-lg,12px);padding:24px 28px;margin-bottom:22px;color:var(--text-mid,#475569);line-height:1.7;font-size:15px}
+.itr-card h2{font-size:20px;font-weight:700;color:var(--navy,#0A2647);margin:0 0 8px}
+.itr-card h3{font-size:16px;font-weight:700;color:var(--navy,#0A2647);margin:16px 0 8px}
+.itr-tbl-wrap{overflow-x:auto;margin:12px 0}
+.itr-tbl{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.itr-tbl th{background:var(--navy,#0A2647);color:#fff;text-align:left;padding:10px 12px;font-size:13px}
+.itr-tbl td{padding:10px 12px;border-bottom:1px solid var(--border,#E2E8F0);vertical-align:top}
+.itr-tbl td:first-child{width:56px;text-align:center}
+.itr-src{font-size:12.5px;color:var(--text-light,#64748B);margin:6px 0 0}
+.itr-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.itr-links a{border:1px solid var(--border,#E2E8F0);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--green,#0D9E72);text-decoration:none}
+.itr-hist details{border:1px solid var(--border,#E2E8F0);border-radius:10px;padding:10px 14px;margin-bottom:10px}
+.itr-hist summary{cursor:pointer;font-weight:700;color:var(--navy,#0A2647)}
+.itr-toc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+.itr-toc a{font-size:13px;font-weight:600;color:var(--navy,#0A2647);background:var(--green-light,#E6F7F2);border-radius:999px;padding:6px 12px;text-decoration:none}
+</style>
+{% endblock %}
+
+{% block content %}
 <div class="article-hero">
   <div class="article-hero-inner">
     <div class="breadcrumb">
       <a href="{% url 'index' %}">Home</a><span class="breadcrumb-sep">›</span>
-      <a href="{% url 'income_tax_guides' %}">Income Tax Guides</a><span class="breadcrumb-sep">›</span>
-      <span>Tax Rates</span>
+      <span>Tax Guides</span><span class="breadcrumb-sep">›</span>
+      <span>Income Tax Rates</span>
     </div>
-    <h1>Income Tax Rates Pakistan — {{ selected_year }}</h1>
+    <h1>Income Tax Rates — Pakistan {{ tax_year }}</h1>
     <div class="article-meta">
-      <span><i class="fas fa-chart-column" aria-hidden="true"></i> FBR Notified Slabs</span>
-      <span><i class="fas fa-layer-group" aria-hidden="true"></i> Salary, Business, AOP &amp; Company</span>
+      <span>Income Tax Ordinance 2001 · First Schedule, Part I</span>
+      <span>Finance Act 2026</span>
     </div>
-  </div>
-</div>
-
-<div class="container">
-  <div class="ad-wrapper"><div class="ad-wrapper-label">Advertisement</div>
-    <div class="ad-zone ad-leaderboard"><div class="ad-zone-label">AdSense — Top</div><div class="ad-zone-size">728×90</div></div>
   </div>
 </div>
 
 <div class="content-grid">
   <main class="content-main">
 
-    <!-- Year Selector -->
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px;align-items:center;">
-      <span style="font-size:13px;font-weight:600;color:var(--text-mid);">Tax Year:</span>
-      {% for year in years %}
-      <a href="?section={{ active_section }}&year={{ year }}"
-         style="padding:6px 16px;border-radius:20px;font-size:13px;font-weight:600;text-decoration:none;
-                {% if selected_year == year %}background:var(--green);color:#fff;{% else %}background:var(--bg);color:var(--text-mid);border:1px solid var(--border);{% endif %}">
-        {{ year }}
-      </a>
+    <div class="quick-answer" style="background:var(--green-light,#E6F7F2);border:1px solid #BCE8D9;border-left:4px solid var(--green,#0D9E72);border-radius:12px;padding:16px 18px;margin:0 0 20px;">
+      <p style="font-size:14.5px;line-height:1.65;color:var(--text,#0F172A);margin:0;">
+        For Tax Year {{ tax_year }}, salaried individuals pay <strong>0%</strong> up to Rs 600,000 a year and up to <strong>35%</strong> above Rs 7,000,000. Business individuals and AOPs pay <strong>0%</strong> up to Rs 600,000 and up to <strong>45%</strong> above Rs 5,600,000. Companies pay <strong>29%</strong> (small companies 20%, banks 42%). Withholding tax rates are on a separate page: <a href="{% url 'withholding_tax_rates' %}">withholding tax rates</a>.
+      </p>
+    </div>
+
+    <nav class="itr-toc" aria-label="On this page">
+      <a href="#salary">Salary</a><a href="#business">Business &amp; AOP</a><a href="#companies">Companies</a>
+      <a href="#super-tax">Super tax (4C)</a><a href="#surcharge">Surcharge (4AB)</a><a href="#history">Earlier years</a>
+    </nav>
+
+    <section class="itr-card" id="salary">
+      <h2>Salaried individuals — Tax Year {{ tax_year }}</h2>
+      <p>Applies where salary is more than 75% of taxable income.</p>
+      <div class="itr-tbl-wrap"><table class="itr-tbl">
+        <thead><tr><th scope="col">S. No.</th><th scope="col">Taxable income (per year)</th><th scope="col">Rate of tax</th></tr></thead>
+        <tbody>{% for r in salary %}<tr><td>{{ r.no }}</td><td>{{ r.range }}</td><td>{{ r.tax }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      <p class="itr-src">Source: {{ salary_src }}.</p>
+      <div class="itr-links"><a href="{% url 'SalaryCalculator' %}">Salary tax calculator</a><a href="{% url 'salary_rate_history' %}">Salary slabs by year</a></div>
+    </section>
+
+    <section class="itr-card" id="business">
+      <h2>Business individuals and AOPs — Tax Year {{ tax_year }}</h2>
+      <p>Applies to individuals whose salary is 75% or less of taxable income (business, property and other income) and to associations of persons.</p>
+      <div class="itr-tbl-wrap"><table class="itr-tbl">
+        <thead><tr><th scope="col">S. No.</th><th scope="col">Taxable income (per year)</th><th scope="col">Rate of tax</th></tr></thead>
+        <tbody>{% for r in business %}<tr><td>{{ r.no }}</td><td>{{ r.range }}</td><td>{{ r.tax }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      <p class="itr-src">Source: {{ business_src }}.</p>
+      <div class="itr-links"><a href="{% url 'BusinessCalculator' %}">Business tax calculator</a><a href="{% url 'AOPCalculator' %}">AOP tax calculator</a><a href="{% url 'freelancer_calculator' %}">Freelancer &amp; IT export</a></div>
+    </section>
+
+    <section class="itr-card" id="companies">
+      <h2>Companies — Tax Year {{ tax_year }}</h2>
+      <div class="itr-tbl-wrap"><table class="itr-tbl">
+        <thead><tr><th scope="col">#</th><th scope="col">Type of company</th><th scope="col">Rate on taxable income</th></tr></thead>
+        <tbody>{% for name, rate, note in companies %}<tr><td>{{ forloop.counter }}</td><td>{{ name }}{% if note %}<br><small>{{ note }}</small>{% endif %}</td><td>{{ rate }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      <p class="itr-src">Source: Division II, Part I, First Schedule — Rates of Tax for Companies.</p>
+    </section>
+
+    <section class="itr-card" id="super-tax">
+      <h2>Super tax on high-earning persons (section 4C)</h2>
+      <p>Charged in addition to normal income tax, on the whole income once it crosses the threshold — for Tax Year {{ tax_year }} onwards:</p>
+      <div class="itr-tbl-wrap"><table class="itr-tbl">
+        <thead><tr><th scope="col">#</th><th scope="col">Person and income under section 4C</th><th scope="col">Rate</th></tr></thead>
+        <tbody>{% for who, rate in super_tax %}<tr><td>{{ forloop.counter }}</td><td>{{ who }}</td><td>{{ rate }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      <p class="itr-src">Source: Division IIB, Part I, First Schedule (table substituted by the Finance Act 2026). "Income" for s.4C includes final and separate-block income — see s.4C(2).</p>
+      <div class="itr-links"><a href="{% url 'TaxCalculator4C' %}">Super tax calculator</a></div>
+    </section>
+
+    <section class="itr-card" id="surcharge">
+      <h2>Surcharge (section 4AB)</h2>
+      <p>Individuals and AOPs whose taxable income exceeds Rs 10 million pay a surcharge of 10% of their income tax. From Tax Year 2027 the surcharge does not apply to an individual deriving salary income (proviso added by the Finance Act 2026); for Tax Year 2026 that rate was 9%.</p>
+    </section>
+
+    <section class="itr-card itr-hist" id="history">
+      <h2>Earlier tax years</h2>
+      <p>Slab tables as they stood before each Finance Act replaced them.</p>
+      {% for h in history %}
+      <details>
+        <summary>{{ h.label }} — Tax Year {{ h.year }}</summary>
+        <div class="itr-tbl-wrap"><table class="itr-tbl">
+          <thead><tr><th scope="col">S. No.</th><th scope="col">Taxable income (per year)</th><th scope="col">Rate of tax</th></tr></thead>
+          <tbody>{% for r in h.rows %}<tr><td>{{ r.no }}</td><td>{{ r.range }}</td><td>{{ r.tax }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+        <p class="itr-src">Source: {{ h.source }}.</p>
+      </details>
       {% endfor %}
-    </div>
+    </section>
 
-    <!-- Section Tabs -->
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:24px;">
-      {% for tab_id, tab_label in tab_sections %}
-      <a href="?section={{ tab_id }}&year={{ selected_year }}"
-         style="padding:8px 18px;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none;
-                {% if active_section == tab_id %}background:var(--navy);color:#fff;{% else %}background:var(--bg);color:var(--text-mid);border:1px solid var(--border);{% endif %}">
-        {{ tab_label }}
-      </a>
-      {% empty %}
-      <a href="?section=salary&year={{ selected_year }}" style="padding:8px 18px;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none;{% if active_section == 'salary' %}background:var(--navy);color:#fff;{% else %}background:var(--bg);color:var(--text-mid);border:1px solid var(--border);{% endif %}">💼 Salary</a>
-      <a href="?section=business&year={{ selected_year }}" style="padding:8px 18px;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none;{% if active_section == 'business' %}background:var(--navy);color:#fff;{% else %}background:var(--bg);color:var(--text-mid);border:1px solid var(--border);{% endif %}">🏢 Business</a>
-      <a href="?section=aop&year={{ selected_year }}" style="padding:8px 18px;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none;{% if active_section == 'aop' %}background:var(--navy);color:#fff;{% else %}background:var(--bg);color:var(--text-mid);border:1px solid var(--border);{% endif %}">🤝 AOP</a>
-      <a href="?section=company&year={{ selected_year }}" style="padding:8px 18px;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none;{% if active_section == 'company' %}background:var(--navy);color:#fff;{% else %}background:var(--bg);color:var(--text-mid);border:1px solid var(--border);{% endif %}">🏦 Company</a>
-      {% endfor %}
-    </div>
-
-    <!-- Salary Slabs -->
-    {% if active_section == 'salary' %}
-    <div style="background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:24px;">
-      <div style="background:var(--navy);padding:14px 20px;display:flex;justify-content:space-between;align-items:center;">
-        <h2 style="font-family:var(--font-head);font-size:18px;color:#fff;margin:0;">Salary Individual — Tax Year {{ selected_year }}</h2>
-        <a href="{% url 'SalaryCalculator' %}" class="btn-wa-sm">🧮 Calculate</a>
+    <section class="itr-card">
+      <h2>Related</h2>
+      <div class="itr-links">
+        <a href="{% url 'withholding_tax_rates' %}">Withholding tax rates {{ tax_year }}</a>
+        <a href="{% url 'Withholding_Tax_Card' %}">WHT calculator</a>
+        <a href="{% url 'income_tax_guides' %}">Income tax guides</a>
+        <a href="{% url 'ai_tax_assistant' %}">Ask TaxBuddy Umair AI</a>
       </div>
-      <div style="overflow-x:auto;">
-        <table class="rates-table">
-          <thead><tr><th>Annual Income (PKR)</th><th>Base Tax (PKR)</th><th>Rate on Excess</th></tr></thead>
-          <tbody>
-            {% for bracket in salary_brackets %}
-            <tr>
-              <td>
-                {% if bracket.income_max %}
-                  {{ bracket.income_min|floatformat:0 }} – {{ bracket.income_max|floatformat:0 }}
-                {% else %}
-                  Above {{ bracket.income_min|floatformat:0 }}
-                {% endif %}
-              </td>
-              <td>{{ bracket.base_tax|floatformat:0 }}</td>
-              <td><span class="rate-badge">{{ bracket.rate_percent|floatformat:1 }}%</span></td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="3" style="text-align:center;color:var(--text-light);padding:20px;">No brackets found for {{ selected_year }}</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </div>
-    {% endif %}
-
-    <!-- Business / AOP Slabs -->
-    {% if active_section == 'business' or active_section == 'aop' %}
-    <div style="background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:24px;">
-      <div style="background:var(--navy);padding:14px 20px;display:flex;justify-content:space-between;align-items:center;">
-        <h2 style="font-family:var(--font-head);font-size:18px;color:#fff;margin:0;">
-          {% if active_section == 'aop' %}AOP{% else %}Business Individual{% endif %} — Tax Year {{ selected_year }}
-        </h2>
-        <a href="{% if active_section == 'aop' %}{% url 'AOPCalculator' %}{% else %}{% url 'BusinessCalculator' %}{% endif %}" class="btn-wa-sm">🧮 Calculate</a>
-      </div>
-      <div style="overflow-x:auto;">
-        <table class="rates-table">
-          <thead><tr><th>Annual Income (PKR)</th><th>Base Tax (PKR)</th><th>Rate on Excess</th></tr></thead>
-          <tbody>
-            {% for bracket in business_brackets %}
-            <tr>
-              <td>{% if bracket.income_max %}{{ bracket.income_min|floatformat:0 }} – {{ bracket.income_max|floatformat:0 }}{% else %}Above {{ bracket.income_min|floatformat:0 }}{% endif %}</td>
-              <td>{{ bracket.base_tax|floatformat:0 }}</td>
-              <td><span class="rate-badge">{{ bracket.rate_percent|floatformat:1 }}%</span></td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="3" style="text-align:center;color:var(--text-light);padding:20px;">No brackets found for {{ selected_year }}</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </div>
-    {% endif %}
-
-    <!-- Company Tax -->
-    {% if active_section == 'company' %}
-    <div style="background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:24px;">
-      <div style="background:var(--navy);padding:14px 20px;">
-        <h2 style="font-family:var(--font-head);font-size:18px;color:#fff;margin:0;">Company Tax Rates — {{ selected_year }}</h2>
-      </div>
-      <div style="overflow-x:auto;">
-        <table class="rates-table">
-          <thead><tr><th>Company Type</th><th>Tax Rate</th></tr></thead>
-          <tbody>
-            {% for year_key, rates in company_tax_rates.items %}
-              {% if year_key == selected_year %}
-                {% for company_type, rate in rates.items %}
-                <tr><td>{{ company_type }}</td><td><span class="rate-badge">{{ rate }}%</span></td></tr>
-                {% endfor %}
-              {% endif %}
-            {% empty %}
-            <tr><td colspan="2" style="text-align:center;color:var(--text-light);padding:20px;">No company rates found.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </div>
-    {% endif %}
-
-    <div class="ad-wrapper"><div class="ad-wrapper-label">Advertisement</div>
-      <div class="ad-zone ad-large-rect"><div class="ad-zone-label">AdSense — In-Content</div><div class="ad-zone-size">336×280</div></div>
-    </div>
-
-    <div class="highlight-box">
-      📌 <strong>Note:</strong> A surcharge of 10% on tax applies for Tax Year 2024–25 and 9% for 2025–26 where taxable income exceeds PKR 10 million.
-      These rates are based on FBR notifications and may be amended by Finance Acts.
-    </div>
-
-    {% include 'partials/cta_banner.html' %}
-
-    <div class="ad-wrapper"><div class="ad-wrapper-label">Advertisement</div>
-      <div class="ad-zone ad-leaderboard"><div class="ad-zone-label">AdSense — Bottom</div><div class="ad-zone-size">728×90</div></div>
-    </div>
+      <p class="itr-src" style="margin-top:14px">Educational summary of the Income Tax Ordinance 2001 as amended up to 30 June 2026. Not tax or legal advice; confirm with FBR or a tax practitioner. TaxBuddy Umair is not affiliated with FBR.</p>
+    </section>
 
   </main>
-
   <aside class="content-sidebar">
-    <!-- TOC -->
-    <div class="sidebar-widget">
-      <div class="sidebar-widget-header">📑 Tax Sections</div>
-      <div class="sidebar-widget-body">
-        <div class="sidebar-links">
-          <a class="sidebar-link {% if active_section == 'salary' %}active{% endif %}" href="?section=salary&year={{ selected_year }}"><span class="sidebar-link-dot"></span>Salary Individual</a>
-          <a class="sidebar-link {% if active_section == 'business' %}active{% endif %}" href="?section=business&year={{ selected_year }}"><span class="sidebar-link-dot"></span>Business Individual</a>
-          <a class="sidebar-link {% if active_section == 'aop' %}active{% endif %}" href="?section=aop&year={{ selected_year }}"><span class="sidebar-link-dot"></span>AOP / Partnership</a>
-          <a class="sidebar-link {% if active_section == 'company' %}active{% endif %}" href="?section=company&year={{ selected_year }}"><span class="sidebar-link-dot"></span>Company Tax Rates</a>
-        </div>
-      </div>
-    </div>
     {% include 'partials/sidebar.html' %}
   </aside>
 </div>

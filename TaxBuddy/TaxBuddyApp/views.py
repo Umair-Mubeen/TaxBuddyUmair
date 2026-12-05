@@ -3,6 +3,7 @@ from decimal import Decimal
 import random
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST as _require_POST  # cpanel deletes: POST only
 
 def staff_required(view_func):
     """Decorator: requires user to be logged in AND is_staff=True."""
@@ -463,61 +464,6 @@ def sales_tax_guides(request):
         raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
 
-def income_tax_rates(request):
-    try:
-        active_section = request.GET.get('section', 'salary')
-        selected_year = request.GET.get("year")
-
-        salary_years = list(TaxBracket.objects.values_list("year", flat=True).distinct())
-        business_years = list(Business_AOP_Slab.objects.values_list("year", flat=True).distinct())
-        years = sorted(set(salary_years + business_years), reverse=True)
-
-        if not selected_year:
-            selected_year = years[0] if years else None
-
-        salary_brackets = TaxBracket.objects.filter(year=selected_year).order_by("income_min")
-        business_aop_brackets = Business_AOP_Slab.objects.filter(year=selected_year).order_by("income_min")
-
-        for bracket in salary_brackets:
-            bracket.rate_percent = bracket.rate * 100
-
-        for bracket in business_aop_brackets:
-            bracket.rate_percent = bracket.rate * 100
-
-        # FIX: keys were arithmetic expressions (2024-2025 = -1). Use strings.
-        company_tax_rates = {
-            "2024-2025": {
-                "Banking Company": 44,
-                "Small Company": 20,
-                "Any Other Company": 29,
-            },
-            "2025-2026": {
-                "Banking Company": 43,
-                "Small Company": 20,
-                "Any Other Company": 29,
-            },
-            "2026-2027": {
-                "Banking Company": 42,
-                "Small Company": 20,
-                "Any Other Company": 29,
-            },
-        }
-
-        return render(request, "partials/income_tax_rates.html", {
-            "meta_description": f"Income tax rates Pakistan {selected_year} — salary slabs, business tax, AOP and company rates. FBR notified slabs updated per Finance Act 2025.",
-            "salary_brackets": salary_brackets,
-            "business_brackets": business_aop_brackets,
-            "aop_brackets": business_aop_brackets,
-            "years": years,
-            "selected_year": selected_year,
-            "active_section": active_section,
-            "company_tax_rates": company_tax_rates,
-        })
-
-    except Exception as e:
-        raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
-
-
 def withholding_tax_rates(request):
     try:
         active_section = request.GET.get('section', 'property')
@@ -554,6 +500,66 @@ def withholding_tax_rates(request):
     except Exception as e:
         raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
 
+
+# ── Income tax rates page (Batch 5): built from the verified tables ─────────────
+# Division II, Part I, First Schedule (ITO 2001, text amended up to 30 June 2026)
+COMPANY_RATES_2027 = [
+    ("Banking company", "42%", "43% for tax year 2026, 44% for tax year 2025"),
+    ("Small company", "20%", ""),
+    ("Any other company", "29%", ""),
+]
+# Division IIB, Part I, First Schedule — super tax under section 4C, tax year 2026-27 onwards
+SUPER_TAX_2027 = [
+    ("Banking company — income above Rs 150 million", "10% of the income"),
+    ("Petroleum income under Part I of the Fifth Schedule — above Rs 150 million", "10% of the income"),
+    ("Person selling fertilizer — income above Rs 150 million", "10% of the income"),
+    ("Any other person — income above Rs 500 million", "8% of the income"),
+]
+
+
+def _rate_rows(rows):
+    """Engine rows (lo, hi, rate, base_income, base_tax) -> text rows for a slab table."""
+    out = []
+    for i, (lo, hi, rate, base_income, base_tax) in enumerate(rows, 1):
+        if hi is not None and not rate and lo == 0:
+            rng = f"Up to Rs {hi:,.0f}"
+        elif hi is None:
+            rng = f"Above Rs {base_income:,.0f}"
+        else:
+            rng = f"Rs {base_income:,.0f} – Rs {hi:,.0f}"
+        pct = f"{rate * 100:g}%"
+        if not rate:
+            tax = "0%"
+        elif base_tax:
+            tax = f"Rs {base_tax:,.0f} + {pct} of the amount above Rs {base_income:,.0f}"
+        else:
+            tax = f"{pct} of the amount above Rs {base_income:,.0f}"
+        out.append({"no": i, "range": rng, "tax": tax})
+    return out
+
+
+def income_tax_rates(request):
+    """Income tax (not withholding) rates for individuals, AOPs and companies."""
+    from . import tax_rates_verified as V
+    year = "2026-2027"
+    salary_rows, salary_src = V.table("salary", year)
+    business_rows, business_src = V.table("business", year)
+    history = []
+    for kind, label in (("salary", "Salaried individuals"), ("business", "Business individuals and AOPs")):
+        for y in sorted(V.years(kind), reverse=True):
+            if y == year:
+                continue
+            rows, src = V.table(kind, y)
+            if rows:
+                history.append({"label": label, "year": y, "rows": _rate_rows(rows), "source": src})
+    return render(request, "partials/income_tax_rates.html", {
+        "tax_year": year,
+        "salary": _rate_rows(salary_rows), "salary_src": salary_src,
+        "business": _rate_rows(business_rows), "business_src": business_src,
+        "companies": COMPANY_RATES_2027,
+        "super_tax": SUPER_TAX_2027,
+        "history": history,
+    })
 
 def online_services(request):
     try:
@@ -1141,6 +1147,7 @@ def edit_wht_rate(request, pk):
 
 
 @staff_required
+@_require_POST
 def delete_wht_rate(request, pk):
     try:
         rate = get_object_or_404(WithholdingTaxRate, pk=pk)
@@ -1304,6 +1311,7 @@ def AddEditBlog(request, slug=None):
 
 
 @staff_required
+@_require_POST
 def deleteBlog(request, slug=None):
     """
     FIX: soft delete using is_deleted flag instead of hard delete.
@@ -1462,6 +1470,7 @@ def edit_question(request, pk):
 
 
 @staff_required
+@_require_POST
 def delete_question(request, pk):
     question = get_object_or_404(Question, pk=pk)
     question.delete()
@@ -1581,6 +1590,7 @@ def edit_faq(request, pk):
 
 
 @staff_required
+@_require_POST
 def delete_faq(request, pk):
     from .models import FAQ
     faq = get_object_or_404(FAQ, pk=pk)
@@ -1671,6 +1681,7 @@ def edit_guide(request, pk):
 
 
 @staff_required
+@_require_POST
 def delete_guide(request, pk):
     from .models import TaxGuide
     guide = get_object_or_404(TaxGuide, pk=pk)
@@ -2636,6 +2647,7 @@ def add_edit_sro(request, pk=None):
 
 
 @staff_required
+@_require_POST
 def delete_sro(request, pk):
     instrument = get_object_or_404(Instrument, pk=pk)
     number = instrument.number
@@ -2753,6 +2765,7 @@ def add_edit_glossary(request, pk=None):
 
 
 @staff_required
+@_require_POST
 def delete_glossary(request, pk):
     term = get_object_or_404(GlossaryTerm, pk=pk)
     name = term.term
