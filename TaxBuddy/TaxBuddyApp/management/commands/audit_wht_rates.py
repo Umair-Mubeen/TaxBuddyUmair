@@ -26,7 +26,8 @@ class Command(BaseCommand):
         review = [r["uid"] for r in res if r["review"]]
         have = {r.uid for r in rows}
         missing_rows = [n for n in W.NEW_ROWS if n[0] not in have]
-        unchecked = sorted(have - set(W.EXPECT))
+        retired = sorted(r.uid for r in rows if r.uid in W.RETIRED and r.is_active)
+        unchecked = sorted(have - set(W.EXPECT) - set(W.RETIRED))
 
         self.stdout.write(f"Rows checked against the law: {len(res)} of {len(rows)}")
         for r in res:
@@ -38,11 +39,13 @@ class Command(BaseCommand):
             self.stdout.write(f"Rows the law has but the card lacks: {', '.join(n[0] for n in missing_rows)}")
         if review:
             self.stdout.write(f"Non-ATL rate not settled by the text (filer rate checked only): {', '.join(review)}")
+        for uid in retired:
+            self.stdout.write(self.style.ERROR(f"  ✗ {uid}: still shown, but {W.RETIRED[uid]}"))
         if unchecked:
             self.stdout.write(f"Not covered by the audit: {', '.join(unchecked)}")
 
         if not o["apply"]:
-            self.stdout.write(self.style.SUCCESS(f"\n{len(bad)} row(s) differ from the law, {len(missing_rows)} missing. "
+            self.stdout.write(self.style.SUCCESS(f"\n{len(bad)} row(s) differ from the law, {len(missing_rows)} missing, {len(retired)} to retire. "
                                                  "Nothing changed (use --apply)."))
             return
         fixed = 0
@@ -59,4 +62,5 @@ class Command(BaseCommand):
                 section=section, cat=cat, name=name, sub=sub, rate_kind=kind, filer=filer, late_filer=late,
                 non_filer=nonf, nature=nature, tax_type=ttype, tax_year="2026-2027", is_active=True,
                 sort_order=n + i))
-        self.stdout.write(self.style.SUCCESS(f"\nCorrected {fixed} row(s), added {len(missing_rows)} row(s)."))
+        WHTRate.objects.filter(uid__in=retired).update(is_active=False)
+        self.stdout.write(self.style.SUCCESS(f"\nCorrected {fixed} row(s), added {len(missing_rows)} row(s), retired {len(retired)} row(s)."))

@@ -106,9 +106,8 @@ EXPECT = {
     "236G_fert_2627": E(0.7, D, None, ("Fertilizers 0.7%",)),
     "236G_oth_2627": E(0.1, 2, None, ("Other than Fertilizers 0.1%", "Section 236G On the gross amount of sale to 2%")),
     "236H_ret_2627": E(0.5, 2.5, None, ("on the gross amount of sales shall be 0.5%", "on the gross amount of sale to retailers 2.5%")),
-    "236H_whole_2627": E(0.5, D, None, ("on the gross amount of sales shall be 0.5%",)),
     "231C_2627": E(200000, REVIEW, "Adjustable", ("a tax of two hundred thousand rupees",)),
-    "236Z_2627": E(10, REVIEW, None, ("shall withhold ten percent of the bonus shares",)),
+    "236Z_2627": E(10, D, None, ("shall withhold ten percent of the bonus shares",)),   # non-ATL x2 (R.1; FBR card 2026-27: 20%)
     "235_comm_2627": E(12, REVIEW, "Minimum Tax", ("Rs. 1950 plus 12% of the amount exceeding Rs.20,000 for commercial",),
                        sub="Rs 1,950 + 12% over Rs 20,000. Non-company: minimum tax on bills up to Rs 360,000 a year, adjustable above Rs 30,000 a month; company: adjustable (s.235(4))"),
     "235_ind_2627": E(5, REVIEW, "Adjustable", ("Rs. 1950 plus 5% of the amount exceeding Rs.20,000 for industrial",),
@@ -136,19 +135,21 @@ NEW_ROWS = [
     # uid, section, cat, name, sub, rate_kind, filer, late_filer, non_filer, nature, tax_type, evidence words
     ("156_win_2627", "156", "prizes", "Raffle, lottery, quiz or sales-promotion winnings", "On gross winning",
      "percentage", 20, 20, 40, "WHT", "Final Tax", ("lottery, prize on winning a quiz, prize offered by a company for promotion of sale, shall be 20%",)),
-    ("148_comm_2627", "148", "imports", "Import — commercial importers (S.R.O. 1125(I)/2011 items)", "",
-     "percentage", 3, 3, 6, "Advance Tax", "Minimum Tax", ("3% of the import",)),
-    ("148_coal_2627", "148", "imports", "Import — coal", "", "percentage", 4, 4, 8, "Advance Tax", "Minimum Tax",
-     ("Persons importing coal 4%",)),
-    ("148_ship_2627", "148", "imports", "Import — ship breakers (ships)", "", "percentage", 4.5, 4.5, 9, "Advance Tax",
-     "Minimum Tax", ("Ship breakers on import of ships 4.5%",)),
-    ("148_ind_2627", "148", "imports", "Import — industrial undertakings (other)",
-     "Own-use imports by an industrial undertaking are adjustable (s.148(7)), except edible oil, packaging, paper, plastics (s.148(7A))",
-     "percentage", 5.5, 5.5, 11, "Advance Tax", "Adjustable", ("Industrial undertakings not covered under S. Nos. 1 to 4 5.5%",)),
-    ("148_co_2627", "148", "imports", "Import — companies (other)", "", "percentage", 5.5, 5.5, 11, "Advance Tax",
-     "Minimum Tax", ("Companies not covered u", "5.5%")),
-    ("148_oth_2627", "148", "imports", "Import — all other persons", "", "percentage", 6, 6, 12, "Advance Tax",
-     "Minimum Tax", ("Persons not covered under S. Nos. 1 to 6 6%",)),
+    # s.148 — First Schedule Part II as it now stands (Twelfth Schedule Parts I-III + provisos). The older
+    # table (pulses / commercial 3% / coal 4% / ship breakers 4.5% / 5.5% / 6%) survives only in a footnote.
+    ("148_p2_comm_2627", "148", "imports", "Import — Part II, Twelfth Schedule (commercial importer)", "",
+     "percentage", 3.5, 3.5, 7, "Advance Tax", "Minimum Tax", ("and 3.5% of the",)),
+    ("148_p3_2627", "148", "imports", "Import — Part III, Twelfth Schedule", "",
+     "percentage", 5.5, 5.5, 11, "Advance Tax", "Minimum Tax", ("classified in part iii of 5.5% of the import",)),
+    ("148_p3_comm_2627", "148", "imports", "Import — Part III, Twelfth Schedule (commercial importer)", "",
+     "percentage", 6, 6, 12, "Advance Tax", "Minimum Tax", ("and 6% of the import value",)),
+    ("148_sro1125_2627", "148", "imports", "Import — manufacturers, S.R.O. 1125(I)/2011 items", "Proviso (a)",
+     "percentage", 1, 1, 2, "Advance Tax", "Minimum Tax", ("aforementioned S.R.O shall be 1%",)),
+    ("148_pharma_2627", "148", "imports", "Import — finished pharmaceutical products (not made in Pakistan)",
+     "Proviso (b), as certified by DRAP", "percentage", 4, 4, 8, "Advance Tax", "Minimum Tax",
+     ("Drug Regulatory Authority of Pakistan shall be 4%",)),
+    ("148_ev_ckd_2627", "148", "imports", "Import — CKD kits of electric vehicles", "Proviso (c)",
+     "percentage", 1, 1, 2, "Advance Tax", "Minimum Tax", ("battery or below shall be one percent",)),
     ("236G_fert_atl_2627", "236G", "distribution", "Sales to distributors — fertilizer (on both ATLs)",
      "Only if on the income tax AND sales tax ATLs", "percentage", 0.25, 0.25, 1.4, "Advance Tax", "Adjustable",
      ("fertilizer shall be 0.25%, if they are already appearing on both the Active Taxpayers",)),
@@ -158,6 +159,17 @@ NEW_ROWS = [
 ]
 for row in NEW_ROWS:
     EXPECT[row[0]] = E(row[6], row[8], row[10], row[11])
+
+# Rows that must not be shown any more (set inactive by seed_wht_calc_2026 and audit_wht_rates --apply)
+RETIRED = {
+    "148_comm_2627": "old s.148 table (footnote only); now Twelfth Schedule Part II/III commercial importer",
+    "148_coal_2627": "old s.148 table (footnote only)",
+    "148_ship_2627": "old s.148 table (footnote only)",
+    "148_ind_2627": "old s.148 table (footnote only)",
+    "148_co_2627": "old s.148 table (footnote only)",
+    "148_oth_2627": "old s.148 table (footnote only)",
+    "236H_whole_2627": "s.236H is advance tax on sales to retailers only; sales to wholesalers fall under s.236G",
+}
 
 _RAW = {}
 

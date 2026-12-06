@@ -147,9 +147,8 @@ ROWS = [
     ('236G_fert_2627', '236G', 'goods', 'Sales to distributors — fertilizer', '', 'percentage', 0.7, 0.7, 1.4, 'Advance Tax', 'Adjustable', None, None, None),
     ('236G_oth_2627', '236G', 'goods', 'Sales to distributors — other than fertilizer', '', 'percentage', 0.1, 0.1, 2, 'Advance Tax', 'Adjustable', None, None, None),
     ('236H_ret_2627', '236H', 'goods', 'Sales to retailers', '', 'percentage', 0.5, 0.5, 2.5, 'Advance Tax', 'Adjustable', None, None, None),
-    ('236H_whole_2627', '236H', 'goods', 'Sales to wholesalers', '', 'percentage', 0.5, 0.5, 1, 'Advance Tax', 'Adjustable', None, None, None),
     ('231C_2627', '231C', 'other', 'Foreign domestic workers — visa (fixed Rs)', 'Per visa', 'fixed', 200000, 200000, 400000, 'Advance Tax', 'Adjustable', None, None, None),
-    ('236Z_2627', '236Z', 'other', 'Bonus shares issued (value)', '', 'percentage', 10, 10, 10, 'WHT', 'Final Tax', None, None, None),
+    ('236Z_2627', '236Z', 'other', 'Bonus shares issued (value)', '', 'percentage', 10, 10, 20, 'WHT', 'Final Tax', None, None, None),
 
     # ---- UTILITIES (235 electricity, 236 phone) — percentage ----
     ('235_comm_2627', '235', 'other', 'Electricity — commercial (over Rs 20,000)', 'Rs 1,950 + 12% over Rs 20,000. Non-company: minimum tax on bills up to Rs 360,000 a year, adjustable above Rs 30,000 a month; company: adjustable (s.235(4))', 'percentage', 12, 12, 12, 'Advance Tax', 'Minimum Tax', None, None, None),
@@ -158,12 +157,12 @@ ROWS = [
     ('236_net_2627', '236', 'other', 'Internet / prepaid / mobile', '', 'percentage', 15, 15, 15, 'Advance Tax', 'Adjustable', None, None, None),
     # ---- added after the law audit (wht_law_audit.NEW_ROWS, Dec 2026) ----
     ('156_win_2627', '156', 'prizes', 'Raffle, lottery, quiz or sales-promotion winnings', 'On gross winning', 'percentage', 20, 20, 40, 'WHT', 'Final Tax', None, None, None),
-    ('148_comm_2627', '148', 'imports', 'Import — commercial importers (S.R.O. 1125(I)/2011 items)', '', 'percentage', 3, 3, 6, 'Advance Tax', 'Minimum Tax', None, None, None),
-    ('148_coal_2627', '148', 'imports', 'Import — coal', '', 'percentage', 4, 4, 8, 'Advance Tax', 'Minimum Tax', None, None, None),
-    ('148_ship_2627', '148', 'imports', 'Import — ship breakers (ships)', '', 'percentage', 4.5, 4.5, 9, 'Advance Tax', 'Minimum Tax', None, None, None),
-    ('148_ind_2627', '148', 'imports', 'Import — industrial undertakings (other)', 'Own-use imports by an industrial undertaking are adjustable (s.148(7)), except edible oil, packaging, paper, plastics (s.148(7A))', 'percentage', 5.5, 5.5, 11, 'Advance Tax', 'Adjustable', None, None, None),
-    ('148_co_2627', '148', 'imports', 'Import — companies (other)', '', 'percentage', 5.5, 5.5, 11, 'Advance Tax', 'Minimum Tax', None, None, None),
-    ('148_oth_2627', '148', 'imports', 'Import — all other persons', '', 'percentage', 6, 6, 12, 'Advance Tax', 'Minimum Tax', None, None, None),
+    ('148_p2_comm_2627', '148', 'imports', 'Import — Part II, Twelfth Schedule (commercial importer)', '', 'percentage', 3.5, 3.5, 7, 'Advance Tax', 'Minimum Tax', None, None, None),
+    ('148_p3_2627', '148', 'imports', 'Import — Part III, Twelfth Schedule', '', 'percentage', 5.5, 5.5, 11, 'Advance Tax', 'Minimum Tax', None, None, None),
+    ('148_p3_comm_2627', '148', 'imports', 'Import — Part III, Twelfth Schedule (commercial importer)', '', 'percentage', 6, 6, 12, 'Advance Tax', 'Minimum Tax', None, None, None),
+    ('148_sro1125_2627', '148', 'imports', 'Import — manufacturers, S.R.O. 1125(I)/2011 items', 'Proviso (a)', 'percentage', 1, 1, 2, 'Advance Tax', 'Minimum Tax', None, None, None),
+    ('148_pharma_2627', '148', 'imports', 'Import — finished pharmaceutical products (not made in Pakistan)', 'Proviso (b), as certified by DRAP', 'percentage', 4, 4, 8, 'Advance Tax', 'Minimum Tax', None, None, None),
+    ('148_ev_ckd_2627', '148', 'imports', 'Import — CKD kits of electric vehicles', 'Proviso (c)', 'percentage', 1, 1, 2, 'Advance Tax', 'Minimum Tax', None, None, None),
     ('236G_fert_atl_2627', '236G', 'distribution', 'Sales to distributors — fertilizer (on both ATLs)', 'Only if on the income tax AND sales tax ATLs', 'percentage', 0.25, 0.25, 1.4, 'Advance Tax', 'Adjustable', None, None, None),
     ('235_dom_2627', '235', 'other', 'Electricity — domestic (monthly bill Rs 25,000 or more)', 'Domestic consumers on the ATL are outside s.235(1)', 'percentage', 0, 0, 7.5, 'Advance Tax', 'Adjustable', None, None, None),
 ]
@@ -190,6 +189,9 @@ class Command(BaseCommand):
             )
             created += was_created
             updated += (not was_created)
+        # Rows the law no longer supports (TaxBuddyApp/wht_law_audit.RETIRED): hidden, not deleted
+        from TaxBuddyApp.wht_law_audit import RETIRED
+        retired = WHTRate.objects.filter(uid__in=list(RETIRED), is_active=True).update(is_active=False)
         self.stdout.write(self.style.SUCCESS(
-            f'WHTRate {YEAR}: {created} created, {updated} updated, {len(ROWS)} total.'
+            f'WHTRate {YEAR}: {created} created, {updated} updated, {retired} retired, {len(ROWS)} total.'
         ))
