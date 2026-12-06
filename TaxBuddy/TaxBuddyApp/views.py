@@ -588,6 +588,52 @@ def editorial_policy(request):
                             "guides, calculators and AI assistant answers.",
     })
 
+# ── All calculators hub (Batch 9): /tax-calculators/ ─────────────────────────
+CALCULATOR_GROUPS = [
+    ("Individuals", [
+        ("SalaryCalculator", "Salary tax calculator", "Monthly and annual tax on salary, take-home pay and the change from last year."),
+        ("BusinessCalculator", "Business income tax calculator", "Tax for individuals with business, property or other non-salary income."),
+        ("freelancer_calculator", "Freelancer & IT export tax calculator", "Tax on freelance and IT or IT-enabled export income."),
+        ("filing_checker", "Do I need to file a return?", "Answer a few questions to see whether filing is mandatory for you."),
+        ("late_filing_calculator", "Late filing penalty calculator", "Penalty for filing an income tax return after the due date."),
+        ("refund_analyzer", "Refund analyzer", "Reads your return to explain refundable and adjustable tax."),
+    ]),
+    ("Business, AOPs and companies", [
+        ("AOPCalculator", "AOP tax calculator", "Tax for associations of persons and partnerships."),
+        ("TaxCalculator4C", "Super tax (section 4C) calculator", "Super tax on high earning persons."),
+        ("advance_tax_calculator", "Advance tax calculator", "Quarterly advance tax under section 147."),
+    ]),
+    ("Property", [
+        ("PropertyCalculator", "Property and rental income tax calculator", "Tax on rent and on buying or selling property."),
+        ("capital_gains_tax_calculator", "Capital gains tax calculator", "Gain on disposal of immovable property or securities."),
+        ("karachi_fmv_calculator", "Karachi FMV calculator", "FBR fair market value of property in Karachi."),
+    ]),
+    ("Withholding tax", [
+        ("Withholding_Tax_Card", "Withholding & advance tax calculator", "Rates and tax for 80+ transactions, filer and non-filer."),
+        ("section_153_calculator", "Section 153 withholding calculator", "Tax deducted on payments for goods, services and contracts."),
+    ]),
+    ("Other", [
+        ("vehicle_tax_calculator", "Motor vehicle tax calculator", "Advance tax on vehicle registration and transfer."),
+        ("pta_mobile_tax", "PTA mobile tax calculator", "Duty and tax for registering a mobile phone with PTA."),
+        ("zakat_calculator", "Zakat calculator", "Zakat on gold, silver, cash and investments."),
+        ("ai_smart_calculator", "AI tax calculator", "Describe your case in words and let the AI work out the tax."),
+    ]),
+]
+
+
+def tax_calculators(request):
+    """One page that lists every calculator — for generic 'tax calculator' searches."""
+    flat = [name for _, items in CALCULATOR_GROUPS for name, _, _ in items]
+    labels = {name: label for _, items in CALCULATOR_GROUPS for name, label, _ in items}
+    item_list = [{"position": i, "name": labels[n], "url": "https://www.taxbuddyumair.com" + reverse(n)}
+                 for i, n in enumerate(flat, 1)]
+    return render(request, "partials/tax_calculators.html", {
+        "groups": CALCULATOR_GROUPS,
+        "item_list_json": json.dumps({"@context": "https://schema.org", "@type": "ItemList",
+                                      "name": "Tax calculators for Pakistan",
+                                      "itemListElement": [dict(i, **{"@type": "ListItem"}) for i in item_list]}),
+    })
+
 def online_services(request):
     try:
         return render(request, "partials/online_services.html")

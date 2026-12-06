@@ -44,6 +44,7 @@
           Calculators <span class="nav-arrow" aria-hidden="true">▾</span>
         </a>
         <div class="dropdown" role="menu">
+          <a href="{% url 'tax_calculators' %}" role="menuitem"><i class="fas fa-calculator" aria-hidden="true"></i> All calculators</a>
           <a href="{% url 'SalaryCalculator' %}"   role="menuitem"><i class="fas fa-briefcase" aria-hidden="true"></i> Salary Tax Calculator</a>
           <a href="{% url 'BusinessCalculator' %}" role="menuitem"><i class="fas fa-building" aria-hidden="true"></i> Business Tax Calculator</a>
           <a href="{% url 'AOPCalculator' %}"      role="menuitem"><i class="fas fa-handshake" aria-hidden="true"></i> AOP Tax Calculator</a>
@@ -147,6 +148,7 @@
         <span><i class="fas fa-calculator" aria-hidden="true"></i> Calculators</span> <span class="mob-arrow">▾</span>
       </button>
       <div class="mobile-nav-sub" id="mob-calc">
+        <a href="{% url 'tax_calculators' %}">All calculators</a>
         <a href="{% url 'SalaryCalculator' %}">Salary Tax Calculator</a>
         <a href="{% url 'BusinessCalculator' %}">Business Tax Calculator</a>
         <a href="{% url 'AOPCalculator' %}">AOP Tax Calculator</a>

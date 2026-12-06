@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+
+{% block title %}Tax Calculator Pakistan 2026-27 — All FBR Income Tax Calculators | TaxBuddy Umair{% endblock %}
+{% block meta_desc %}Free tax calculators for Pakistan, Tax Year 2026-27: salary, business, AOP, property, capital gains, withholding, super tax, freelancer, vehicle, PTA mobile and zakat — all in one place.{% endblock %}
+
+{% block schema_extra %}
+<script type="application/ld+json">{{ item_list_json|safe }}</script>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.tc-group{background:var(--white,#fff);border:1px solid var(--border,#E2E8F0);border-radius:var(--radius-lg,12px);padding:22px 26px;margin-bottom:20px}
+.tc-group h2{font-size:18px;font-weight:700;color:var(--navy,#0A2647);margin:0 0 14px}
+.tc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.tc-item{display:block;border:1px solid var(--border,#E2E8F0);border-radius:12px;padding:14px 16px;text-decoration:none;transition:border-color .15s}
+.tc-item:hover{border-color:var(--green,#0D9E72)}
+.tc-item strong{display:block;color:var(--navy,#0A2647);font-size:15px;margin-bottom:4px}
+.tc-item span{color:var(--text-mid,#475569);font-size:13px;line-height:1.55}
+.tc-pick{background:var(--green-light,#E6F7F2);border:1px solid #BCE8D9;border-left:4px solid var(--green,#0D9E72);border-radius:12px;padding:16px 18px;margin:0 0 20px;font-size:14.5px;line-height:1.7;color:var(--text,#0F172A)}
+.tc-pick a{color:var(--green-mid,#0B8A64);font-weight:700}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="article-hero">
+  <div class="article-hero-inner">
+    <div class="breadcrumb">
+      <a href="{% url 'index' %}">Home</a><span class="breadcrumb-sep">›</span><span>Tax Calculators</span>
+    </div>
+    <h1>Tax calculators for Pakistan — Tax Year 2026-27</h1>
+    <div class="article-meta"><span>Income Tax Ordinance 2001</span><span>Free, no sign-up</span></div>
+  </div>
+</div>
+
+<div class="content-grid">
+  <main class="content-main">
+
+    <div class="tc-pick">
+      <strong>Which calculator do I need?</strong><br>
+      Salaried person → <a href="{% url 'SalaryCalculator' %}">salary tax calculator</a>.
+      Shop, business or freelancer → <a href="{% url 'BusinessCalculator' %}">business</a> or <a href="{% url 'freelancer_calculator' %}">freelancer</a> calculator.
+      Buying, selling or renting property → <a href="{% url 'PropertyCalculator' %}">property calculator</a>.
+      Tax deducted on a payment → <a href="{% url 'Withholding_Tax_Card' %}">withholding calculator</a>.
+      Not sure → <a href="{% url 'ai_tax_assistant' %}">ask TaxBuddy Umair AI</a>.
+    </div>
+
+    {% for title, items in groups %}
+    <section class="tc-group" aria-labelledby="tc-{{ forloop.counter }}">
+      <h2 id="tc-{{ forloop.counter }}">{{ title }}</h2>
+      <div class="tc-grid">
+        {% for name, label, desc in items %}
+        <a class="tc-item" href="{% url name %}"><strong>{{ label }}</strong><span>{{ desc }}</span></a>
+        {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+
+    <section class="tc-group">
+      <h2>Rates behind the calculators</h2>
+      <p style="margin:0 0 10px;color:var(--text-mid,#475569);line-height:1.7">Each calculator uses the rates for the tax year it shows. The full tables are on the <a href="{% url 'income_tax_rates' %}">income tax rates</a> and <a href="{% url 'withholding_tax_rates' %}">withholding tax rates</a> pages. Results are estimates for education, not tax advice — <a href="{% url 'editorial_policy' %}">how we check them</a>.</p>
+    </section>
+
+  </main>
+  <aside class="content-sidebar">
+    {% include 'partials/sidebar.html' %}
+  </aside>
+</div>
+{% endblock %}

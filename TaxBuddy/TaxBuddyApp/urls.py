@@ -62,6 +62,7 @@ urlpatterns = [
     #path('tax-quiz/', views.tax_knowledge_quiz, name='tax_knowledge_quiz'),
 
     # ── CALCULATORS ───────────────────────────────────────────
+    path('tax-calculators/', views.tax_calculators, name='tax_calculators'),
     path('SalaryCalculator/', views.SalaryCalculator, name='SalaryCalculator'),
     path('BusinessCalculator/', views.BusinessCalculator, name='BusinessCalculator'),
     path('AOPCalculator/', views.AOPCalculator, name='AOPCalculator'),

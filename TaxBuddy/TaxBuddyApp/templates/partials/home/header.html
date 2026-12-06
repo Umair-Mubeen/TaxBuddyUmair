@@ -15,6 +15,7 @@
       <li class="has-dropdown">
         <a href="#" aria-haspopup="true" aria-expanded="false">Tax Calculators <i class="fas fa-chevron-down" aria-hidden="true"></i></a>
         <div class="dropdown" role="menu">
+          <a href="{% url 'tax_calculators' %}" role="menuitem"><i class="fas fa-calculator" aria-hidden="true"></i> All calculators</a>
           <a href="{% url 'SalaryCalculator' %}" role="menuitem"><i class="fas fa-briefcase" aria-hidden="true"></i> Salary Tax Calculator</a>
           <a href="{% url 'BusinessCalculator' %}" role="menuitem"><i class="fas fa-building" aria-hidden="true"></i> Business Tax Calculator</a>
           <a href="{% url 'AOPCalculator' %}" role="menuitem"><i class="fas fa-handshake" aria-hidden="true"></i> AOP Tax Calculator</a>

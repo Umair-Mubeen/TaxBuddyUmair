@@ -15,6 +15,7 @@ PAGE_LASTMOD = {
     'income_tax_rates': date(2026, 12, 5),       # own page: salary, business, company, 4C, 4AB (Batch 5)
     'income_tax_guides': date(2026, 12, 5),      # topic hub links (Batch 7)
     'editorial_policy': date(2026, 12, 5),       # new page (Batch 7)
+    'tax_calculators': date(2026, 12, 6),        # new page: all calculators (Batch 9)
 }
 
 
@@ -168,6 +169,7 @@ class CalculatorSitemap(Sitemap):
 
     def items(self):
         return [
+            'tax_calculators',
             'SalaryCalculator',
             'BusinessCalculator',
             'AOPCalculator',

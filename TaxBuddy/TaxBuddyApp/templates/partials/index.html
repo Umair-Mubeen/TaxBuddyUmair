@@ -6,7 +6,7 @@
 {% block schema_extra %}{% include 'partials/schema_faqpage.html' with faq_list=faqs %}{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@800&display=swap">
+{# Inter 800 now comes with the main async font request in base.html (Batch 10) #}
 <link rel="stylesheet" href="{% static 'dist/css/home-v2.css' %}?v=20261120">
 {% endblock %}
 
