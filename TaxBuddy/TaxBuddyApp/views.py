@@ -75,30 +75,12 @@ def validate_income(request_post, field='income_amount'):
 
 def index(request):
     try:
-        questions = Question.objects.filter(
-            is_active=True
-        ).prefetch_related("options")
-
-        questions_list = list(questions)
-        preview_questions = random.sample(questions_list, min(len(questions_list), 3))
-
-        # 3 random income tax blogs
-        income_tax_blogs = list(Blog.objects.filter(
-            status='published',
-            is_deleted=False,
-            type='income_tax'
-        ).order_by('?')[:3])
-
-        # 3 random sales tax blogs
-        sales_tax_blogs = list(Blog.objects.filter(
-            status='published',
-            is_deleted=False,
-            type='sales_tax'
-        ).order_by('?')[:3])
-
-        # Combined — 6 blogs for homepage (3 income + 3 sales)
-        latest_blogs = income_tax_blogs + sales_tax_blogs
-        random.shuffle(latest_blogs)
+        # Batch 11 (speed): the homepage template (index.html + partials/home/*) never used
+        # the random MCQs, the 6 random blogs or the 6 WHT cards. Loading them cost a full
+        # MCQ + options load, two ORDER BY RAND() scans of the blog table (with full article
+        # text) and 6 more queries on every visit. Sections get their data from home_tags.
+        preview_questions = []
+        latest_blogs = []
 
         all_blogs = Blog.objects.filter(
             status='published',
@@ -155,17 +137,7 @@ def index(request):
             ),
         ]
 
-        # WHT Rates for homepage cards — top 6 sections
-        wht_sections = ['236C', '236K', '151', '153', '150', '236Y']
-        PREFERRED_WHT_YEAR = '2026-2027'
-        wht_rates = {}
-        for section in wht_sections:
-            base = WithholdingTaxRate.objects.filter(
-                section__iexact='Section ' + section,
-                is_active=True,
-                tax_year=PREFERRED_WHT_YEAR,  # strict — only this year
-            )
-            wht_rates[section] = base.order_by('order').first()  # None if not added yet
+        wht_rates = {}  # unused by the homepage template (rates come from home_tags.rate_tables)
 
         return render(request, 'index.html', {
             'result': all_blogs,

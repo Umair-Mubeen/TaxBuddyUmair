@@ -26,6 +26,7 @@ def featured_guides(limit=2):
     """Newest published blog posts, used as 'Featured Tax Guides'."""
     try:
         return list(Blog.objects.filter(status="published", is_deleted=False)
+                    .defer("content")  # cards show title/summary only, not the article text
                     .order_by("-created_at")[:int(limit)])
     except Exception:
         return []
