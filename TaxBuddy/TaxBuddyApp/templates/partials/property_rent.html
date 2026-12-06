@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 {% load humanize %}
+{% load home_tags %}
 {% block title %}Rental Income Tax Calculator Pakistan 2026-27 | Property | TaxBuddy Umair{% endblock %}
 {% block meta_desc %}Free rental income tax calculator Pakistan for 2026-27. Calculate tax on property & rental income with allowable deductions under Section 15, Income Tax Ordinance 2001.{% endblock %}
 {% block schema_extra %}{% include 'partials/schema_calculator.html' with calc_name='Property Rental Income Tax Calculator Pakistan Section 15' calc_url='/PropertyCalculator/' %}{% endblock %}
@@ -570,6 +571,58 @@
           </div>
         </div>
         {% endif %}
+{% if rent_examples %}
+    <!-- Batch 12: examples from the same engine as the calculator (shown only when slabs are verified) -->
+    <section class="rent-ex" aria-labelledby="rent-ex-h" style="background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px 26px;margin-top:24px;">
+      <h2 id="rent-ex-h" style="font-size:20px;font-weight:700;color:var(--navy);margin:0 0 8px;">Tax on rental income {{ rent_examples_year }}: examples</h2>
+      <p style="font-size:14px;color:var(--text-mid);margin:0 0 14px;line-height:1.6;">Worked out by this calculator for an individual whose only income is rent, after the 20% repair allowance and no other deductions.</p>
+      <div style="overflow-x:auto;">
+      <table class="rates-table" style="min-width:520px;">
+        <thead><tr><th>Monthly rent</th><th>Annual rent</th><th>Taxable (after 20%)</th><th>Tax per year</th><th>Tax per month</th></tr></thead>
+        <tbody>
+        {% for r in rent_examples %}<tr><td>Rs {{ r.monthly|intcomma }}</td><td>Rs {{ r.annual|intcomma }}</td><td>Rs {{ r.net|intcomma }}</td><td><strong>Rs {{ r.tax_year|floatformat:0|intcomma }}</strong></td><td>Rs {{ r.tax_month|floatformat:0|intcomma }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <p style="font-size:12.5px;color:var(--text-light);margin:10px 0 0;line-height:1.6;">If you also have salary or business income, rent is added to it and the total is taxed, so your figure will differ. Use the calculator above for your own numbers.</p>
+    </section>
+    {% endif %}
+
+    {% rate_tables as rt %}
+    <!-- Batch 12: buying / selling property — same rates as the WHT calculator (database) -->
+    <section aria-labelledby="prop-wht-h" style="background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px 26px;margin-top:24px;">
+      <h2 id="prop-wht-h" style="font-size:20px;font-weight:700;color:var(--navy);margin:0 0 8px;">Buying or selling property? Advance tax under 236C and 236K</h2>
+      <p style="font-size:14px;color:var(--text-mid);margin:0 0 14px;line-height:1.65;">Rental income is only one part of property tax. When a property is sold or transferred, the registering authority collects advance tax from the <strong>seller under section 236C</strong> and from the <strong>buyer under section 236K</strong>, on the value of the property. Rates for {{ rt.year }}:</p>
+      {% if rt.property %}
+      <div style="overflow-x:auto;">
+      <table class="rates-table" style="min-width:480px;">
+        <thead><tr><th>Section</th><th>Filer (ATL)</th><th>Non-filer</th></tr></thead>
+        <tbody>{% for r in rt.property %}<tr><td><strong>{{ r.section }}</strong> {{ r.name }}{% if r.detail %}<br><span style="font-size:12.5px;color:var(--text-light);">{{ r.detail }}</span>{% endif %}</td><td>{{ r.filer }}</td><td>{{ r.non_filer }}</td></tr>{% endfor %}</tbody>
+      </table>
+      </div>
+      {% else %}
+      <p style="font-size:14px;margin:0 0 10px;">See the current rates in the <a href="{% url 'Withholding_Tax_Card' %}">withholding &amp; advance tax calculator</a>.</p>
+      {% endif %}
+      {% if rt.rent %}
+      <h3 style="font-size:16px;font-weight:700;color:var(--navy);margin:18px 0 8px;">Tax deducted by the tenant (section 155)</h3>
+      <div style="overflow-x:auto;">
+      <table class="rates-table" style="min-width:480px;">
+        <thead><tr><th>Rent</th><th>Filer (ATL)</th><th>Non-filer</th></tr></thead>
+        <tbody>{% for r in rt.rent %}<tr><td>{{ r.name }}{% if r.detail %}<br><span style="font-size:12.5px;color:var(--text-light);">{{ r.detail }}</span>{% endif %}</td><td>{{ r.filer }}</td><td>{{ r.non_filer }}</td></tr>{% endfor %}</tbody>
+      </table>
+      </div>
+      {% endif %}
+      <h3 style="font-size:16px;font-weight:700;color:var(--navy);margin:18px 0 8px;">Property calculators and guides</h3>
+      <ul style="margin:0 0 0 18px;font-size:14.5px;line-height:1.9;list-style:disc;">
+        <li><a href="{% url 'capital_gains_tax_calculator' %}">Capital gains tax calculator</a>: tax on the gain when you sell</li>
+        <li><a href="{% url 'karachi_fmv_calculator' %}">Karachi FMV calculator</a>: the FBR value used for 236C and 236K</li>
+        <li><a href="{% url 'Withholding_Tax_Card' %}">Withholding &amp; advance tax calculator</a>: 236C, 236K and 155 in rupees</li>
+        <li><a href="/articles/section-236c-exemption-advance-tax-immovable-property/">Section 236C: who pays and the exemptions</a></li>
+        <li><a href="/articles/when-advance-tax-on-sale-or-transfer-of-immovable-property-becomes-minimum-tax/">When 236C tax becomes minimum tax</a></li>
+        <li><a href="/articles/income-from-property-section-15/">Income from property: section 15 explained</a></li>
+      </ul>
+    </section>
+
 <!-- ── EDITORIAL CONTENT (SEO + value) ── -->
     <article style="background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);padding:28px;margin-top:24px;line-height:1.75;color:var(--text-mid);font-size:15px;">
       <h2 style="font-size:21px;font-weight:700;color:var(--navy);margin:0 0 12px;">How Rental Income Tax Works in Pakistan — Section 15 (2026–27)</h2>

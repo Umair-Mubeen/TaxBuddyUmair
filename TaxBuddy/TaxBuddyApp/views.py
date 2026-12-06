@@ -868,6 +868,46 @@ def SalaryCalculator(request):
     return render(request, 'partials/salary_slab.html', context)
 
 
+# ── Rental income examples (Batch 12) ──────────────────────────────────────
+RENT_EXAMPLE_MONTHLY = [50_000, 75_000, 100_000, 150_000, 250_000, 500_000]
+
+
+def _rent_slabs_verified(year):
+    """True when the rental slabs in the database match the verified non-salaried table
+    (First Schedule, Part I, Division I, clause (1)) — same check as `manage.py ai_selfcheck`."""
+    try:
+        from .management.commands.ai_selfcheck import compare
+        rows = [(float(s.income_min), float(s.income_max) if s.income_max is not None else None,
+                 float(s.rate), float(s.base_income), float(s.base_tax))
+                for s in Property_Business_AOP_Slab.objects.filter(year=year).order_by("income_min")]
+        if not rows:
+            return False
+        diff, _ = compare("rental", year, rows)
+        return diff == []
+    except Exception:
+        return False
+
+
+def _rent_examples(years):
+    """Examples computed by FetchResult — the same engine as the calculator.
+    Assumes rent is the only income and only the 20% repair allowance is claimed.
+    Shown only when the database slabs match the verified table."""
+    if not years or not _rent_slabs_verified(years[0]):
+        return {}
+    try:
+        cur = years[0]
+        rows = []
+        for monthly in RENT_EXAMPLE_MONTHLY:
+            annual = monthly * 12
+            net = annual - round(annual * 0.20)
+            a = FetchResult(cur, cur, 'Rental Income', net)['tax_year_1_result']
+            rows.append({'monthly': monthly, 'annual': annual, 'net': net,
+                         'tax_year': a['total_tax_with_surcharge'], 'tax_month': a['per_month']})
+        return {'rent_examples': rows, 'rent_examples_year': cur}
+    except Exception:          # never break the calculator page because of the examples
+        return {}
+
+
 def PropertyCalculator(request):
     content = {
         "title": "Property / Rental Income Tax Calculator – Pakistan",
@@ -900,6 +940,8 @@ def PropertyCalculator(request):
 
     years = list(TaxBracket.objects.values_list("year", flat=True).distinct().order_by("-year"))
     context = {'content': content, 'title': 'Rental Income', 'url': '/PropertyCalculator', 'years': years}
+    context.update(_rent_examples(list(Property_Business_AOP_Slab.objects.values_list("year", flat=True)
+                                       .distinct().order_by("-year"))))
 
     if request.method == 'POST':
         gross_rent = to_int(request.POST.get('gross_rent', 0))
