@@ -1186,9 +1186,7 @@ def delete_wht_rate(request, pk):
 
 def question_list(request, category_slug=None):
     try:
-        print(category_slug)
         questions = Question.objects.prefetch_related("options").order_by("id")
-        print(questions)
         selected_category = None
         category_not_found = False
 
@@ -1201,7 +1199,6 @@ def question_list(request, category_slug=None):
                 .distinct()
             )
 
-            print(all_categories)
             # Exact slug match first
             for c in all_categories:
                 if slugify(c.strip()) == category_slug:
@@ -2051,6 +2048,7 @@ def Withholding_Tax_Card(request):
             {'key': 'dividends', 'label': '📈 Dividends'},
             {'key': 'imports', 'label': '📦 Imports'},
             {'key': 'goods', 'label': '🛒 Goods'},
+            {'key': 'distribution', 'label': '🚚 Distribution'},   # 236G rows with cat='distribution'
             {'key': 'services', 'label': '💼 Services'},
             {'key': 'contracts', 'label': '📝 Contracts'},
             {'key': 'exports', 'label': '✈️ Exports'},
@@ -2060,7 +2058,6 @@ def Withholding_Tax_Card(request):
             {'key': 'salary', 'label': '💰 Salary'},
             {'key': 'other', 'label': '📋 Other'},
         ]
-        print(categories)
         return render(request, 'partials/wht_calculator.html', {
             'categories': categories,
             'tax_year': tax_year,
@@ -2078,13 +2075,11 @@ def Withholding_Tax_Card(request):
 def wht_rates_api(request):
     try:
         tax_year = request.GET.get('year', '2026-2027')
-        print(tax_year)
 
         rates_qs = WHTRate.objects.filter(
             is_active=True,
             tax_year=tax_year,
         ).order_by('sort_order', 'section')
-        print(rates_qs)
 
         # Sections jahan late filer rate ALAG hoti hai
         LATE_FILER_DIFF_SECTIONS = {'236C', '236K'}
@@ -2308,7 +2303,8 @@ def refund_analyzer_extract(request):
             }],
         )
     except Exception as exc:
-        print("CLAUDE API ERROR:", repr(exc))
+        import logging
+        logging.getLogger(__name__).warning("refund analyzer: Claude API error: %r", exc)
         return JsonResponse(
             {"ok": False, "error": "Could not read the return right now. Please try again."},
             status=502,

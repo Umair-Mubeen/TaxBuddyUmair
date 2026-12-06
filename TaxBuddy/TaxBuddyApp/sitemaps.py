@@ -7,6 +7,20 @@ from django.urls import reverse
 # (e.g. after a Finance Act rate change) so Google sees a fresh signal.
 TOOLS_LASTMOD = date(2026, 11, 26)
 
+# Pages whose content changed after TOOLS_LASTMOD — the real date of the change.
+# When you change a page's content, add or update its line here.
+PAGE_LASTMOD = {
+    'SalaryCalculator': date(2026, 12, 5),       # take-home examples, legal basis (Batch 3)
+    'ai_tax_assistant': date(2026, 12, 5),       # server-rendered landing content (Batch 4)
+    'income_tax_rates': date(2026, 12, 5),       # own page: salary, business, company, 4C, 4AB (Batch 5)
+    'income_tax_guides': date(2026, 12, 5),      # topic hub links (Batch 7)
+    'editorial_policy': date(2026, 12, 5),       # new page (Batch 7)
+}
+
+
+def page_lastmod(name):
+    return PAGE_LASTMOD.get(name, TOOLS_LASTMOD)
+
 from .models import Blog, GlossaryTerm, Instrument
 
 
@@ -83,7 +97,7 @@ class HomeSitemap(Sitemap):
     protocol = 'https'
 
     def lastmod(self, item):
-        return TOOLS_LASTMOD
+        return page_lastmod(item)
 
     def items(self):
         return ['index']
@@ -99,7 +113,7 @@ class StaticSitemap(Sitemap):
     protocol = 'https'
 
     def lastmod(self, item):
-        return TOOLS_LASTMOD
+        return page_lastmod(item)
 
     def items(self):
         return [
@@ -129,6 +143,9 @@ class LegalSitemap(Sitemap):
     priority = 0.3
     protocol = 'https'
 
+    def lastmod(self, item):
+        return PAGE_LASTMOD.get(item)
+
     def items(self):
         return [
             'privacy_policy',
@@ -147,7 +164,7 @@ class CalculatorSitemap(Sitemap):
     protocol = 'https'
 
     def lastmod(self, item):
-        return TOOLS_LASTMOD
+        return page_lastmod(item)
 
     def items(self):
         return [
@@ -203,6 +220,18 @@ class TopicHubSitemap(Sitemap):
     changefreq = 'weekly'
     priority = 0.8
     protocol = 'https'
+
+    def lastmod(self, item):
+        # newest article on the hub, or the day the hubs went live
+        from django.db.models import Q
+        from .topic_hubs import HUBS
+        match = Q()
+        for word in HUBS[item]["keywords"]:
+            match |= Q(title__icontains=word)
+        newest = (Blog.objects.filter(status='published', is_deleted=False).filter(match)
+                  .order_by('-updated_at').values_list('updated_at', flat=True).first())
+        start = date(2026, 12, 5)
+        return max(newest.date(), start) if newest else start
 
     def items(self):
         from .topic_hubs import ORDER
