@@ -872,38 +872,30 @@ def SalaryCalculator(request):
 RENT_EXAMPLE_MONTHLY = [50_000, 75_000, 100_000, 150_000, 250_000, 500_000]
 
 
-def _rent_slabs_verified(year):
-    """True when the rental slabs in the database match the verified non-salaried table
-    (First Schedule, Part I, Division I, clause (1)) — same check as `manage.py ai_selfcheck`."""
-    try:
-        from .management.commands.ai_selfcheck import compare
-        rows = [(float(s.income_min), float(s.income_max) if s.income_max is not None else None,
-                 float(s.rate), float(s.base_income), float(s.base_tax))
-                for s in Property_Business_AOP_Slab.objects.filter(year=year).order_by("income_min")]
-        if not rows:
-            return False
-        diff, _ = compare("rental", year, rows)
-        return diff == []
-    except Exception:
-        return False
+RENT_EXAMPLE_YEAR = "2026-2027"
 
 
-def _rent_examples(years):
-    """Examples computed by FetchResult — the same engine as the calculator.
+def _rent_examples(years=None):
+    """Examples from the verified table in tax_rates_verified (First Schedule, Part I,
+    Division I, clause (1) — individuals other than salaried), using calculate_tax and the
+    10% surcharge above Rs 10 million for non-salaried persons in 2026-27.
     Assumes rent is the only income and only the 20% repair allowance is claimed.
-    Shown only when the database slabs match the verified table."""
-    if not years or not _rent_slabs_verified(years[0]):
-        return {}
+    Does not read the database slabs (Batch 12b)."""
     try:
-        cur = years[0]
+        from . import tax_rates_verified as V
+        rows_v, source = V.table("rental", RENT_EXAMPLE_YEAR)
+        if not rows_v:
+            return {}
+        brackets = {(float(lo), float(hi) if hi is not None else float('inf')): (float(rate), float(base), float(tax))
+                    for lo, hi, rate, base, tax in rows_v}
         rows = []
         for monthly in RENT_EXAMPLE_MONTHLY:
             annual = monthly * 12
             net = annual - round(annual * 0.20)
-            a = FetchResult(cur, cur, 'Rental Income', net)['tax_year_1_result']
+            a = calculate_tax(net, brackets, 0.10)
             rows.append({'monthly': monthly, 'annual': annual, 'net': net,
                          'tax_year': a['total_tax_with_surcharge'], 'tax_month': a['per_month']})
-        return {'rent_examples': rows, 'rent_examples_year': cur}
+        return {'rent_examples': rows, 'rent_examples_year': RENT_EXAMPLE_YEAR, 'rent_examples_source': source}
     except Exception:          # never break the calculator page because of the examples
         return {}
 
@@ -934,14 +926,13 @@ def PropertyCalculator(request):
         "notes": [
             "Repair allowance is 1/5 (20%) of rent chargeable to tax — applied automatically",
             "Other Section 15A deductions are optional and require records",
-            "Section 155 tax withheld by the tenant is adjustable against final liability",
+            "Section 155 tax deducted by the withholding agent is adjustable against final liability",
         ],
     }
 
     years = list(TaxBracket.objects.values_list("year", flat=True).distinct().order_by("-year"))
     context = {'content': content, 'title': 'Rental Income', 'url': '/PropertyCalculator', 'years': years}
-    context.update(_rent_examples(list(Property_Business_AOP_Slab.objects.values_list("year", flat=True)
-                                       .distinct().order_by("-year"))))
+    context.update(_rent_examples())
 
     if request.method == 'POST':
         gross_rent = to_int(request.POST.get('gross_rent', 0))
