@@ -468,9 +468,19 @@ def withholding_tax_rates(request):
             'categories':      categories,
             'categories_meta': categories_meta,
             'tax_year':        tax_year,
+            'iris_lines':      _iris_lines(),
         })
     except Exception as e:
         raise  # was: error text shown with HTTP 200; now a proper 404/500 page + server log
+
+
+def _iris_lines():
+    """IRIS withholding lines explained (Batch 14) — never breaks the rates page."""
+    try:
+        from .iris_lines import iris_lines
+        return iris_lines()
+    except Exception:
+        return []
 
 
 # ── Income tax rates page (Batch 5): built from the verified tables ─────────────

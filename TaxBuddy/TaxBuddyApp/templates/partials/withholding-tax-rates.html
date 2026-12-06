@@ -3,7 +3,7 @@
 {% load custom_filters %}
 
 {% block title %}Withholding Tax Rates Pakistan {{ tax_year }} — Filer vs Non-Filer | TaxBuddy Umair{% endblock %}
-{% block meta_desc %}Complete withholding tax rate card for Tax Year 2027: salary, property, bank profit, cash withdrawal, contracts and more, with ATL and non-ATL rates in one table.{% endblock %}
+{% block meta_desc %}Withholding tax rate card for Tax Year 2027 with ATL and non-ATL rates — salary, property, bank profit, 153 goods and services, 236Y — plus the IRIS return lines explained in plain words.{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -256,6 +256,35 @@
     {% endif %}
   </div>
   {% endfor %}
+
+  {% if iris_lines %}
+  <!-- Batch 14: IRIS lines explained — rates come from the WHT calculator rows (WHTRate, 2026-27) -->
+  <section id="iris-lines" aria-labelledby="iris-h" style="background:var(--white);border:1px solid var(--border);border-radius:12px;padding:22px 22px 10px;margin-top:20px;">
+    <h2 id="iris-h" style="font-size:20px;font-weight:700;color:var(--navy);margin:0 0 8px;">IRIS withholding lines explained</h2>
+    <p style="font-size:14px;color:var(--text-mid);line-height:1.65;margin:0 0 10px;">These are the lines you see in the IRIS return and withholding statements. For each one: what it covers, the rate for tax year 2026-27 and whether the tax is adjustable, minimum or final.</p>
+    <p style="font-size:12.5px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:9px 12px;line-height:1.55;margin:0 0 14px;">Some IRIS lines show a rate inside the wording, such as "@8%" or "ATL @ 11% / non-ATL @ 22%". That rate may be from an earlier year. The 2026-27 rate is in the table.</p>
+    <div class="wht-table-wrap">
+      <table class="wht-table">
+        <thead><tr><th>IRIS line</th><th style="color:#86efac">ATL</th><th style="color:#fca5a5">Non-ATL</th><th>Treatment</th></tr></thead>
+        <tbody>
+        {% for x in iris_lines %}
+          <tr>
+            <td>
+              <span style="font-weight:600;color:var(--navy);display:block;margin-bottom:4px">{{ x.label }}</span>
+              <span style="font-size:12.5px;color:var(--text-mid);display:block;line-height:1.55;margin-bottom:4px">{{ x.what }}</span>
+              <span class="td-section">Section {{ x.section }}</span>
+              <a href="{{ x.link.0 }}" style="font-size:12px;color:var(--green);font-weight:600;margin-left:6px">{{ x.link.1 }} →</a>
+            </td>
+            <td class="td-filer">{% if x.slab %}Slab{% else %}{{ x.filer }}{% endif %}</td>
+            <td class="td-nonfiler">{% if x.slab %}Slab{% else %}{{ x.non_filer }}{% endif %}</td>
+            <td style="font-size:12.5px">{{ x.treatment }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
 
   <!-- Source info -->
   <div style="background:var(--white);border:1px solid var(--border);border-radius:10px;padding:16px;margin-top:16px;display:flex;align-items:flex-start;gap:14px;">
