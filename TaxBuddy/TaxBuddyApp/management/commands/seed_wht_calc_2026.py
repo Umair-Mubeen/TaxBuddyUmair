@@ -99,10 +99,10 @@ ROWS = [
     # ---- IMPORTS / EXPORTS ----
     ('148_p1_2627', '148', 'imports', 'Import — Part I, Twelfth Schedule', '', 'percentage', 1, 1, 2, 'Advance Tax', 'Minimum Tax', None, None, None),
     ('148_p2_2627', '148', 'imports', 'Import — Part II, Twelfth Schedule', '', 'percentage', 2, 2, 4, 'Advance Tax', 'Minimum Tax', None, None, None),
-    ('154_goods_2627', '154', 'exports', 'Export of goods (on proceeds)', '', 'percentage', 1.25, 1.25, 2.5, 'WHT', 'Minimum Tax', None, None, None),
-    ('154_b2b_2627', '154', 'exports', 'Sale to exporter (inland back-to-back)', '', 'percentage', 1.25, 1.25, 2.5, 'WHT', 'Minimum Tax', None, None, None),
-    ('154A_it_2627', '154A', 'exports', 'Export of IT / IT-enabled services — PSEB registered', 'Up to TY2029', 'percentage', 0.25, 0.25, 0.5, 'WHT', 'Final Tax', None, None, None),
-    ('154A_oth_2627', '154A', 'exports', 'Export of IT / IT-enabled services — not PSEB registered', '', 'percentage', 1, 1, 2, 'WHT', 'Final Tax', None, None, None),
+    ('154_goods_2627', '154', 'exports', 'Export of goods (on proceeds)', '', 'percentage', 1.25, 1.25, 1.25, 'WHT', 'Minimum Tax', None, None, None),
+    ('154_b2b_2627', '154', 'exports', 'Sale to exporter (inland back-to-back)', '', 'percentage', 1.25, 1.25, 1.25, 'WHT', 'Minimum Tax', None, None, None),
+    ('154A_it_2627', '154A', 'exports', 'Export of IT / IT-enabled services — PSEB registered', 'Up to TY2029', 'percentage', 0.25, 0.25, 0.25, 'WHT', 'Final Tax', None, None, None),
+    ('154A_oth_2627', '154A', 'exports', 'Export of IT / IT-enabled services — not PSEB registered', '', 'percentage', 1, 1, 1, 'WHT', 'Final Tax', None, None, None),
     ('154B_2627', '154B', 'services', 'Social media platform revenue (YouTube, TikTok etc.)', 'Deducted by bank / payment intermediary', 'percentage', 5, 5, 10, 'WHT', 'Minimum Tax', None, None, None),
 
     # ---- VEHICLES: 234 token (fixed Rs) ----

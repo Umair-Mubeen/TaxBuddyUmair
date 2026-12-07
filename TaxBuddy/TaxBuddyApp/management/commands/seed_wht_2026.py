@@ -101,11 +101,12 @@ ROWS = [
     ('salary', 'Section 149', 'Salary — tax deducted by employer', 'Per salary slab (0%–35%)', 'Same slab (no non-filer surcharge)', 'Employer', 'Annual tax spread over 12 months'),
 
     # ---------- PROPERTY RENT (155) ----------
-    ('other', 'Section 155', 'Property rent — up to Rs 300,000', '0%', '—', 'Tenant / prescribed person', 'Annual rent'),
-    ('other', 'Section 155', 'Property rent — Rs 300,000–600,000', '5%', '—', 'Tenant / prescribed person', 'Of amount over 300,000'),
-    ('other', 'Section 155', 'Property rent — Rs 600,000–2,000,000', 'Rs 15,000 + 10%', '—', 'Tenant / prescribed person', 'Of amount over 600,000'),
-    ('other', 'Section 155', 'Property rent — above Rs 2,000,000', 'Rs 155,000 + 25%', '—', 'Tenant / prescribed person', 'Of amount over 2,000,000'),
-    ('other', 'Section 155', 'Property rent — company', '15%', '30%', 'Tenant / prescribed person', 'On annual rent, flat'),
+    # non-ATL: Tenth Schedule rule 1 (rate increased by 100%) — same as the WHT calculator
+    ('other', 'Section 155', 'Property rent — up to Rs 300,000', '0%', '0%', 'Prescribed person (withholding agent)', 'Annual rent'),
+    ('other', 'Section 155', 'Property rent — Rs 300,000–600,000', '5%', '10%', 'Prescribed person (withholding agent)', 'Of amount over 300,000'),
+    ('other', 'Section 155', 'Property rent — Rs 600,000–2,000,000', 'Rs 15,000 + 10%', 'Rs 30,000 + 20%', 'Prescribed person (withholding agent)', 'Of amount over 600,000'),
+    ('other', 'Section 155', 'Property rent — above Rs 2,000,000', 'Rs 155,000 + 25%', 'Rs 310,000 + 50%', 'Prescribed person (withholding agent)', 'Of amount over 2,000,000'),
+    ('other', 'Section 155', 'Property rent — company', '15%', '30%', 'Prescribed person (withholding agent)', 'On annual rent, flat'),
 
     # ========== SECTION 153 — GOODS, SERVICES & CONTRACTS ==========
     # ---- 153(1)(a) Sale / supply of goods ----
@@ -138,11 +139,17 @@ ROWS = [
     # ---- 153(2A) E-commerce ----
     ('business', 'Section 153(2A)', 'E-commerce — digitally ordered goods/services (digital/banking payment)', '1%', '2%', 'Payment intermediary', 'Adjustable'),
     ('business', 'Section 153(2A)', 'E-commerce — Cash on Delivery (collected by courier)', '2%', '4%', 'Courier business', 'Adjustable'),
-    ('business', 'Section 153', 'Export house — services of stitching/dyeing/printing/embroidery/washing/sizing/weaving', '1%', '2%', 'Exporter / export house', 'Minimum tax'),
+    ('business', 'Section 153', 'Export house — services of stitching/dyeing/printing/embroidery/washing/sizing/weaving', '1.25%', '2.5%', 'Exporter / export house', 'Minimum tax'),
 
     # ---------- IMPORTS / EXPORTS ----------
     ('advance', 'Section 148', 'Import — goods in Part I, Twelfth Schedule', '1%', '2%', 'Customs', 'Minimum (varies for industrial own-use)'),
     ('advance', 'Section 148', 'Import — goods in Part II, Twelfth Schedule', '2%', '4%', 'Customs', 'Minimum (varies for industrial own-use)'),
+    ('advance', 'Section 148', 'Import — goods in Part II, Twelfth Schedule (commercial importer)', '3.5%', '7%', 'Customs', 'Minimum tax'),
+    ('advance', 'Section 148', 'Import — goods in Part III, Twelfth Schedule', '5.5%', '11%', 'Customs', 'Minimum (varies for industrial own-use)'),
+    ('advance', 'Section 148', 'Import — goods in Part III, Twelfth Schedule (commercial importer)', '6%', '12%', 'Customs', 'Minimum tax'),
+    ('advance', 'Section 148', 'Import — manufacturers, S.R.O. 1125(I)/2011 items', '1%', '2%', 'Customs', 'Proviso (a)'),
+    ('advance', 'Section 148', 'Import — finished pharmaceutical products (not made in Pakistan)', '4%', '8%', 'Customs', 'Proviso (b), as certified by DRAP'),
+    ('advance', 'Section 148', 'Import — CKD kits of electric vehicles', '1%', '2%', 'Customs', 'Proviso (c)'),
     ('advance', 'Section 154', 'Export of goods (on realization of proceeds)', '1.25%', '1.25%', 'Authorized dealer (bank)', 'Minimum tax'),
     ('advance', 'Section 154', 'Sale of goods to an exporter (inland back-to-back)', '1.25%', '1.25%', 'Banking company', 'Minimum tax'),
     ('advance', 'Section 154A', 'Export of IT / IT-enabled services (foreign remittance)', '0.25%', '0.25%', 'Authorized dealer (bank)', 'Final (reduced rate, conditions)'),
@@ -189,10 +196,9 @@ ROWS = [
     ('other', 'Section 233', 'Brokerage & commission — others', '12%', '24%', 'The principal', 'Minimum tax'),
     ('other', 'Section 236A', 'Sale by auction (goods/property)', '10%', '20%', 'Auction authority', 'On auction value'),
     ('other', 'Section 236A', 'Auction of immovable property', '5%', '10%', 'Auction authority', 'On auction value'),
-    ('other', 'Section 236G', 'Sales to distributors — fertilizer', '0.25%', '0.70%', 'Manufacturer / commercial importer', 'On sales amount'),
+    ('other', 'Section 236G', 'Sales to distributors — fertilizer', '0.7%', '1.4%', 'Manufacturer / commercial importer', '0.25% if the buyer is on both ATLs (income tax and sales tax)'),
     ('other', 'Section 236G', 'Sales to distributors — other than fertilizer', '0.1%', '2%', 'Manufacturer / commercial importer', 'On sales amount'),
     ('other', 'Section 236H', 'Sales to retailers', '0.5%', '2.5%', 'Manufacturer / distributor', 'On sales amount'),
-    ('other', 'Section 236H', 'Sales to wholesalers', '0.5%', '1%', 'Manufacturer / distributor', 'On sales amount'),
     ('other', 'Section 231C', 'Foreign domestic workers — visa issuance/renewal', 'Rs 200,000', 'Rs 400,000', 'Visa-issuing authority', 'Per visa (agency/sponsor)'),
     ('other', 'Section 236Z', 'Bonus shares issued (value)', '10%', '20%', 'Company issuing bonus shares', 'Final tax'),
 ]
@@ -210,6 +216,12 @@ def _build_rows():
     ]
     rows[idx + 1:idx + 1] = block
     return rows
+
+
+# Rows no longer supported by the law (Ordinance as amended up to 30 June 2026): hidden, not deleted
+RETIRED = [
+    ('Section 236H', 'Sales to wholesalers'),   # s.236H is sales to retailers; sales to wholesalers fall under s.236G
+]
 
 
 class Command(BaseCommand):
@@ -238,6 +250,10 @@ class Command(BaseCommand):
                 created += 1
             else:
                 updated += 1
+        retired = 0
+        for sec, desc in RETIRED:
+            retired += WithholdingTaxRate.objects.filter(
+                tax_year=YEAR, section=sec, description=desc, is_active=True).update(is_active=False)
         self.stdout.write(self.style.SUCCESS(
-            f'WHT {YEAR}: {created} created, {updated} updated, {len(rows)} total.'
+            f'WHT {YEAR}: {created} created, {updated} updated, {retired} retired, {len(rows)} total.'
         ))

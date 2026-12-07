@@ -23,8 +23,8 @@ class LawEvidenceTests(SimpleTestCase):
 
     def test_known_corrections(self):
         self.assertEqual(W.EXPECT["153_export_svc_2627"]["filer"], 1.25)          # Division IV(3), s.153(2)
-        self.assertEqual(W.expected_non_filer("154A_it_2627"), 0.5)                # Tenth Schedule rule 1
-        self.assertEqual(W.expected_non_filer("154_goods_2627"), 2.5)
+        self.assertEqual(W.expected_non_filer("154A_it_2627"), 0.25)               # Tenth Schedule rule 10(ca)
+        self.assertEqual(W.expected_non_filer("154_goods_2627"), 1.25)             # Tenth Schedule rule 10(c)
         self.assertEqual(W.expected_non_filer("153_fmcg_2627"), 11)                # (24C) needs both ATLs
         self.assertEqual(W.EXPECT["151_bank_2627"]["tax_type"], "Separate Block")  # s.7B, not final
         self.assertEqual(W.expected_non_filer("236K_over100_2627"), 18.5)          # Tenth Schedule table
@@ -61,15 +61,15 @@ class SeedTests(SimpleTestCase):
 class CommandTests(TestCase):
     def test_report_apply_and_clean(self):
         call_command("seed_wht_calc_2026", stdout=StringIO())
-        WHTRate.objects.filter(uid="154A_it_2627").update(non_filer=0.25)
+        WHTRate.objects.filter(uid="154A_it_2627").update(non_filer=0.5)
         WHTRate.objects.filter(uid="156_win_2627").delete()
         out = StringIO()
         call_command("audit_wht_rates", stdout=out)
         self.assertIn("154A_it_2627", out.getvalue())
         self.assertIn("156_win_2627", out.getvalue())
-        self.assertEqual(float(WHTRate.objects.get(uid="154A_it_2627").non_filer), 0.25)   # report changes nothing
+        self.assertEqual(float(WHTRate.objects.get(uid="154A_it_2627").non_filer), 0.5)    # report changes nothing
         call_command("audit_wht_rates", "--apply", stdout=StringIO())
-        self.assertEqual(float(WHTRate.objects.get(uid="154A_it_2627").non_filer), 0.5)
+        self.assertEqual(float(WHTRate.objects.get(uid="154A_it_2627").non_filer), 0.25)
         self.assertTrue(WHTRate.objects.filter(uid="156_win_2627").exists())
         out = StringIO()
         call_command("audit_wht_rates", stdout=out)
