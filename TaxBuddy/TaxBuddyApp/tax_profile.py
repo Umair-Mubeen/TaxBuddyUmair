@@ -19,9 +19,9 @@ Rules applied (text checked in law_texts/, ITO as amended by the Finance Act 202
     required, (c) sales tax returns filed if required — not a condition for the
     PSEB exporter (proviso), (d) no credit for foreign tax. s.154A(3): not final
     when a condition fails or the person opts out (option every year with the return).
-  * Persons not on the ATL: deduction at twice the rate (Tenth Schedule, rule 1);
-    where the tax is final, the final tax stays at the First Schedule rate and the
-    excess is adjustable if the return is filed (s.169(4)).
+  * Persons not on the ATL: NO increase for s.154A — rule 10(ca) of the Tenth Schedule
+    ("the provisions of this Schedule shall not apply on tax ... deducted under section 154A").
+    The bank deducts the same 0.25% / 1% whether or not the exporter is on the ATL.
   * Final-tax income stays out of taxable income (s.169(2)) but is still declared
     in the return.
   * Surcharge s.4AB: tax_engine.surcharge_eligibility — 10% above Rs 10 million; for an individual
@@ -70,10 +70,8 @@ EVIDENCE_154A = [
     ("Division IVA: 0.25% PSEB, tax years 2024-2029", "ito", None, ("First", "III", "IVA"), "0.25% of proceeds"),
     ("Division IVA: PSEB rate up to tax year 2029", "ito", None, ("First", "III", "IVA"), "2029"),
     ("Division IVA: 1% any other case", "ito", None, ("First", "III", "IVA"), "1% of proceeds"),
-    ("Tenth Schedule rule 1: non-ATL rate +100%", "ito", None, ("Tenth", None, None),
-     "shall be increased by hundred percent of the rate"),
-    ("s.169(4): final tax at the First Schedule rate, Tenth Schedule excess adjustable", "ito", "169", None,
-     "the excess tax collected under the Tenth Schedule"),
+    ("Tenth Schedule rule 10(ca): no non-ATL increase for s.154A", "ito", None, ("Tenth", None, None, "154A"),
+     "(ca) tax collected or deducted under section 154A"),
 ]
 
 
@@ -91,7 +89,8 @@ def law_evidence(rules=None):
             text = (law_search.get_section(book, sec) or {}).get("text", "")
             src = f"s.{sec}"
         else:
-            text = (law_search.get_schedule(book, sched[0], sched[1], division=sched[2]) or {}).get("text", "")
+            focus = sched[3] if len(sched) > 3 else None        # a long schedule is cut: read the part needed
+            text = (law_search.get_schedule(book, sched[0], sched[1], division=sched[2], focus=focus) or {}).get("text", "")
             src = f"{sched[0]} Schedule" + (f" Part {sched[1]} Division {sched[2]}" if sched[1] else "")
         out.append({"rule": rule, "source": src, "quote": words, "found": _plain(words) in _plain(text)})
     return out
@@ -222,10 +221,13 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
             rate = OTHER_RATE
             working.append(f"0.25% PSEB rate covers tax years 2024-2029 only; {tax_year} → 1%")
         rate_basis = "0.25% (PSEB-certified IT / IT-enabled services)" if rate == PSEB_RATE else "1% (any other case)"
-        ded_rate = rate * (1 if atl_eff else 2)
+        ded_rate = rate                      # Tenth Schedule rule 10(ca): no non-ATL increase for s.154A
         exp_expected = E.rupees(exports * ded_rate)
         working.append(f"Deduction the bank must make: {ded_rate * 100:g}% × {E._rs(exports)} = {E._rs(exp_expected)}"
-                       + ("" if atl_eff else " (not on ATL: rate doubled, Tenth Schedule rule 1)"))
+                       + ("" if atl_eff else " (not on ATL: same rate — the Tenth Schedule does not apply to "
+                                             "s.154A, rule 10(ca))"))
+        if not atl_eff:
+            law.append("Tenth Schedule rule 10(ca)")
         wht_exports = _num(tax_deducted_exports, "Tax deducted from exports")     # confirmed, or None
         withholding["exports (s.154A)"] = {"expected": exp_expected, "confirmed": wht_exports, "assumed": None}
         if wht_exports is not None:
@@ -275,14 +277,12 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
             export_final = exports
             final_tax = E.rupees(exports * rate)
             working.append(f"Final tax = {rate_basis} × {E._rs(exports)} = {E._rs(final_tax)}")
-            if not atl_eff:
-                law.append("s.169(4)")
-                working.append("Not on the ATL: the final tax stays at the First Schedule rate; the extra Tenth "
-                               "Schedule deduction is adjustable if the return is filed (s.169(4))")
             if wht_exports is not None and wht_exports > final_tax:
                 export_adjustable = wht_exports - final_tax
-                working.append(f"Excess deducted {E._rs(export_adjustable)} is adjustable if the return is filed "
-                               "(s.169(4))")
+                working.append(f"Bank deducted {E._rs(export_adjustable)} more than the Division IVA rate — "
+                               "more than the law requires (no non-ATL increase, rule 10(ca)); credited here "
+                               "as tax paid, claim it with the return")
+                assumptions.append("Excess deduction on exports above the Division IVA rate credited as tax paid")
         components.append({"income": "Exports (s.154A)", "amount": exports,
                            "regime": "final" if export_final else "normal",
                            "tax": final_tax if export_final else None, "deducted": wht_exports})
@@ -522,7 +522,7 @@ SCHEMA = {
     "name": "calculate_tax_profile",
     "description": "Whole-year income tax for an individual or AOP with several incomes (salary, business, "
                    "s.154A exports, rent s.15 / s.15A, profit on debt s.7B / s.151, s.4AB surcharge, s.4C super tax): decides the regime of each income (normal / final), applies the 75% salary "
-                   "test, s.154A(2)/(3) conditions, Tenth Schedule for non-ATL, s.4AB surcharge, credits and the "
+                   "test, s.154A(2)/(3) conditions (no non-ATL increase for s.154A, Tenth Schedule rule 10(ca)), s.4AB surcharge, credits and the "
                    "balance payable. Returns confirmed facts, assumptions and missing information. Facts already "
                    "saved for this chat are used automatically; pass only what the user gave or changed.",
     "input_schema": {"type": "object", "properties": {

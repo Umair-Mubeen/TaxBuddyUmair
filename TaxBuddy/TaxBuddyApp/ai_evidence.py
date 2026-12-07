@@ -29,6 +29,10 @@ import json
 import re
 
 from . import law_search
+from . import tax_engine
+
+# a sentence about a provision the Tenth Schedule does not apply to (rule 10): no doubled-rate support
+_NO_TENTH = re.compile(r"\b(?:s\.?|sec(?:tion)?\.?)\s*(?:154A?|149|151B|231AB|235|236)(?![0-9A-Z])", re.I)
 
 LEDGER_VERSION = 1
 MAX_CLAIMS = 30
@@ -479,10 +483,13 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
         sup, unrelated = [], []
         words = _words(sentence)
         ref_read = [s for b, n in refs for s in prim_for(b, n)]
+        # Batch 20: a doubled (non-ATL) rate is never supported for a section outside the Tenth Schedule (rule 10)
+        no_tenth = any(b == "ito" and not tax_engine.tenth_schedule_applies(n)[0] for b, n in refs) or \
+            bool(_NO_TENTH.search(sentence or ""))
         for s in primary:
             hit = fig in s.figs if fig[0] != "amount" else fig[1] in s.amts
-            doubled = (fig[0] == "pct" and tenth and any(g[0] == "pct" and abs(fig[1] - 2 * g[1]) < 1e-9
-                                                         for g in s.figs))
+            doubled = (fig[0] == "pct" and tenth and not no_tenth and any(g[0] == "pct" and abs(fig[1] - 2 * g[1]) < 1e-9
+                                                                          for g in s.figs))
             if not (hit or doubled):
                 continue
             look = fig if hit else ("pct", fig[1] / 2)

@@ -111,16 +111,17 @@ class Section154ATests(SimpleTestCase):
         self.assertEqual(r["result"]["final_tax"], 10_000)
 
     def test_not_on_atl_double_deduction_final_stays(self):
+        # Batch 20 (re-validated): Tenth Schedule rule 10(ca) — no non-ATL increase for s.154A
         r = profile(export_proceeds=1_000_000, pseb_registered=True, on_atl=False, return_filed=True)
         res = r["result"]
-        self.assertEqual(res["withholding"]["exports (s.154A)"]["expected"], 5_000)   # Tenth Schedule rule 1
+        self.assertEqual(res["withholding"]["exports (s.154A)"]["expected"], 2_500)   # rule 10(ca), was 5,000
         self.assertIsNone(res["export_tax_deducted"])              # not confirmed: never treated as deducted
-        self.assertEqual(res["final_tax"], 2_500)                  # s.169(4)
+        self.assertEqual(res["final_tax"], 2_500)
         self.assertEqual(res["adjustable_credits"], 0)
         res = profile(export_proceeds=1_000_000, pseb_registered=True, on_atl=False, return_filed=True,
                       tax_deducted_exports=5_000)["result"]
-        self.assertEqual((res["final_tax"], res["adjustable_credits"]), (2_500, 2_500))
-        self.assertIn("s.169(4)", r["law"])
+        self.assertEqual((res["final_tax"], res["adjustable_credits"]), (2_500, 2_500))   # over-deduction credited
+        self.assertIn("Tenth Schedule rule 10(ca)", r["law"])
 
     def test_condition_c_not_for_pseb(self):
         r = profile(export_proceeds=1_000_000, pseb_registered=True, sales_tax_returns_filed=False)

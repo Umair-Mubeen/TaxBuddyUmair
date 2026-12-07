@@ -359,7 +359,7 @@ TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + [ai_notice.
 # Connected provisions to read with a section (checked against law_texts/).
 RELATED = {
     ("ito", "154A"): ["First Schedule Part III Division IVA (rates: 0.25% PSEB, 1% other)",
-                      "s.169 (final tax; (4) non-ATL excess adjustable)", "s.100BA + Tenth Schedule rule 1 (non-ATL)"],
+                      "s.169 (final tax)", "Tenth Schedule rule 10(ca) (no non-ATL increase for s.154A)"],
     ("ito", "153"): ["First Schedule Part III Division III (rates)", "s.169 (final tax)",
                      "s.100BA + Tenth Schedule rule 1 (non-ATL)"],
     ("ito", "155"): ["First Schedule Part III Division V (rates)", "s.15 / s.15A (income from property)"],

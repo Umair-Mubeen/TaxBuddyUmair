@@ -36,7 +36,8 @@ class VerificationStatusTests(SimpleTestCase):
     def test_prompt_version_and_coverage_rules(self):
         self.assertTrue(ai_views.PROMPT_VERSION)
         p = ai_views.CHAT_PAGE_PROMPT
-        for words in ("NOT in it", "HYPOTHETICAL", "Never say the rate is the same for filers and non-filers",
+        for words in ("NOT in it", "HYPOTHETICAL", "never double 0.25% or 1% for s.154A",   # Batch 20: rule 10(ca) replaced the old doubling rule
+                      
                       "two tax years", "does not by itself make the input admissible"):
             self.assertIn(words.lower(), p.lower(), words)
 

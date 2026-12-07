@@ -223,7 +223,7 @@ class DerivedArithmeticTests(TestCase):
 class Section154AEvidenceTests(TestCase):
     def test_every_rule_found_in_law(self):
         ev = P.law_evidence()
-        self.assertGreaterEqual(len(ev), 14)
+        self.assertGreaterEqual(len(ev), 13)   # Batch 20: Tenth Schedule rule 1 + s.169(4) rows -> one rule 10(ca) row
         self.assertEqual([e["rule"] for e in ev if not e["found"]], [])
 
     def test_conditions_reported(self):

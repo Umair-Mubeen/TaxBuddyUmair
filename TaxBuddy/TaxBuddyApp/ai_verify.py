@@ -318,8 +318,10 @@ def claim_support(answer, calls, user_text="", facts=None):
         if not figs and not amts:
             continue
         claims += 1
+        from .ai_evidence import _NO_TENTH          # Batch 20: rule 10 — no doubled rate for 154A, 149 ...
+        no_tenth = bool(_NO_TENTH.search(line))
         for f in figs:
-            doubled = tenth and any(abs(f[1] - 2 * g[1]) < 1e-9 for g in have if g[0] == "pct")   # non-ATL rate
+            doubled = tenth and not no_tenth and any(abs(f[1] - 2 * g[1]) < 1e-9 for g in have if g[0] == "pct")
             if f[0] == "pct" and f not in have and not doubled:
                 missing.append(f"{f[1]:g}%")
             elif f[0] != "pct" and f not in have:

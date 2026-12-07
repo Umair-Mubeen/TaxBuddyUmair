@@ -867,3 +867,33 @@ def run(name, args):
         return {"error": str(e)}
     except TypeError as e:
         return {"error": f"Bad arguments: {e}"}
+
+
+# ── Tenth Schedule rule 10: withholding provisions with NO non-ATL increase ─────
+# Text checked in law_texts/ito_2001.txt (ITO as amended by the Finance Act 2026). Rule 1 increases the
+# rate by 100% for a person not on the ATL; rule 10 says "the provisions of this Schedule shall not apply
+# on tax collectible or deductible" under these sections. s.155 (old clause (d)) was omitted from rule 10
+# by the Finance Act 2021, so rent IS increased for a person not on the ATL.
+TENTH_SCHEDULE_EXCLUDED = {
+    "149": "rule 10(a): tax deducted under section 149 (salary)",
+    "151B": "rule 10(aa) (FA2026): tax deducted under section 151B from a payment to a non-resident",
+    "152": "rule 10(b): tax deducted under section 152, other than s.152(2A)(a), (b) and (c)",
+    "154": "rule 10(c): tax collected or deducted under section 154 (exports of goods)",
+    "154A": "rule 10(ca): tax collected or deducted under section 154A (exports of services)",
+    "231AB": "rule 10(ga): tax deducted under section 231AB",
+    "235": "rule 10(i): tax deducted under section 235 (electricity)",
+    "236": "rule 10(l): tax collected under section 236 (telephone / internet)",
+}
+
+
+def tenth_schedule_applies(section, sub=None):
+    """(applies, basis). False for the sections listed in rule 10 of the Tenth Schedule.
+    s.152: the Schedule applies only to s.152(2A)(a), (b) and (c)."""
+    sec = str(section or "").upper().replace("S.", "").strip()
+    if sec == "152":
+        if str(sub or "").replace(" ", "").lower() in ("2a)(a", "2a)(b", "2a)(c", "(2a)(a)", "(2a)(b)", "(2a)(c)"):
+            return True, "Tenth Schedule rule 1 (s.152(2A)(a)-(c) are not excluded by rule 10(b))"
+        return False, TENTH_SCHEDULE_EXCLUDED["152"]
+    if sec in TENTH_SCHEDULE_EXCLUDED:
+        return False, TENTH_SCHEDULE_EXCLUDED[sec]
+    return True, "Tenth Schedule rule 1: rate increased by 100% for a person not on the ATL"
