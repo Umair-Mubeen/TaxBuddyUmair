@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 {% load static %}
 {% load humanize %}
-{% block title %}ATL Check — Active Taxpayer List Pakistan 2026 | TaxBuddy Umair{% endblock %}
-{% block meta_desc %}Check your ATL status on FBR Active Taxpayers List Pakistan. Verify filer status by CNIC, NTN or registration number. Updated ATL surcharge and filer benefits guide.{% endblock %}
+{% block title %}ATL Status Check Online — Active Taxpayers List Pakistan 2026 | TaxBuddy Umair{% endblock %}
+{% block meta_desc %}Check ATL status online by CNIC or NTN. Late filer? See the section 182A surcharge (Rs 25,000 individual) and Form ATL-U, the undertaking that puts an individual on the ATL without the surcharge.{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -309,6 +309,33 @@
       </div>
       <p style="font-size:11.5px;color:#A16207;margin:10px 0 0;">Revised under the Finance Act 2026 (previously Rs 1,000 / 10,000 / 20,000).</p>
     </div>
+
+    <!-- Batch 16: Form ATL-U and late-filer consequences — wording follows section 182A of the Ordinance -->
+    <section id="atl-u" aria-labelledby="atl-u-h" style="background:var(--white,#fff);border:1px solid var(--border,#E2E8F0);border-radius:12px;padding:22px 24px;margin-top:20px;line-height:1.7;font-size:14.5px;color:var(--text-mid,#4A5568);">
+      <h2 id="atl-u-h" style="font-size:20px;font-weight:700;color:var(--navy,#0A2647);margin:0 0 10px;">Form ATL-U: getting on the ATL without the surcharge</h2>
+      <p style="margin:0 0 12px;">An <strong>individual</strong> who filed the return after the due date can be included in the Active Taxpayers List without paying the section 182A surcharge, by furnishing an <strong>undertaking</strong> before the Commissioner in the prescribed form (known as Form ATL-U). In the undertaking the individual declares that they will <strong>not purchase, acquire or otherwise obtain ownership or beneficial interest in any property for six months</strong> from the date of the undertaking (section 182A(3)).</p>
+      <ul style="margin:0 0 14px 18px;list-style:disc;">
+        <li>Only for individuals. A company or an AOP that files late must pay the surcharge (Rs 100,000 / Rs 50,000) to be included.</li>
+        <li>The six months run from the date the undertaking is furnished.</li>
+        <li>Paying the surcharge instead (Rs 25,000 for an individual) carries no property condition.</li>
+      </ul>
+      <h3 style="font-size:16px;font-weight:700;color:var(--navy,#0A2647);margin:16px 0 8px;">What happens if a late filer does neither</h3>
+      <p style="margin:0 0 8px;">Under section 182A(1), a person who files after the due date and is not included in the ATL for that year:</p>
+      <ul style="margin:0 0 14px 18px;list-style:disc;">
+        <li>is <strong>not included in the ATL</strong> for that tax year, so withholding is at non-ATL rates;</li>
+        <li>cannot <strong>carry forward a loss</strong> for that tax year;</li>
+        <li>is <strong>not issued a refund</strong> while not on the ATL; and</li>
+        <li>gets <strong>no additional payment for delayed refund</strong> (section 171) for that period.</li>
+      </ul>
+      <h3 style="font-size:16px;font-weight:700;color:var(--navy,#0A2647);margin:16px 0 8px;">Related guides</h3>
+      <ul style="margin:0 0 0 18px;list-style:disc;">
+        <li><a href="/articles/atl-surcharge-waiver/">ATL surcharge waiver</a></li>
+        <li><a href="/articles/when-the-late-filer-will-be-changed-to-active/">When a late filer becomes active</a></li>
+        <li><a href="/articles/benefits-of-being-tax-filer-in-pakistan/">Benefits of being a tax filer in Pakistan</a></li>
+        <li><a href="{% url 'withholding_tax_rates' %}">Withholding tax rates: ATL vs non-ATL</a></li>
+      </ul>
+      <p style="font-size:12px;color:var(--text-light,#718096);margin:14px 0 0;">Source: section 182A, Income Tax Ordinance 2001, as amended by the Finance Act 2026.</p>
+    </section>
 
     {% include 'partials/cta_banner.html' %}
 
