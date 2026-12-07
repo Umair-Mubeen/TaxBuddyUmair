@@ -1,0 +1,34 @@
+"""Batch 17 — AI Assistant privacy: no ad script on shared chats, no caching of chat data,
+e-mail / mobile numbers masked before storing, withholding-agent wording in rental follow-ups.
+Edits ai_chats.py, ai_views.py, ai_cards.py, templates/base.html, templates/partials/ai_shared_chat.html.
+Run once from the folder that contains manage.py:
+    python apply_batch17.py
+Keeps CRLF, makes .bak backups, stops without writing if a file does not match.
+Delete this script and the .bak files afterwards.
+"""
+import json
+import shutil
+import sys
+from pathlib import Path
+
+EDITS = json.loads('{"TaxBuddyApp/ai_chats.py": [["def attach_cookie(request, response):\\n    raw = getattr(request, \\"_tbai_new_uid\\", None)\\n", "def attach_cookie(request, response):\\n    # chat data belongs to one browser: never stored by a proxy or a shared cache\\n    if not response.has_header(\\"Cache-Control\\"):\\n        response[\\"Cache-Control\\"] = \\"private, no-store\\"\\n    raw = getattr(request, \\"_tbai_new_uid\\", None)\\n"], ["_NTN = re.compile(r\\"\\\\b\\\\d{7}-?\\\\d\\\\b\\")\\n\\n", "_NTN = re.compile(r\\"\\\\b\\\\d{7}-?\\\\d\\\\b\\")\\n_EMAIL = re.compile(r\\"\\\\b[\\\\w.+-]+@[\\\\w-]+(?:\\\\.[\\\\w-]+)+\\\\b\\")\\n_PHONE = re.compile(r\\"(?<!\\\\d)(?:\\\\+92|0092|0)[\\\\s-]?3\\\\d{2}[\\\\s-]?\\\\d{7}(?!\\\\d)\\")   # Pakistani mobile numbers\\n\\n"], ["def mask_pii(text):\\n    \\"\\"\\"Mask CNIC (13 digits) and NTN (7+1 digits) before storing.\\"\\"\\"\\n    text = _CNIC.sub(lambda m: \\"*****-*******-\\" + m.group()[-1], text or \\"\\")\\n", "def mask_pii(text):\\n    \\"\\"\\"Mask CNIC (13 digits), NTN (7+1 digits), e-mail addresses and Pakistani mobile numbers before storing.\\"\\"\\"\\n    text = _CNIC.sub(lambda m: \\"*****-*******-\\" + m.group()[-1], text or \\"\\")\\n"], ["    text = _CNIC.sub(lambda m: \\"*****-*******-\\" + m.group()[-1], text or \\"\\")\\n    return _NTN.sub(lambda m: \\"*******-\\" + m.group()[-1], text)\\n", "    text = _CNIC.sub(lambda m: \\"*****-*******-\\" + m.group()[-1], text or \\"\\")\\n    text = _EMAIL.sub(\\"[email]\\", text)\\n    text = _PHONE.sub(lambda m: \\"03**-****\\" + m.group()[-3:], text)\\n    return _NTN.sub(lambda m: \\"*******-\\" + m.group()[-1], text)\\n"], ["    resp[\\"X-Robots-Tag\\"] = \\"noindex, nofollow\\"     # shared chats stay out of Google\\n    return resp", "    resp[\\"X-Robots-Tag\\"] = \\"noindex, nofollow\\"     # shared chats stay out of Google\\n    resp[\\"Cache-Control\\"] = \\"private, no-store\\"\\n    resp[\\"Referrer-Policy\\"] = \\"no-referrer\\"          # the link token never travels in a Referer header\\n    return resp"]], "TaxBuddyApp/ai_cards.py": [["    \\"calculate_income_tax:rental\\": {\\n        \\"en\\": [\\"How much tax will my tenant deduct under s.155?\\", \\"Can I deduct repairs from my rental income?\\"],\\n        \\"roman\\": [\\"Tenant s.155 me kitna tax kaatega?\\", \\"Kiraye ki income se repair ka kharcha minus ho sakta hai?\\"],\\n        \\"ur\\": [\\"\\u06a9\\u0631\\u0627\\u06cc\\u06c1 \\u062f\\u0627\\u0631 \\u0633\\u06cc\\u06a9\\u0634\\u0646 155 \\u0645\\u06cc\\u06ba \\u06a9\\u062a\\u0646\\u0627 \\u0679\\u06cc\\u06a9\\u0633 \\u06a9\\u0627\\u0679\\u06d2 \\u06af\\u0627\\u061f\\", \\"\\u06a9\\u06cc\\u0627 \\u06a9\\u0631\\u0627\\u0626\\u06d2 \\u06a9\\u06cc \\u0622\\u0645\\u062f\\u0646\\u06cc \\u0633\\u06d2 \\u0645\\u0631\\u0645\\u062a \\u06a9\\u0627 \\u062e\\u0631\\u0686 \\u0645\\u0646\\u06c1\\u0627 \\u06c1\\u0648 \\u0633\\u06a9\\u062a\\u0627 \\u06c1\\u06d2\\u061f\\"]},\\n    \\"calculate_income_tax:business\\": {\\n", "    \\"calculate_income_tax:rental\\": {\\n        \\"en\\": [\\"How much tax will the withholding agent deduct from my rent under s.155?\\", \\"Can I deduct repairs from my rental income?\\"],\\n        \\"roman\\": [\\"Withholding agent s.155 me mere kiraye se kitna tax kaatega?\\", \\"Kiraye ki income se repair ka kharcha minus ho sakta hai?\\"],\\n        \\"ur\\": [\\"\\u0648\\u062f\\u06c1\\u0648\\u0644\\u0688\\u0646\\u06af \\u0627\\u06cc\\u062c\\u0646\\u0679 \\u0633\\u06cc\\u06a9\\u0634\\u0646 155 \\u06a9\\u06d2 \\u062a\\u062d\\u062a \\u0645\\u06cc\\u0631\\u06d2 \\u06a9\\u0631\\u0627\\u0626\\u06d2 \\u0633\\u06d2 \\u06a9\\u062a\\u0646\\u0627 \\u0679\\u06cc\\u06a9\\u0633 \\u06a9\\u0627\\u0679\\u06d2 \\u06af\\u0627\\u061f\\", \\"\\u06a9\\u06cc\\u0627 \\u06a9\\u0631\\u0627\\u0626\\u06d2 \\u06a9\\u06cc \\u0622\\u0645\\u062f\\u0646\\u06cc \\u0633\\u06d2 \\u0645\\u0631\\u0645\\u062a \\u06a9\\u0627 \\u062e\\u0631\\u0686 \\u0645\\u0646\\u06c1\\u0627 \\u06c1\\u0648 \\u0633\\u06a9\\u062a\\u0627 \\u06c1\\u06d2\\u061f\\"]},\\n    \\"calculate_income_tax:business\\": {\\n"]], "TaxBuddyApp/ai_views.py": [["        content_type=\\"text/event-stream\\")\\n    resp[\\"Cache-Control\\"] = \\"no-cache\\"\\n    resp[\\"X-Accel-Buffering\\"] = \\"no\\"      # tell nginx not to buffer the stream\\n", "        content_type=\\"text/event-stream\\")\\n    resp[\\"Cache-Control\\"] = \\"private, no-store, no-cache\\"\\n    resp[\\"X-Accel-Buffering\\"] = \\"no\\"      # tell nginx not to buffer the stream\\n"]], "TaxBuddyApp/templates/base.html": [["\\n  <script async src=\\"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9107458294991357\\"\\n     crossorigin=\\"anonymous\\"></script>\\n\\n", "\\n  {% block adsense %}<script async src=\\"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9107458294991357\\"\\n     crossorigin=\\"anonymous\\"></script>{% endblock %}\\n\\n"]], "TaxBuddyApp/templates/partials/ai_shared_chat.html": [["{% block head_extra %}<meta name=\\"robots\\" content=\\"noindex, nofollow\\">{% endblock %}\\n{% block top_ad %}{% endblock %}\\n", "{% block head_extra %}<meta name=\\"robots\\" content=\\"noindex, nofollow\\">{% endblock %}\\n{% block adsense %}{% endblock %}{# no ad script on shared chats: it would read the private link token #}\\n{% block top_ad %}{% endblock %}\\n"]]}')
+out = {}
+for rel, pairs in EDITS.items():
+    path = Path(rel)
+    if not path.exists():
+        sys.exit(f"STOP: {path} not found. Run this next to manage.py.")
+    raw = path.read_bytes()
+    crlf = b"\r\n" in raw
+    text = raw.decode("utf-8").replace("\r\n", "\n")
+    if rel.endswith('ai_chats.py') and '_PHONE = re.compile' in text:
+        sys.exit("STOP: Batch 17 already applied")
+    for i, (old, new) in enumerate(pairs, 1):
+        if text.count(old) != 1:
+            sys.exit(f"STOP: {path} edit {i} does not match your file. Nothing was written. Send me this file.")
+        text = text.replace(old, new)
+    out[path] = (text, crlf)
+for path, (text, crlf) in out.items():
+    shutil.copy2(path, str(path) + ".bak")
+    path.write_bytes((text.replace("\n", "\r\n") if crlf else text).encode("utf-8"))
+    print("updated", path)
+print("Done.")

@@ -693,7 +693,7 @@ def ai_chat_stream(request):
         _stream_agent(CHAT_PAGE_PROMPT, msgs, request=request, conv=conv, user_msg=user_msg,
                       route=ai_router.pick(user_msg, bool(files), AI_MODEL)),
         content_type="text/event-stream")
-    resp["Cache-Control"] = "no-cache"
+    resp["Cache-Control"] = "private, no-store, no-cache"
     resp["X-Accel-Buffering"] = "no"      # tell nginx not to buffer the stream
     return ai_chats.attach_cookie(request, resp)
 

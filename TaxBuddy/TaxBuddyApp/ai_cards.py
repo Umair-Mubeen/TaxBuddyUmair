@@ -472,9 +472,9 @@ _FOLLOW = {
         "roman": ["Salary tax legally kaise kam karun?", "Agar rent ki income bhi ho to?"],
         "ur": ["تنخواہ پر ٹیکس قانونی طور پر کیسے کم کروں؟", "اگر کرائے کی آمدنی بھی ہو تو؟"]},
     "calculate_income_tax:rental": {
-        "en": ["How much tax will my tenant deduct under s.155?", "Can I deduct repairs from my rental income?"],
-        "roman": ["Tenant s.155 me kitna tax kaatega?", "Kiraye ki income se repair ka kharcha minus ho sakta hai?"],
-        "ur": ["کرایہ دار سیکشن 155 میں کتنا ٹیکس کاٹے گا؟", "کیا کرائے کی آمدنی سے مرمت کا خرچ منہا ہو سکتا ہے؟"]},
+        "en": ["How much tax will the withholding agent deduct from my rent under s.155?", "Can I deduct repairs from my rental income?"],
+        "roman": ["Withholding agent s.155 me mere kiraye se kitna tax kaatega?", "Kiraye ki income se repair ka kharcha minus ho sakta hai?"],
+        "ur": ["ودہولڈنگ ایجنٹ سیکشن 155 کے تحت میرے کرائے سے کتنا ٹیکس کاٹے گا؟", "کیا کرائے کی آمدنی سے مرمت کا خرچ منہا ہو سکتا ہے؟"]},
     "calculate_income_tax:business": {
         "en": ["When is advance tax under s.147 due?", "Which business expenses can I deduct?"],
         "roman": ["Advance tax (147) kab jama karna hai?", "Business ke kaunse kharche minus ho sakte hain?"],

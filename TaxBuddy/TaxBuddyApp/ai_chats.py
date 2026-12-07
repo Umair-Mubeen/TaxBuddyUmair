@@ -56,6 +56,9 @@ def owner_id(request):
 
 
 def attach_cookie(request, response):
+    # chat data belongs to one browser: never stored by a proxy or a shared cache
+    if not response.has_header("Cache-Control"):
+        response["Cache-Control"] = "private, no-store"
     raw = getattr(request, "_tbai_new_uid", None)
     if raw:
         response.set_cookie(COOKIE, raw, max_age=COOKIE_AGE, httponly=True,
@@ -66,10 +69,14 @@ def attach_cookie(request, response):
 # ── privacy ──────────────────────────────────────────────────────────────────
 _CNIC = re.compile(r"\b\d{5}-?\d{7}-?\d\b")
 _NTN = re.compile(r"\b\d{7}-?\d\b")
+_EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
+_PHONE = re.compile(r"(?<!\d)(?:\+92|0092|0)[\s-]?3\d{2}[\s-]?\d{7}(?!\d)")   # Pakistani mobile numbers
 
 def mask_pii(text):
-    """Mask CNIC (13 digits) and NTN (7+1 digits) before storing."""
+    """Mask CNIC (13 digits), NTN (7+1 digits), e-mail addresses and Pakistani mobile numbers before storing."""
     text = _CNIC.sub(lambda m: "*****-*******-" + m.group()[-1], text or "")
+    text = _EMAIL.sub("[email]", text)
+    text = _PHONE.sub(lambda m: "03**-****" + m.group()[-3:], text)
     return _NTN.sub(lambda m: "*******-" + m.group()[-1], text)
 
 
@@ -341,4 +348,6 @@ def shared_chat(request, token):
         "meta_title": f"{conv.title} — shared TaxBuddy Umair AI chat",
     })
     resp["X-Robots-Tag"] = "noindex, nofollow"     # shared chats stay out of Google
+    resp["Cache-Control"] = "private, no-store"
+    resp["Referrer-Policy"] = "no-referrer"          # the link token never travels in a Referer header
     return resp
