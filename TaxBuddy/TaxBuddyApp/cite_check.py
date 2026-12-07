@@ -24,6 +24,40 @@ _SALES = re.compile(r"sales\s*tax|\bSTA\b|1990|federal excise", re.I)
 _RULES_ST = re.compile(r"sales\s*tax\s*rules|ST\s*Rules", re.I)
 
 
+# A book named anywhere on a line (Batch 18): used for references in a list such as
+# "Section 8B(1), 8B(2), 10(1) and its first proviso, Sales Tax Act 1990".
+_NAMED = re.compile(r"Sales\s*Tax\s*Rules|ST\s*Rules|Sales\s*Tax\s*Act|\bSTA\b|Federal\s*Excise|"
+                    r"Income\s*Tax\s*Rules|IT\s*Rules|Income\s*Tax\s*Ordinance|\bITO\b", re.I)
+# words that may stand between a reference list and the book's name
+_GLUE = re.compile(r"\b(?:and|or|its|first|second|third|fourth|proviso|provisos|read|with|of|the|sub-?sections?|"
+                   r"clauses?|sections?|rules?|ss?|r|u|explanation|aur)\b", re.I)
+
+
+def _named_book(name, rule):
+    n = name.lower()
+    if rule:
+        return "st_rules" if ("sales" in n or n.startswith("st")) else "it_rules"
+    return "sta" if ("sales" in n or n == "sta" or "excise" in n) else "ito"
+
+
+def _line_book(unit, line, start, end):
+    """Book for a reference with no book words right next to it, from the rest of the line:
+    the next book name on the line when only other references / joining words stand between,
+    else the last book named earlier on the line. None = the line names no book."""
+    rule = unit.lower().startswith("r")
+    nxt = _NAMED.search(line, end)
+    if nxt:
+        gap = line[end:nxt.start()]
+        rest = _GLUE.sub(" ", _REF.sub(" ", gap))
+        rest = re.sub(r"\(\w{1,4}\)|(?<![A-Za-z])\d{1,3}[A-Z]{0,4}\b|[\d(),&/\-–—:\s.]", "", rest)
+        if not rest and ";" not in gap:
+            return _named_book(nxt.group(0), rule)
+    prev = None
+    for m in _NAMED.finditer(line, 0, start):
+        prev = m
+    return _named_book(prev.group(0), rule) if prev else None
+
+
 def _book_for(unit, before, after):
     """Which book a reference points to, from the words right around it."""
     rule = unit.lower().startswith("r")
@@ -46,7 +80,7 @@ def extract(text):
         for m in _REF.finditer(line):
             unit = m.group(0)[: m.start(1) - m.start(0)].strip()
             ctx = line[max(0, m.start() - 40): m.end() + 60]
-            book = _book_for(unit, line[max(0, m.start() - 30): m.start()], line[m.end(): m.end() + 45])
+            book = _resolve(unit, line, m)
             if unit.lower().startswith("r") and re.search(r"schedule", ctx, re.I) and not re.search(r"rules,?\s*20\d\d", ctx, re.I):
                 continue                      # "Tenth Schedule, rule 1" is not an Income Tax Rule
             for num in _ONE.findall(re.sub(r"\(\w{1,4}\)", "", m.group(1))):
@@ -54,6 +88,32 @@ def extract(text):
                 if num.isdigit() and int(num) > 400:
                     continue
                 out.append((book, num, unit, no))
+    return out
+
+
+def _resolve(unit, line, m):
+    before, after = line[max(0, m.start() - 30): m.start()], line[m.end(): m.end() + 45]
+    near = _book_for(unit, before, after)
+    if near != "ito" or _NAMED.search(before[-12:] + " " + after[:20] or ""):
+        return near                       # named right next to the reference
+    return _line_book(unit, line, m.start(), m.end()) or near
+
+
+def extract_subs(text):
+    """[(book, section, first sub-unit)] for 's.153(1)(b)', 'section 37(1A)', 'Rule 81B(6)',
+    with the same book resolution as extract()."""
+    out = []
+    for line in str(text or "").splitlines():
+        for m in re.finditer(r"(?<![\w/])((?:Sections?|Secs?\.|Sec|S\.|s\.|u/s|Rules?|R\.|r\.)\s*)(\d{1,3}[A-Z]{0,4})"
+                             r"\s?\((\w{1,4})\)", line, re.I):
+            out.append((_resolve(m.group(1).strip(), line, m), m.group(2).upper(), m.group(3)))
+        # further items of a list: "Section 8B(1), 8B(2), 10(1)"
+        for m in _REF.finditer(line):
+            unit = m.group(0)[: m.start(1) - m.start(0)].strip()
+            book = _resolve(unit, line, m)
+            for j, sm in enumerate(re.finditer(r"(?<![\w(])(\d{1,3}[A-Z]{0,4})\((\w{1,4})\)", m.group(1))):
+                if j:
+                    out.append((book, sm.group(1).upper(), sm.group(2)))
     return out
 
 

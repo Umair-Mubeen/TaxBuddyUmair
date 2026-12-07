@@ -389,14 +389,7 @@ def _cites(text):
 def _subrefs(text):
     """[(book, section, first sub-unit)] for 's.153(1)(b)', 'section 37(1A)', 'Rule 81B(6)'."""
     from . import cite_check
-    out = []
-    for line in str(text or "").splitlines():
-        for m in re.finditer(r"(?<![\w/])((?:Sections?|Secs?\.|Sec|S\.|s\.|u/s|Rules?|R\.|r\.)\s*)(\d{1,3}[A-Z]{0,4})"
-                             r"\s?\((\w{1,4})\)", line, re.I):
-            book = cite_check._book_for(m.group(1).strip(), line[max(0, m.start() - 30): m.start()],
-                                        line[m.end(): m.end() + 45])
-            out.append((book, m.group(2).upper(), m.group(3)))
-    return out
+    return cite_check.extract_subs(text)
 
 
 def _claim(claims, cid_state, text, category, atom=None, refs=None, tax_year=None):
@@ -454,6 +447,25 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
             except Exception:
                 exists[k] = None
         return exists[k]
+
+    # Batch 18: a reference left on the Income Tax Ordinance by default is read as the Sales Tax Act
+    # when the ITO has no such section / sub-unit, the STA has it, and the answer is about the STA
+    # (it names the Act or read STA text). Existence never makes a claim "supported" by itself.
+    sta_context = bool(re.search(r"sales\s*tax\s*act|\bSTA\b", answer or "", re.I)) or \
+        any((s.book or "") == "sta" for s in primary)
+
+    def rebook(book, num, sub=None):
+        if book != "ito" or not sta_context:
+            return book
+        if section_exists("ito", num) is False and section_exists("sta", num):
+            return "sta"
+        if sub and section_exists("sta", num):
+            try:
+                if not law_search.get_clause("ito", num, sub) and law_search.get_clause("sta", num, sub):
+                    return "sta"
+            except Exception:
+                pass
+        return book
 
     def prim_for(book, num):
         return [s for s in primary if (s.book or "ito") == book and law_search._norm(s.provision or "") == num]
@@ -592,7 +604,11 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
             s_refs[s.sid].add(("ito", m.group(1)))
     nonexist = {(b, n) for b, n, e in bad if not e}
     unread = {(b, n) for b, n, e in bad if e}
+    sub_sta = {n for b, n, sub in _subrefs(answer) if rebook(b, n, sub) == "sta"}
     for book, num in _cites(answer):
+        book = rebook(book, num)
+        if book == "ito" and num in sub_sta and section_exists("sta", num):
+            book = "sta"                    # the answer cites STA sub-units of this number
         if (book, num) in seen:
             continue
         seen.add((book, num))
@@ -634,6 +650,7 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
             else:
                 c["result"], c["reason"] = "unsupported", "provision exists but its text was not read for this answer"
     for book, num, sub in _subrefs(answer):
+        book = rebook(book, num, sub)
         key = (book, num, sub)
         if key in seen:
             continue

@@ -10,3 +10,10 @@ TaxBuddy/reg.xlsx
 ~$*
 __pycache__/
 *.pyc
+
+ai_uploads_tmp/
+.env.*
+*.sqlite3
+*.log
+staticfiles/
+*.bak
