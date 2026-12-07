@@ -32,6 +32,12 @@ Rules applied (text checked in law_texts/, ITO as amended by the Finance Act 202
     (s.39(5)); the s.151 deduction is credited against it and is not minimum tax
     (s.151(3)(b)). Above Rs 5 million: Income from Other Sources at the normal rates,
     and the s.151 deduction is minimum tax on that profit (s.151(3)).
+  * Rent of an individual / AOP (s.15): normal-regime income since the Finance Act 2021 omitted
+    s.15(6) (no separate Division VIA rate). s.15A(1)(a): one-fifth of the gross rent is allowed for
+    repairs; other s.15A deductions only when the user gives them. The s.155 deduction by the
+    withholding agent is adjustable (s.155(2), which made it final, was omitted by the Finance Act 2010).
+  * An input this calculator does not know is never dropped silently: it is listed in
+    unrecognised_inputs, the liability becomes conditional and the answer must say it was left out.
   * Super tax s.4C on "income" (taxable income + profit on debt etc., s.4C(2)).
   * Liability and payable are kept apart. Withholding is kept as expected (what the law requires
     the payer to deduct), confirmed (what the user says was deducted) and assumed (never used: an
@@ -128,7 +134,8 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
                         opt_out_154A=False, foreign_tax_credit_claimed=None,
                         tax_deducted_salary=None, tax_deducted_exports=None, other_adjustable_tax=0,
                         profit_on_debt=0, profit_on_debt_source="bank", tax_deducted_profit_on_debt=None,
-                        slabs=None, **_ignored):
+                        rental_income=0, property_expenses=None, tax_deducted_rent=None,
+                        slabs=None, **unrecognised):
     ty = E._year_end(tax_year)
     tax_year = f"{ty - 1}-{ty}"
     taxpayer = (taxpayer or "individual").lower()
@@ -143,9 +150,19 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
 
     facts, assumptions, missing, decisions, components, working, law = [], [], [], [], [], [], []
     conditional = False
+    warnings = []
 
     def fact(label, value):
         facts.append(f"{label}: {value}")
+
+    # ── inputs this calculator does not know: never dropped silently ─────────
+    unknown_inputs = {k: v for k, v in unrecognised.items() if v not in (None, "", 0, False, [], {})}
+    if unknown_inputs:
+        conditional = True
+        listed = "; ".join(f"{k} = {E._rs(v) if isinstance(v, (int, float)) else v}" for k, v in unknown_inputs.items())
+        warnings.append(f"NOT INCLUDED in this calculation (the calculator does not handle it): {listed}. "
+                        "The tax shown leaves it out and may be understated.")
+        missing.append("Treatment of: " + ", ".join(unknown_inputs) + " (not included in the figures)")
 
     fact("Tax year", tax_year)
     fact("Taxpayer", taxpayer)
@@ -270,6 +287,35 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
                            "regime": "final" if export_final else "normal",
                            "tax": final_tax if export_final else None, "deducted": wht_exports})
 
+    # ── rent: income from property (s.15 / s.15A) ────────────────────────────
+    rent = _num(rental_income, "Rental income") or 0
+    rent_income = 0
+    wht_rent = None
+    if rent:
+        fact("Gross rent for the year (s.15)", E._rs(rent))
+        law += ["s.15", "s.15A"]
+        repairs = E.rupees(rent / 5)
+        pe = _num(property_expenses, "Other property deductions (s.15A)")
+        rent_income = max(0, rent - repairs - (pe or 0))
+        working.append(f"Income from property = rent {E._rs(rent)} − repairs allowance 1/5 {E._rs(repairs)} "
+                       "(s.15A(1)(a))" + (f" − other s.15A deductions {E._rs(pe)}" if pe else "")
+                       + f" = {E._rs(rent_income)}")
+        if pe is None:
+            assumptions.append("No other s.15A deductions (insurance, local taxes, ground rent, mortgage profit, "
+                               "collection charges up to 4% ...) — not stated")
+        else:
+            fact("Other s.15A deductions", E._rs(pe))
+        decisions.append({"income": "Rent (income from property)", "regime": "normal",
+                          "basis": "s.15 / s.15A; taxed with other normal income at Division I rates (s.15(6), "
+                                   "the separate rental rate, was omitted by the Finance Act 2021)"})
+        wht_rent = _num(tax_deducted_rent, "Tax deducted from rent")     # confirmed, or None
+        withholding["rent (s.155)"] = {"expected": None, "confirmed": wht_rent, "assumed": None}
+        if wht_rent is not None:
+            fact("Tax deducted from rent under s.155 (confirmed)", E._rs(wht_rent))
+            law.append("s.155")
+        components.append({"income": "Rent (s.15)", "amount": rent, "taxable": rent_income, "regime": "normal",
+                           "tax": None, "deducted": wht_rent})
+
     # ── profit on debt: s.7B separate block or normal head ───────────────────
     pod = _num(profit_on_debt, "Profit on debt") or 0
     pod_src = str(profit_on_debt_source or "bank").lower()
@@ -312,7 +358,7 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
                            "deducted": d})
 
     # ── normal regime: salary + business (+ exports out of final tax) ─────────
-    other_normal = bp + export_normal + pod_normal
+    other_normal = bp + rent_income + export_normal + pod_normal
     normal_income = salary + other_normal
     tax = surcharge = 0
     rate_type = None
@@ -397,6 +443,8 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
         payable_missing.append("Tax deducted by the employer under s.149 (from the salary certificate)")
     if pod and not pod_ded_known:
         payable_missing.append("Tax deducted by the bank under s.151 (deduction certificate)")
+    if rent and wht_rent is None:
+        payable_missing.append("Tax deducted from rent by the withholding agent under s.155 (0 if none was deducted)")
     if exports and wht_exports is None:
         payable_missing.append("Tax deducted by the bank from export proceeds under s.154A (bank certificate)")
     other_adj = _num(other_adjustable_tax, "Other adjustable tax") or 0
@@ -405,7 +453,7 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
     final_settled = (E.rupees(min(wht_exports, final_tax)) if wht_exports is not None else None) if export_final else 0
     final_short = final_tax - (final_settled or 0)
     pod_credit = d if pod and d is not None else 0
-    adjustable = E.rupees((ded_sal or 0) + export_adjustable + other_adj + pod_credit)
+    adjustable = E.rupees((ded_sal or 0) + export_adjustable + other_adj + pod_credit + (wht_rent or 0))
     confirmed = E.rupees(sum(w["confirmed"] for w in withholding.values() if w["confirmed"] is not None) + other_adj)
     expected = E.rupees(sum(w["expected"] for w in withholding.values() if w["expected"] is not None))
     still_due = normal_total + minimum_extra + pod_sep_tax + super_tax + final_short
@@ -448,6 +496,7 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
                    "rates_used": rate_type,
                    **({"alternatives": alternatives} if alternatives else {})},
         "missing_for_balance": payable_missing,
+        **({"unrecognised_inputs": unknown_inputs, "warnings": warnings} if unknown_inputs else {}),
         **({"conditions_154A": conditions_154A, "law_evidence": evidence} if exports else {}),
         "regime_decisions": decisions,
         "components": components,
@@ -463,14 +512,16 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
                   ["The TOTAL TAX LIABILITY is complete (exact). Only the balance payable / refundable waits for the "
                    "tax deducted listed in missing_for_balance — do not call the liability conditional for that."]
                   if payable_missing else []) + [
-            "State total_tax_liability exactly as returned; never add tax deducted to the liability."],
+            "State total_tax_liability exactly as returned; never add tax deducted to the liability."]
+                 + (["Tell the user plainly which inputs were NOT included (see warnings) and that the tax may be "
+                     "understated; do not present the figure as complete."] if unknown_inputs else []),
     }
 
 
 SCHEMA = {
     "name": "calculate_tax_profile",
     "description": "Whole-year income tax for an individual or AOP with several incomes (salary, business, "
-                   "s.154A exports, profit on debt s.7B / s.151, s.4AB surcharge, s.4C super tax): decides the regime of each income (normal / final), applies the 75% salary "
+                   "s.154A exports, rent s.15 / s.15A, profit on debt s.7B / s.151, s.4AB surcharge, s.4C super tax): decides the regime of each income (normal / final), applies the 75% salary "
                    "test, s.154A(2)/(3) conditions, Tenth Schedule for non-ATL, s.4AB surcharge, credits and the "
                    "balance payable. Returns confirmed facts, assumptions and missing information. Facts already "
                    "saved for this chat are used automatically; pass only what the user gave or changed.",
@@ -496,6 +547,11 @@ SCHEMA = {
         "profit_on_debt": {"type": "number", "description": "gross bank / NSS / securities profit for the year"},
         "profit_on_debt_source": {"type": "string", "enum": ["bank", "government_security", "other"]},
         "tax_deducted_profit_on_debt": {"type": "number", "description": "s.151 tax deducted by the bank"},
+        "rental_income": {"type": "number", "description": "gross rent received / receivable for the year (s.15)"},
+        "property_expenses": {"type": "number", "description": "other s.15A deductions the user gives (insurance, "
+                                                               "local taxes, mortgage profit ...); the 1/5 repairs "
+                                                               "allowance is applied automatically"},
+        "tax_deducted_rent": {"type": "number", "description": "s.155 tax deducted by the withholding agent"},
         "hypothetical": {"type": "boolean", "description": "true for a 'what if ...' question: works on a copy, "
                                                            "the user's confirmed facts stay unchanged"},
         "scenario": {"type": "string", "description": "what-if branch name to create / continue"},

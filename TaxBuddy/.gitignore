@@ -1,2 +1,9 @@
 
 *.bak
+
+ai_uploads_tmp/
+.env.*
+*.sqlite3
+*.log
+staticfiles/
+*.bak

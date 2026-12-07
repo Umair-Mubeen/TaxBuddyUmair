@@ -333,18 +333,21 @@ _PROFILE_L = {
                deducted="Tax already deducted", bal="Balance payable", refund="Refundable",
                pending="Balance: waiting for tax deducted", exact="Exact", cond="Conditional",
                why="Depends on the assumptions / missing items listed in the answer",
+               left_out="Some income given is NOT included in this figure — the tax may be understated",
                salaried="salaried rates", non="non-salaried rates", aop="AOP rates"),
     "roman": dict(title="Kul income tax", normal="Normal tax", surcharge="Surcharge (s.4AB)", sep="Munafa par tax (s.7B)",
                   final="Final tax", minimum="Minimum tax (izafi)", super="Super tax (s.4C)",
                   deducted="Pehle se kata hua tax", bal="Baqi qabil-e-adaigi", refund="Wapsi (refund)",
                   pending="Baqi: kate hue tax ka intezar", exact="Pakka", cond="Mashroot",
                   why="Jawab mein likhe mafroozaat / ghair mojood maloomat par mabni",
+                  left_out="Di gayi kuch income is figure mein shamil NAHI — tax kam dikh sakta hai",
                   salaried="salaried rates", non="non-salaried rates", aop="AOP rates"),
     "ur": dict(title="کل انکم ٹیکس", normal="نارمل ٹیکس", surcharge="سرچارج (4AB)", sep="منافع پر ٹیکس (7B)",
                final="حتمی ٹیکس", minimum="کم از کم ٹیکس (اضافی)", super="سپر ٹیکس (4C)",
                deducted="پہلے سے کٹا ہوا ٹیکس", bal="باقی قابلِ ادائیگی", refund="واپسی (ریفنڈ)",
                pending="باقی: کٹے ہوئے ٹیکس کا انتظار", exact="حتمی", cond="مشروط",
                why="جواب میں لکھے گئے مفروضوں اور نامکمل معلومات پر منحصر",
+               left_out="دی گئی کچھ آمدنی اس رقم میں شامل نہیں — ٹیکس کم دکھ سکتا ہے",
                salaried="تنخواہ دار شرح", non="غیر تنخواہ دار شرح", aop="AOP شرح"),
 }
 
@@ -375,13 +378,14 @@ def profile_card(name, args, res, lang="en"):
     else:
         extra.append([L["bal"], _amount(pay or 0)])
     cond = (r.get("liability_status") or r.get("status")) != "exact"
+    left_out = bool(res.get("unrecognised_inputs"))
     own = income_label(r, lang, r.get("tax_year", ""))
     title, sub = own if own else (L["title"], r.get("tax_year", ""))
     return {"type": "calc", "tool": name, "title": title, "subtitle": sub,
             "label": L["title"], "amount": _amount(r.get("total_tax_liability")),
             "extra": extra, "conditional": cond,
             "nature": {"type": "conditional" if cond else "exact", "label": L["cond"] if cond else L["exact"],
-                       "why": L["why"] if cond else ""},
+                       "why": L["left_out"] if left_out else (L["why"] if cond else "")},
             "working": [str(w) for w in (res.get("working") or [])][:12],
             "law": [str(x) for x in (res.get("law") or []) if x][:8], "link": _profile_link(r)}
 

@@ -32,7 +32,9 @@ from . import tax_engine, tax_profile
 logger = logging.getLogger(__name__)
 
 EXTRA_KEYS = ["resident", "salary_frequency", "property_type", "property_acquisition_date",
-              "property_disposal_date", "property_value", "rental_income", "other_income"]
+              "property_disposal_date", "property_value", "other_income"]
+# saved facts that are income but have no rule in calculate_tax_profile: passed on so the result warns
+UNHANDLED_INCOME = ("other_income",)
 KEYS = tax_profile.FACT_KEYS + EXTRA_KEYS
 STATUSES = ("confirmed", "assumed", "hypothetical")
 _CTX = contextvars.ContextVar("tbai_case", default=None)
@@ -171,8 +173,12 @@ def calculate_tax_profile(hypothetical=False, scenario=None, switch_to=None, **a
     data = _state()["data"]
     facts = current()
     params = {k: v for k, v in facts.items() if k in tax_profile.FACT_KEYS}
+    # never drop an input silently: unknown arguments and saved income the calculator has no rule for
+    # go to the calculator, which lists them as NOT INCLUDED and makes the result conditional
+    unhandled = {k: v for k, v in args.items() if k not in KEYS and v not in (None, "")}
+    unhandled.update({k: facts[k] for k in UNHANDLED_INCOME if facts.get(k) not in (None, "", 0)})
     try:
-        res = tax_profile.compute_tax_profile(**params)
+        res = tax_profile.compute_tax_profile(**params, **unhandled)
     except tax_engine.EngineError as e:
         return {"error": str(e), "facts": _described(data["active"])}
     sc = data["scenarios"][data["active"]]
