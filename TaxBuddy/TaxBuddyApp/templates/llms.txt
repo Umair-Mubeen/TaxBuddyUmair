@@ -3,8 +3,9 @@
 > Pakistan's free tax education platform. Clear, up-to-date guidance and free calculators for income tax, sales tax, property tax and FBR compliance — based on the Income Tax Ordinance 2001 and the Sales Tax Act 1990, and updated for Finance Act 2026 (Tax Year 2026-27). Created by Umair Mubeen, an independent Pakistani tax educator.
 
 ## Calculators & tools
+- [All Tax Calculators](https://www.taxbuddyumair.com/tax-calculators/): Every calculator on the site in one place, grouped by salaried, business, property, withholding and other taxes.
 - [Salary Tax Calculator 2026-27](https://www.taxbuddyumair.com/SalaryCalculator/): Estimate income tax on a monthly or annual salary using the Finance Act 2026 slabs.
-- [Rental Income Tax Calculator](https://www.taxbuddyumair.com/PropertyCalculator/): Tax on rental income under section 15 after the one-fifth repair allowance.
+- [Rental Income Tax Calculator](https://www.taxbuddyumair.com/PropertyCalculator/): Tax on rental income under section 15 after the one-fifth repair allowance, with worked examples for Tax Year 2026-27 and the 236C, 236K and section 155 rates.
 - [Capital Gains Tax Calculator](https://www.taxbuddyumair.com/capital-gains-tax-calculator/): CGT on immovable property and securities.
 - [Business Tax Calculator](https://www.taxbuddyumair.com/BusinessCalculator/): Income tax for individuals and sole proprietors on business income.
 - [AOP Tax Calculator](https://www.taxbuddyumair.com/AOPCalculator/): Tax for Associations of Persons.
@@ -12,28 +13,40 @@
 - [PTA Mobile Tax Calculator](https://www.taxbuddyumair.com/pta-mobile-tax-calculator/): PTA registration tax on imported mobile phones (passport vs CNIC).
 - [Zakat Calculator](https://www.taxbuddyumair.com/zakat-calculator/): Shariah-based Zakat at 2.5% on gold, silver, cash and investments, using the silver Nisab.
 - [Karachi FMV Calculator](https://www.taxbuddyumair.com/karachi-fmv-calculator/): FBR fair market value of property by area in Karachi.
-- [Withholding Tax Card](https://www.taxbuddyumair.com/Withholding-Tax-Card/): Full filer vs non-filer withholding and advance tax rates (236C, 236K, 151, 153, 231AB and more).
+- [Withholding Tax Card](https://www.taxbuddyumair.com/Withholding-Tax-Card/): Withholding and advance tax calculator with ATL vs non-ATL rates (148, 151, 153, 154, 155, 236C, 236K, 231AB and more), checked against the Ordinance.
 - [Section 153 WHT Calculator](https://www.taxbuddyumair.com/section-153-withholding-tax-calculator/): Withholding tax on payments for goods, services and contracts, by category, filer vs non-filer.
 - [Super Tax Calculator (Section 4C)](https://www.taxbuddyumair.com/TaxCalculator4C/): Super tax on high-earning persons and companies by income band.
 - [Advance Tax Calculator (Section 147)](https://www.taxbuddyumair.com/advance-tax-calculator/): Quarterly advance income tax instalments and due dates.
 - [Motor Vehicle Tax Calculator](https://www.taxbuddyumair.com/motor-vehicle-tax-calculator/): Advance tax on vehicle registration (231B), transfer and annual token tax (234), filer vs non-filer.
-- [ATL / Filer Status Check](https://www.taxbuddyumair.com/atl-check/): Check Active Taxpayer List status by CNIC or NTN.
+- [Late Filing Penalty Calculator](https://www.taxbuddyumair.com/late-filing-penalty-calculator/): Penalty for filing an income tax return after the due date.
+- [ATL / Filer Status Check](https://www.taxbuddyumair.com/atl-check/): Check Active Taxpayer List status by CNIC or NTN; late-filer surcharge under section 182A and Form ATL-U (the undertaking for individuals).
 - [TaxBuddy AI](https://www.taxbuddyumair.com/ai-chat/): AI assistant for Pakistan tax questions, answering from the ITO 2001, STA 1990, the Rules and the FBR rate card.
+- [AI Smart Tax Calculator](https://www.taxbuddyumair.com/ai-tax-calculator/): Describe your income in plain words for an AI-assisted tax estimate.
 
 ## Guides & reference
+- [Income Tax Rates 2026-27](https://www.taxbuddyumair.com/income-tax-rates/): Slabs for salaried and non-salaried individuals and AOPs, company rates, super tax (section 4C) and earlier years.
 - [Income Tax Guides](https://www.taxbuddyumair.com/income-tax-guides/): Salary, property, business and withholding tax explained under ITO 2001.
 - [Sales Tax Guides](https://www.taxbuddyumair.com/sales-tax-guides/): GST 18%, input/output tax, exemptions, Tier-1 retailers under the Sales Tax Act 1990.
-- [Withholding Tax Rates](https://www.taxbuddyumair.com/withholding-tax-rates/): Section-wise WHT rates for filers and non-filers.
+- [Withholding Tax Rates](https://www.taxbuddyumair.com/withholding-tax-rates/): Section-wise WHT rates for filers and non-filers, plus the IRIS withholding lines explained (what each covers, 2026-27 rate, adjustable/minimum/final).
 - [FBR IRIS Filing Guide](https://www.taxbuddyumair.com/fbr-iris-guide/): How to register and file an income tax return on FBR IRIS.
 - [Tax Calendar](https://www.taxbuddyumair.com/tax-calendar/): Key FBR filing and payment deadlines.
 - [Tax Glossary](https://www.taxbuddyumair.com/glossary/): Plain-language definitions of Pakistani tax terms (filer, ATL, 236C, minimum tax, further tax, etc.).
 - [Income Tax MCQs](https://www.taxbuddyumair.com/income-tax-mcqs-pakistan/): Practice questions on Pakistani income tax.
+
+## Topic hubs
+- [Salary tax](https://www.taxbuddyumair.com/tax-guides/salary/): Guides, calculator and rates for salaried persons.
+- [Business income tax](https://www.taxbuddyumair.com/tax-guides/business/): Individuals, AOPs and companies.
+- [Property tax](https://www.taxbuddyumair.com/tax-guides/property/): Buying, selling, rent and capital gains.
+- [Withholding tax](https://www.taxbuddyumair.com/tax-guides/withholding/): Sections, rates and filer status.
+- [Freelancers and IT exporters](https://www.taxbuddyumair.com/tax-guides/freelancers-it-exporters/): Section 154A, PSEB and filing.
+- [Overseas Pakistanis](https://www.taxbuddyumair.com/tax-guides/overseas-pakistanis/): Residency, foreign income and filing.
 
 ## Content
 - [Blog](https://www.taxbuddyumair.com/blog/): Articles on filer status, property tax, withholding sections, sales tax and FBR updates.
 - [SRO Tracker](https://www.taxbuddyumair.com/sros/): FBR SROs, circulars and notifications.
 
 ## About
+- [Editorial Policy](https://www.taxbuddyumair.com/editorial-policy/): How articles and rates are sourced from the law, reviewed and corrected.
 - [About TaxBuddy Umair](https://www.taxbuddyumair.com/about-us/): Umair Mubeen — independent Pakistani tax educator simplifying FBR income tax, sales tax and property tax. Not affiliated with FBR.
 
 ## Full data
