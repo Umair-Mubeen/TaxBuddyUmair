@@ -91,7 +91,13 @@ def word_amounts(text):
 
 
 # thresholds stated in the system prompt's settled points (the law the model is given every turn)
-STATUTORY = {10_000_000, 5_000_000, 150_000_000, 500_000_000, 100_000_000, 300_000, 400_000, 600_000}
+STATUTORY = {10_000_000, 5_000_000, 150_000_000, 500_000_000, 100_000_000, 300_000, 400_000, 600_000,
+             # Batch 23a — thresholds written in words in the law text (checked in law_texts/):
+             1_500_000,    # s.155(3)(vib): individual / AOP tenant paying "one and a half million" rent
+             75_000,       # s.153(1)(a): goods payments below Rs 75,000 a year
+             30_000,       # s.153(1)(b): services payments below Rs 30,000 a year
+             50_000,       # s.182 entry 1 minimum; STA s.73(1) banking-channel limit
+             25_000}       # s.182A individual ATL surcharge; s.182 entry 9 first default
 
 
 def _walk(obj, out, text_out):

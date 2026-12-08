@@ -223,6 +223,8 @@ def check(answer, tracker):
         in_ref = (book, num) in ref_refs
         if tracker.is_read(book, num) or (not in_ref and tracker.is_allowed(book, num)):
             continue
+        if law_search.omitted_note(book, num) and law_search.says_omitted(answer, num):
+            continue                     # Batch 23a: correctly cited as omitted (e.g. "s.7E was omitted by FA2026")
         seen.add((book, num))
         bad.append((book, num, _exists(book, num)))
     if not bad:

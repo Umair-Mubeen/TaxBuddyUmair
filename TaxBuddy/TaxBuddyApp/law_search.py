@@ -434,6 +434,39 @@ def history(book, number):
     return out[:6]
 
 
+def omitted_note(book, number, sub=None):
+    """Batch 23a: the footnote saying a section (or one of its sub-units) was omitted, e.g.
+    "Section 7E omitted by the Finance Act, 2026." — None when the text records no omission.
+    A section counts only when it is absent from the current text."""
+    try:
+        if sub is None:
+            if _norm(number) in set(sections_in(book)):
+                return None
+            lines = [h for h in history(book, number) if re.search(r"\bomitted\b", h, re.I)]
+        else:
+            s = re.escape(str(sub).strip("() "))
+            lines = [a for a in amendments(book, number)
+                     if re.search(rf"(?:sub-?\s*section|clause)s?\s*(?:\(\w+\)\s*(?:,|and|&)\s*)*\({s}\)[^.]*\bomitted\b",
+                                  a, re.I)]
+    except Exception:
+        return None
+    if not lines:
+        return None
+    return re.sub(r"\s*The omitted.*$", "", lines[-1], flags=re.I).strip()
+
+
+_OMIT_WORDS = re.compile(r"\bomit\w*|\brepeal\w*|no longer (?:in force|exists?|applies)|\bdeleted\b", re.I)
+
+
+def says_omitted(answer, number):
+    """Does the answer say this provision was omitted / repealed (within ~160 characters of naming it)?"""
+    num = re.escape(str(number).strip())
+    for m in re.finditer(rf"(?<![\w.]){num}(?![0-9A-Z])", answer or ""):
+        if _OMIT_WORDS.search((answer or "")[max(0, m.start() - 160): m.end() + 160]):
+            return True
+    return False
+
+
 def _window(text, focus, limit):
     """Part of a long text around the first place the focus words appear."""
     words = [w for w in _tokens(focus) if len(w) > 2]

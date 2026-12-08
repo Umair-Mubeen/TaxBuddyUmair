@@ -627,7 +627,17 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
         got = prim_for(book, num)
         via = next((s for s in primary if (book, num) in s_refs.get(s.sid, ())), None)
         via_sec = next((s for s in secondary if s.tool != "system_rules" and (book, num) in s_refs.get(s.sid, ())), None)
-        if (book, num) in nonexist or section_exists(book, num) is False:
+        omitted = law_search.omitted_note(book, num) if section_exists(book, num) is False else None
+        if omitted:                     # Batch 23a: an omitted section is not a fabricated one
+            if law_search.says_omitted(answer, num):
+                c["evidence"].append({"source": None, "type": "law_text", "tool": None, "excerpt": omitted,
+                                      "relationship": "supports", "note": "amendment footnote in the law text"})
+                c["result"], c["reason"] = "supported", f"omitted provision, and the answer says so ({omitted})"
+            else:
+                c["evidence"].append({"source": None, "type": "law_text", "tool": None, "excerpt": omitted,
+                                      "relationship": "contradicts", "note": "amendment footnote in the law text"})
+                c["result"], c["reason"] = "contradicted", f"{num} is omitted ({omitted}); cited as if in force"
+        elif (book, num) in nonexist or section_exists(book, num) is False:
             c["evidence"].append({"source": None, "type": None, "tool": None, "excerpt": None,
                                   "relationship": "contradicts",
                                   "note": f"no such provision in the {law_search.BOOKS.get(book, ('', book))[1]}"})
@@ -679,6 +689,12 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
                 c["result"], c["reason"] = "supported", f"({sub}) exists in {num}"
             else:
                 c["result"], c["reason"] = "unsupported", f"({sub}) exists in {num} but the text was not read"
+        elif law_search.omitted_note(book, num, sub):          # Batch 23a: omitted sub-unit
+            om = law_search.omitted_note(book, num, sub)
+            if law_search.says_omitted(answer, f"{num}({sub})") or law_search.says_omitted(answer, num):
+                c["result"], c["reason"] = "supported", f"({sub}) of {num} was omitted, and the answer says so"
+            else:
+                c["result"], c["reason"] = "contradicted", f"({sub}) of {num} is omitted ({om}); cited as if in force"
         else:
             c["evidence"].append({"source": None, "type": None, "tool": None, "excerpt": None,
                                   "relationship": "contradicts", "note": f"no sub-unit ({sub}) in {num}"})
@@ -767,6 +783,8 @@ def _judge_words(c, sentence, refs, phrase, primary, secondary, prim_for, condit
         c["result"], c["reason"] = "unsupported", f"no law text read in this answer says this ({c['atom']})"
 
 
+_HEDGE = re.compile(r"\b(?:if|unless|where|except|otherwise|provided|proviso\w*|opt\w*|fails?|instead|"
+                    r"only when|subject to|conditions?)\b", re.I)
 _REGIME_WORD = {"final tax": "final", "final discharge": "final", "minimum tax": "minimum",
                 "adjustable": "adjustable", "not adjustable": "final", "separate block": "separate block"}
 
@@ -776,11 +794,18 @@ def _judge_regime(c, word, sentence, refs, primary, secondary, prim_for, conditi
     nums = {n for _b, n in refs}
     table = [s for s in secondary if s.tool == "tax_regime" and s.regime and
              (not nums or law_search._norm(s.provision or "") in nums)]
-    for s in table:
-        if want not in s.regime and not (want == "final" and "final" in s.regime):
-            c["evidence"].append(_ev(s, "contradicts", None, f"regime of {s.provision}: {s.regime}"))
-            c["result"], c["reason"] = "contradicted", f"the regime table says {s.provision} is {s.regime}, not {want}"
-            return
+    # Batch 23a: the table is a summary. It contradicts only when no provision named in the sentence has the
+    # regime the sentence states, the sentence is not about a condition / proviso, and the statute text read
+    # does not use the word itself (s.153(3) provisos say "adjustable"; s.151(3) says "minimum tax").
+    agree = [s for s in table if want in s.regime or (want == "final" and "final" in s.regime)]
+    statute_says = any(re.search(r"\b%s\b" % re.escape(want.split()[0]), s.text, re.I)
+                       for b, n in refs for s in prim_for(b, n))
+    hedged = bool(_HEDGE.search(sentence or "")) or any("condition" in (s.regime or "") for s in table)
+    if table and not agree and not statute_says and not hedged:
+        s = table[0]
+        c["evidence"].append(_ev(s, "contradicts", None, f"regime of {s.provision}: {s.regime}"))
+        c["result"], c["reason"] = "contradicted", f"the regime table says {s.provision} is {s.regime}, not {want}"
+        return
     quotes = [s for s in primary if s.tool == "tax_regime" and (not nums or law_search._norm(s.provision or "") in nums)
               and want.split()[0] in s.text.lower()]
     texts = [s for b, n in refs for s in prim_for(b, n)
