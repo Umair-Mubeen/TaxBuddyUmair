@@ -163,7 +163,8 @@ class Command(BaseCommand):
         try:
             for q in turns:
                 lang = ai_cards.detect_lang(q)
-                msgs.append({"role": "user", "content": q + "\n\n" + ai_cards.LANG_HINT[lang]})
+                from TaxBuddyApp import ai_context
+                msgs.append({"role": "user", "content": q + ai_context.turn_suffix(q, ai_cards.LANG_HINT[lang])})
                 info = {}
                 earlier = "\n".join(m["content"] for m in msgs if m["role"] == "assistant")
                 answer, used = ai_views._run_agent(ai_views.CHAT_PAGE_PROMPT, list(msgs), max_tokens=2200,

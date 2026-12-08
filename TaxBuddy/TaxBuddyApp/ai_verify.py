@@ -430,6 +430,12 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     checks["legal_claims"] = (["fail", "no evidence for " + ", ".join(unsupported[:3])] if unsupported else
                               ["ok", f"{n_claims} claim(s) supported"] if n_claims else ["na", ""])
 
+    # Batch 25: an informal question with a known governing provision must read it
+    from . import ai_context
+    miss = ai_context.missing_reads(user_text, calls)
+    checks["governing_law"] = (["fail", "governing law not read: " + "; ".join(f"{n} ({s})" for n, s in miss)]
+                               if miss else ["ok", ""] if ai_context.intents(user_text) else ["na", ""])
+
     dropped = [c for c in cards_built if c.get("type") == "calc" and c not in cards_kept]
     totals_bad = []
     flat = re.sub(r"(?<=\d),(?=\d)", "", answer)
@@ -524,6 +530,8 @@ def _strict(checks, calls, bad, answer, user_text, facts, earlier, names, calcs,
         key, reason = "partial", checks["claim_support"][1]
     elif dims["tax_year"]["status"] == "fail":
         key, reason = "partial", dims["tax_year"]["reason"]
+    elif checks.get("governing_law", ["na"])[0] == "fail":
+        key, reason = "partial", checks["governing_law"][1]
     elif "notice_guide" in names:
         key, reason = "review", ""
     elif conditional:

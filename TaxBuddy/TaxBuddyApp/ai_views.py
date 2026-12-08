@@ -27,7 +27,7 @@ from django.views.decorators.csrf import csrf_protect
 
 logger = logging.getLogger(__name__)
 
-from . import agent_tools, ai_facts
+from . import agent_tools, ai_context, ai_facts
 from . import ai_guard
 from . import ai_chats
 from . import cite_check
@@ -458,10 +458,10 @@ def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=N
     if msgs and msgs[-1].get("role") == "user":
         last = msgs[-1].get("content")
         if isinstance(last, str):
-            msgs[-1] = {"role": "user", "content": last + "\n\n" + ai_cards.LANG_HINT[lang]}
+            msgs[-1] = {"role": "user", "content": last + ai_context.turn_suffix(user_msg, ai_cards.LANG_HINT[lang])}
         elif isinstance(last, list) and last and last[-1].get("type") == "text":
             last = list(last)
-            last[-1] = {"type": "text", "text": last[-1]["text"] + "\n\n" + ai_cards.LANG_HINT[lang]}
+            last[-1] = {"type": "text", "text": last[-1]["text"] + ai_context.turn_suffix(user_msg, ai_cards.LANG_HINT[lang])}
             msgs[-1] = {"role": "user", "content": last}
     try:
         for step in range(MAX_AGENT_STEPS + 1):
