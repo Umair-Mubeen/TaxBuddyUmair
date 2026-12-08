@@ -46,6 +46,56 @@ CHUNK_LINES = 40          # non-empty lines per passage
 OVERLAP = 8
 MAX_PASSAGE_CHARS = 1800
 MAX_SECTION_CHARS = 9000
+# Batch 22: a unit up to SOFT_MAX characters is returned whole (the Tenth Schedule is 9,778: rule 10 sat past
+# the old 9,000 cut). Longer units come in pages cut at the start of a numbered rule / sub-section, never mid-list,
+# with an outline of what the other pages hold.
+SOFT_MAX_CHARS = 12000
+_UNIT_START = re.compile(r"(?m)^\W{0,6}(?:\d{1,3}[A-Z]{0,3}\.\s|\(\d{1,3}[A-Z]{0,4}\)\s)")
+_UNIT_HEAD = re.compile(r"(?m)^\W{0,6}(\d{1,3}[A-Z]{0,3}\.|\(\d{1,3}[A-Z]{0,4}\))\s+(.{0,90})")
+
+
+def _paginate(text, limit=MAX_SECTION_CHARS):
+    """Pages of at most ~limit characters, each cut where a numbered unit starts (else at a line end)."""
+    if len(text) <= SOFT_MAX_CHARS:
+        return [text]
+    pages, pos = [], 0
+    while pos < len(text):
+        end = pos + limit
+        if end >= len(text) or len(text) - pos <= SOFT_MAX_CHARS - limit // 2:
+            pages.append(text[pos:])
+            break
+        cuts = [m.start() for m in _UNIT_START.finditer(text, pos + limit // 2, end)]
+        cut = cuts[-1] if cuts else (text.rfind("\n", pos + limit // 2, end) + 1 or end)
+        if cut <= pos:
+            cut = end
+        pages.append(text[pos:cut])
+        pos = cut
+    return pages
+
+
+def _outline(pages, skip):
+    """'p.2: 10. The provisions of this Schedule shall not apply…' for the numbered units on the other pages."""
+    out = []
+    for i, pg in enumerate(pages, 1):
+        if i == skip:
+            continue
+        for m in _UNIT_HEAD.finditer(pg):
+            out.append(f"page {i}: {m.group(1)} {' '.join(m.group(2).split())}")
+    return out[:80]
+
+
+def _page_out(out, text, page):
+    """Fill text / page fields of a result dict from the paged text."""
+    pages = _paginate(text)
+    p = min(max(int(page or 1), 1), len(pages))
+    out["text"] = pages[p - 1]
+    out["truncated"] = len(pages) > 1
+    if len(pages) > 1:
+        out.update(page=p, pages=len(pages), other_pages=_outline(pages, p),
+                   note=(f"Page {p} of {len(pages)}. The other pages hold the units listed in other_pages: read the "
+                         f"page that holds the rule / sub-section you need (page=<n>) before saying the law is "
+                         f"silent or has no exception."))
+    return out
 
 OPEN, CLOSE = "“", "”"
 _TOKEN = re.compile(r"[a-z0-9]+")
@@ -492,7 +542,7 @@ def _window(text, focus, limit):
     return text[start:start + limit]
 
 
-def get_section(book, number, focus=None):
+def get_section(book, number, focus=None, page=None):
     """Current text of section / rule `number` (e.g. '147A', '114', '81B', 's.37(1A)').
     For a long section, `focus` (e.g. 'return not filed', 'salary definition')
     returns the part that mentions those words."""
@@ -517,15 +567,15 @@ def get_section(book, number, focus=None):
     if part:
         out.update(text=part, truncated=True, note=f"Part of the section around '{focus}'.")
     else:
-        out.update(text=text[:MAX_SECTION_CHARS], truncated=len(text) > MAX_SECTION_CHARS)
+        _page_out(out, text, page)
         if out["truncated"]:
             labs = []
             for m in _LABEL.finditer(text):
                 if m.group(1) not in labs:
                     labs.append(m.group(1))
             out["clauses"] = labs[:120]
-            out["note"] = ("Long section: the text is cut. Read one sub-section / clause with clause=<label> "
-                           "(e.g. clause='43A'), or call again with focus=<words>.")
+            out["note"] = out["note"] + (" Or read one sub-section / clause with clause=<label> (e.g. clause='43A'),"
+                                         " or call again with focus=<words>.")
     out["cross_references"] = cross_refs(book, text, num)
     out["amendments"] = amendments(book, num)
     return out
@@ -694,7 +744,7 @@ _ROMAN = {"1": "I", "2": "II", "3": "III", "4": "IV", "5": "V", "6": "VI", "7": 
           "9": "IX", "10": "X", "11": "XI", "12": "XII", "13": "XIII", "14": "XIV", "15": "XV"}
 
 
-def get_schedule(book, schedule, part=None, division=None, clause=None, focus=None):
+def get_schedule(book, schedule, part=None, division=None, clause=None, focus=None, page=None):
     """Text from a Schedule: a Part / Division, or one numbered clause such as
     Second Schedule, Part I, clause (139)."""
     if book not in BOOKS:
@@ -730,10 +780,14 @@ def get_schedule(book, schedule, part=None, division=None, clause=None, focus=No
         lines = lines[st:en]
         label += f", clause ({c})"
     text = "\n".join(lines)
-    if focus and len(text) > MAX_SECTION_CHARS:
-        text = _window(text, focus, MAX_SECTION_CHARS) or text
-    return {"book": BOOKS[book][1], "edition": BOOKS[book][2], "schedule": label,
-            "text": text[:MAX_SECTION_CHARS], "truncated": len(text) > MAX_SECTION_CHARS}
+    out = {"book": BOOKS[book][1], "edition": BOOKS[book][2], "schedule": label}
+    if focus and len(text) > SOFT_MAX_CHARS:
+        part_ = _window(text, focus, MAX_SECTION_CHARS)
+        if part_:
+            out.update(text=part_, truncated=True, note=f"Part of the schedule around '{focus}'.",
+                       other_pages=_outline(_paginate(text), 0))
+            return out
+    return _page_out(out, text, page)
 
 
 # ── search ───────────────────────────────────────────────────────────────────

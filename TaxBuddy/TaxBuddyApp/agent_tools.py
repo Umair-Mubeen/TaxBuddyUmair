@@ -241,7 +241,7 @@ def search_law(query, book=None):
     return {"results": res} if res else {"results": [], "message": "Nothing found. Try other words."}
 
 
-def get_law_section(book, number, focus=None, clause=None):
+def get_law_section(book, number, focus=None, clause=None, page=None):
     """A section / rule, or one sub-unit of it: number '81B(6)' or clause='6' reads sub-rule (6) only."""
     m = re.match(r"^\s*(?:s\.|section|rule)?\s*(\d+[A-Z]{0,4})\s*\((\w+)\)", str(number), re.I)
     if m and not clause:
@@ -251,7 +251,7 @@ def get_law_section(book, number, focus=None, clause=None):
         if res:
             rel = RELATED.get((book, str(res.get("section") or number).upper()))
             return dict(res, related=rel) if rel else res
-    res = law_search.get_section(book, number, focus=focus)
+    res = law_search.get_section(book, number, focus=focus, page=page)
     if res:
         rel = RELATED.get((book, str(res.get("section") or number).upper()))
         if rel:
@@ -293,8 +293,16 @@ def get_definition(book, term):
     return res or {"error": "Could not read the clause.", "excerpt": flat[m.start():m.start() + 600]}
 
 
-def get_law_schedule(book, schedule, part=None, division=None, clause=None, focus=None):
-    res = law_search.get_schedule(book, schedule, part, division, clause, focus)
+def get_law_schedule(book, schedule, part=None, division=None, clause=None, focus=None, page=None):
+    res = law_search.get_schedule(book, schedule, part, division, clause, focus, page)
+    if res and str(schedule).strip().lower().startswith(("tenth", "10")) and clause:
+        # Batch 22: one rule of the Tenth Schedule read alone: attach rule 10's exception list with it
+        whole = law_search.get_schedule(book, "Tenth", focus="shall not apply on tax collectible") or {}
+        m = re.search(r"10\.\s*The provisions of this Schedule shall not apply.*", whole.get("text", ""), re.S)
+        if m:
+            res = dict(res, rule_10_exceptions=m.group(0)[:2500],
+                       rule_10_note="Rule 10: the Schedule (including the rule 1 increase) does NOT apply to the "
+                                    "sections listed here.")
     return res or {"error": "That schedule entry was not found. Check the schedule / part / clause, or use search_law."}
 
 
@@ -336,7 +344,8 @@ TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + [ai_notice.
          "book": {"type": "string", "enum": BOOK_ENUM}, "number": {"type": "string",
                                                                    "description": "e.g. 151, 81B, or 81B(6) for one sub-rule"},
          "focus": {"type": "string", "description": "Optional words to find inside a long section"},
-         "clause": {"type": "string", "description": "One sub-section / clause / sub-rule, e.g. '6', '1A', '43A'"}},
+         "clause": {"type": "string", "description": "One sub-section / clause / sub-rule, e.g. '6', '1A', '43A'"},
+         "page": {"type": "integer", "description": "Page of a long section (see pages / other_pages in the result)"}},
          "required": ["book", "number"]}},
     {"name": "get_definition",
      "description": "Definition of a term from the definitions section (ito s.2, sta s.2, Rules r.2), e.g. book=sta "
@@ -352,7 +361,8 @@ TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + [ai_notice.
          "part": {"type": "string", "description": "I, II, III, IV"},
          "division": {"type": "string", "description": "e.g. VIII, IIB"},
          "clause": {"type": "string", "description": "e.g. 139, 9A"},
-         "focus": {"type": "string"}},
+         "focus": {"type": "string"},
+         "page": {"type": "integer", "description": "Page of a long schedule (see pages / other_pages in the result)"}},
          "required": ["book", "schedule"]}},
 ]
 
