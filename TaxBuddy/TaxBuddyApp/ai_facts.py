@@ -64,8 +64,17 @@ def begin(conv=None):
     """Start a turn: this chat's state (or an empty in-memory state without a chat)."""
     data = _load(conv) if conv is not None else _empty()
     data["turn"] = int(data.get("turn", 0)) + 1
-    _CTX.set({"conv": conv, "data": data})
+    _CTX.set({"conv": conv, "data": data, "said": ({}, False)})
     return current()
+
+
+def note_turn(question):
+    """Batch 27: facts the user's latest message changes ("no longer PSEB", "non-filer hoon"). The next
+    calculate_tax_profile applies them even if the model leaves them out, so an old total is never reused."""
+    from . import ai_context
+    st = _state()
+    st["said"] = ai_context.fact_changes(question)
+    return st["said"]
 
 
 def _state():
@@ -130,11 +139,15 @@ def change(set=None, clear=None, hypothetical=False, scenario=None, switch_to=No
             return {"error": f"No scenario {switch_to}. Scenarios: {', '.join(data['scenarios'])}"}
         data["active"] = switch_to
     changes = _clean(set)
+    replaced = []
     if hypothetical or (scenario and scenario != "base"):
         _branch(scenario if scenario and scenario != "base" else None)
         _apply(data["scenarios"][data["active"]], changes, "hypothetical")
     else:
         st = status if status in STATUSES else "confirmed"
+        base = data["scenarios"]["base"]
+        replaced = [{"fact": k, "was": base[k]["value"], "now": v} for k, v in changes.items()
+                    if k in base and base[k].get("status") == "confirmed" and base[k].get("value") != v]
         _apply(data["scenarios"]["base"], changes, st)
         if data["active"] != "base":            # keep the branch in line with a real change
             _apply(data["scenarios"][data["active"]], changes, st)
@@ -145,7 +158,7 @@ def change(set=None, clear=None, hypothetical=False, scenario=None, switch_to=No
             if sc.pop(k, None) is not None and k not in removed:
                 removed.append(k)
     _save()
-    return {"changed": changes, "cleared": removed}
+    return {"changed": changes, "cleared": removed, "replaced": replaced}
 
 
 def update_case_facts(set=None, clear=None, hypothetical=False, scenario=None, switch_to=None, status=None, **flat):
@@ -167,6 +180,13 @@ def _described(name):
 def calculate_tax_profile(hypothetical=False, scenario=None, switch_to=None, **args):
     """Tool: saved facts + the values given now (the new values win) → whole-year tax.
     hypothetical=True works on a what-if branch and leaves the confirmed facts alone."""
+    said, said_whatif = _state().get("said") or ({}, False)
+    auto = {k: v for k, v in said.items() if k not in args}
+    if auto:                                      # Batch 27: the user's own words win over a missing argument
+        args = {**args, **auto}
+    if said and said_whatif and not hypothetical and not scenario and not switch_to \
+            and _state()["data"]["active"] == "base":
+        hypothetical = True
     out = change(args, None, hypothetical, scenario, switch_to)
     if out.get("error"):
         return out
@@ -189,6 +209,15 @@ def calculate_tax_profile(hypothetical=False, scenario=None, switch_to=None, **a
     if data["active"] != "base":
         res["notes"] = (res.get("notes") or []) + [
             "HYPOTHETICAL scenario: say so; the user's confirmed facts are unchanged (switch_to 'base' to return)."]
+    if auto:
+        res["applied_from_message"] = auto
+        res["notes"] = (res.get("notes") or []) + [
+            "Applied from the user's latest message: " + ", ".join(f"{k} = {v}" for k, v in auto.items())]
+    if out.get("replaced"):
+        res["facts_replaced"] = out["replaced"]
+        res["notes"] = (res.get("notes") or []) + [
+            "A confirmed fact changed (" + "; ".join(f"{r['fact']}: {r['was']} -> {r['now']}" for r in out["replaced"])
+            + "). Tell the user the earlier value was replaced and ask if it was a correction."]
     return res
 
 

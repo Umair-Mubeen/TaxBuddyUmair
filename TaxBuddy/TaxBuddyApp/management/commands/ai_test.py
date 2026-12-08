@@ -164,6 +164,7 @@ class Command(BaseCommand):
             for q in turns:
                 lang = ai_cards.detect_lang(q)
                 from TaxBuddyApp import ai_context
+                ai_facts.note_turn(q)
                 msgs.append({"role": "user", "content": q + ai_context.turn_suffix(q, ai_cards.LANG_HINT[lang])})
                 info = {}
                 earlier = "\n".join(m["content"] for m in msgs if m["role"] == "assistant")

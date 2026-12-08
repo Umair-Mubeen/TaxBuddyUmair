@@ -441,6 +441,7 @@ def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=N
     tools[-1]["cache_control"] = {"type": "ephemeral"}
     system = [{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}]
     ai_facts.begin(conv)                          # this chat's saved case facts
+    ai_facts.note_turn(user_msg)                  # Batch 27: facts this message changes
     if ai_facts.summary():
         system.append({"type": "text", "text": ai_facts.summary()})
     msgs = list(messages)

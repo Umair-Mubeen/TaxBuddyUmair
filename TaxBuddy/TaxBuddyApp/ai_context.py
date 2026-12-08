@@ -89,9 +89,73 @@ def intent_hint(question):
             f"not on memory.]")
 
 
+# ── Batch 27: facts the user changes in this message, and relative dates ─────────────────────
+_ME = re.compile(r"\b(?:i|i'm|im|me|my|main|mein|mai|mera|meri|mere|mujhe|hum|hamara|hamari)\b", re.I)
+_WHATIF = re.compile(r"\bwhat if\b|\bagar\b|\bsuppose\b|\bassume\b|\bfarz\b|\bhota to\b|\bho(?:n|on)? to\b|"
+                     r"\bif (?:i|he|she|we) (?:were|was|am|is|are|had|become|lose)\b", re.I)
+_NEG = r"(?:not|nahi|nahin|nai|na|no longer|without|cancel\w*|expired?|band|lost)"
+_PSEB_NO = re.compile(rf"\b{_NEG}\b\W+(?:\w+\W+){{0,3}}pseb\b|\bpseb\b\W+(?:\w+\W+){{0,3}}{_NEG}\b", re.I)
+_PSEB_YES = re.compile(r"\bpseb\W+(?:\w+\W+){0,2}(?:registered|certified|register)\b", re.I)
+_ATL_NO = re.compile(r"non[- ]?filer|\bfiler\W+(?:\w+\W+)?(?:nahi|nahin|nai|not)\b|not (?:on|in) (?:the )?atl\b|"
+                     r"\batl\W+(?:\w+\W+){0,2}(?:nahi|nahin|nai|not)\b|\b(?:off|removed from) (?:the )?atl\b", re.I)
+_ATL_YES = re.compile(r"\bi am (?:a )?filer\b|\bfiler (?:hoon|hun|hu|hai|hain|ho gaya|ban gaya)\b|\bon the atl\b|"
+                      r"\batl (?:mein|me|par|pe) (?:hoon|hun|hu|hai|aa gaya)\b", re.I)
+
+
+def fact_changes(question):
+    """({fact: value}, is_what_if) stated about the user in this message, e.g. "What if I am no longer
+    registered with PSEB?" -> ({"pseb_registered": False}, True). Only first-person sentences count."""
+    q = str(question or "")
+    if not _ME.search(q):
+        return {}, False
+    out = {}
+    if _PSEB_NO.search(q):
+        out["pseb_registered"] = False
+    elif _PSEB_YES.search(q):
+        out["pseb_registered"] = True
+    if _ATL_NO.search(q):
+        out["on_atl"] = False
+    elif _ATL_YES.search(q):
+        out["on_atl"] = True
+    return out, bool(out) and bool(_WHATIF.search(q))
+
+
+_NUMW = {"ek": 1, "aik": 1, "one": 1, "do": 2, "two": 2, "teen": 3, "three": 3, "chaar": 4, "char": 4, "four": 4,
+         "paanch": 5, "panch": 5, "five": 5, "chhe": 6, "six": 6}
+_REL = re.compile(r"\b(\d{1,2}|ek|aik|one|do|two|teen|three|chaar|char|four|paanch|panch|five|chhe|six)\s*"
+                  r"(saal|sal|years?|yrs?|mahin\w*|months?)\s*(?:pehle|pahle|pehlay|ago|qabl)\b", re.I)
+
+
+def relative_dates(question, now=None):
+    """'2 saal pehle' -> 'about December 2024 (after 1 July 2024)', counted from today in Pakistan."""
+    d = now_pkt(now)
+    out = []
+    for m in _REL.finditer(str(question or "")):
+        n = int(m.group(1)) if m.group(1).isdigit() else _NUMW[m.group(1).lower()]
+        months = n * 12 if m.group(2).lower().startswith(("s", "y")) else n
+        y, mo = divmod(d.year * 12 + d.month - 1 - months, 12)
+        when = datetime(y, mo + 1, 1)
+        side = "after" if (y, mo + 1) > (2024, 7) else "before" if (y, mo + 1) < (2024, 7) else "around"
+        out.append(f"'{m.group(0)}' = about {when:%B %Y} ({side} 1 July 2024)")
+    return out
+
+
+def change_hint(question):
+    ch, whatif = fact_changes(question)
+    if not ch:
+        return ""
+    vals = ", ".join(f"{k} = {str(v).lower()}" for k, v in ch.items())
+    return (f"[The user's message changes: {vals}{' (a what-if)' if whatif else ''}. Recalculate with "
+            f"calculate_tax_profile using these values{' and hypothetical=true' if whatif else ''}; never reuse "
+            f"an earlier total.]")
+
+
 def turn_suffix(question, lang_hint):
-    """Text appended to the user's turn: reply language, today's date, governing law to read."""
-    parts = [lang_hint, today_line(), intent_hint(question)]
+    """Text appended to the user's turn: reply language, today's date, governing law to read, facts the
+    message changes and relative dates worked out from today."""
+    rel = relative_dates(question)
+    parts = [lang_hint, today_line(), intent_hint(question), change_hint(question),
+             ("[Relative dates: " + "; ".join(rel) + ". State this reading in the answer.]") if rel else ""]
     return "\n\n" + "\n".join(p for p in parts if p)
 
 

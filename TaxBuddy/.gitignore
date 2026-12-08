@@ -8,3 +8,4 @@ ai_uploads_tmp/
 staticfiles/
 *.bak
 ai_cleanup_status.json
+apply_batch*.py

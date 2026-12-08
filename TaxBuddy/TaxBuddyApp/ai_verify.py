@@ -436,6 +436,14 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     checks["governing_law"] = (["fail", "governing law not read: " + "; ".join(f"{n} ({s})" for n, s in miss)]
                                if miss else ["ok", ""] if ai_context.intents(user_text) else ["na", ""])
 
+    # Batch 27: the user changed a fact (PSEB, ATL) but the answer gives figures without recalculating
+    said, _whatif = ai_context.fact_changes(user_text)
+    recalculated = any(n == "calculate_tax_profile" for n, _a, _r in ok_calls)
+    if said and (facts or earlier) and _amounts(answer) and not recalculated:
+        checks["facts_change"] = ["fail", "the user changed " + ", ".join(said) + " but the tax was not recalculated"]
+    else:
+        checks["facts_change"] = ["ok", ""] if said else ["na", ""]
+
     dropped = [c for c in cards_built if c.get("type") == "calc" and c not in cards_kept]
     totals_bad = []
     flat = re.sub(r"(?<=\d),(?=\d)", "", answer)
@@ -516,6 +524,8 @@ def _strict(checks, calls, bad, answer, user_text, facts, earlier, names, calcs,
 
     if checks["completion"][0] == "fail":
         key, reason = "not_verified", checks["completion"][1]
+    elif checks.get("facts_change", ["na"])[0] == "fail":         # Batch 27: old figure after a changed fact
+        key, reason = "not_verified", checks["facts_change"][1]
     elif dims["calculation"]["status"] == "fail":
         key, reason = "not_verified", dims["calculation"]["reason"]
     elif dims["citation"]["status"] == "fail":
