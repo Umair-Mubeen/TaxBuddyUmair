@@ -89,7 +89,7 @@ class Command(BaseCommand):
         from TaxBuddyApp import ai_router
         price = (None, None) if model == ai_views.AI_MODEL else (ai_router.PRICE_IN, ai_router.PRICE_OUT)
         usage = ai_guard.Usage(model, *price)
-        rows, passed = [], 0
+        rows, passed, ungraded = [], 0, 0
         for i, va in enumerate(items, 1):
             t0 = time.time()
             answer, used = self._ask(va.turns, usage, model)
@@ -101,24 +101,33 @@ class Command(BaseCommand):
             secs = round(time.time() - t0, 1)
             if verdict == "PASS":
                 passed += 1
+            elif verdict == "UNGRADED":
+                ungraded += 1
             law = any(u in ("search_law", "get_law_section") for u in used)
             if va.pk:
                 from TaxBuddyApp.models import VerifiedAnswer
                 VerifiedAnswer.objects.filter(pk=va.pk).update(
                     last_test=verdict, last_test_note=f"{reason} | tools: {', '.join(sorted(set(used))) or 'NONE'}")
             rows.append([va.golden_no, va.scope, va.question, expected, answer, verdict, reason,
-                         ", ".join(sorted(set(used))) or "NONE", "yes" if law else "no", secs])
-            mark = self.style.SUCCESS("PASS") if verdict == "PASS" else self.style.ERROR("FAIL")
+                         ", ".join(sorted(set(used))) or "NONE", "yes" if law else "no", secs,
+                         "\n".join(getattr(self, "calls", []))])
+            mark = (self.style.SUCCESS("PASS") if verdict == "PASS" else
+                    self.style.WARNING("UNGRADED") if verdict == "UNGRADED" else self.style.ERROR("FAIL"))
             self.stdout.write(f"[{i}/{len(items)}] #{va.golden_no} {mark} {secs}s  {reason[:90]}")
 
-        pct = round(passed * 100 / len(items), 1)
+        graded = len(items) - ungraded
+        pct = round(passed * 100 / graded, 1) if graded else 0.0
         no_tool = sum(1 for r in rows if r[7] == "NONE")
         self.stdout.write(self.style.SUCCESS(
-            f"\nSCORE: {passed}/{len(items)} = {pct}%   |  answers without any tool: {no_tool}"))
+            f"\nSCORE: {passed}/{graded} graded = {pct}%   |  ungraded (judge unreadable after retries): "
+            f"{ungraded}   |  answers without any tool: {no_tool}"))
+        if ungraded:
+            self.stdout.write("UNGRADED (not in the score): "
+                              + ", ".join(f"#{r[0]}" for r in rows if r[5] == "UNGRADED"))
         self.stdout.write(f"Cost of this run (answers only): ${usage.cost_usd:.4f}")
-        self._save_run(o, model, rows, passed, pct, no_tool, usage.cost_usd)
+        self._save_run(o, model, rows, passed, pct, no_tool, usage.cost_usd, ungraded)
         if o["out"]:
-            self._excel(o["out"], rows, passed, pct)
+            self._excel(o["out"], rows, passed, pct, ungraded)
             self.stdout.write(f"Report saved: {o['out']}")
 
     def _golden(self, o):
@@ -147,6 +156,7 @@ class Command(BaseCommand):
         """Ask one question, or a follow-up chat (several questions): returns the last answer.
         self.last holds the last turn's verification badge, cards and language, graded like the chat."""
         msgs, used_all, answer = [], [], ""
+        self.calls = []                          # E1: every tool call with its arguments, all turns
         from TaxBuddyApp import ai_cards, ai_facts
         ai_facts.begin(None)                     # each case starts with no saved facts
         self.last = {}
@@ -161,6 +171,7 @@ class Command(BaseCommand):
                 used_all += used
                 msgs.append({"role": "assistant", "content": answer})
                 calls = info.get("calls", [])
+                self.calls += [_call_summary(c) for c in calls]
                 built = ai_cards.build(calls, lang)
                 kept = ai_cards.consistent(built, answer)
                 verify = ai_views.verification_status(
@@ -172,15 +183,17 @@ class Command(BaseCommand):
             answer = f"[ERROR] {e.__class__.__name__}: {e}"
         return answer, used_all
 
-    def _save_run(self, o, model, rows, passed, pct, no_tool, cost):
+    def _save_run(self, o, model, rows, passed, pct, no_tool, cost, ungraded=0):
         """Save the run and print what changed since the previous run of this model."""
         from TaxBuddyApp.models import AIEvalRun
-        details = [{"no": r[0], "scope": r[1], "result": r[5], "reason": r[6][:200], "tools": r[7]} for r in rows]
+        details = [{"no": r[0], "scope": r[1], "result": r[5], "reason": r[6][:200], "tools": r[7],
+                    "calls": (r[10] if len(r) > 10 else "")[:2000]} for r in rows]
         prev = AIEvalRun.objects.filter(model=model, scope=o.get("scope") or ("" if o.get("set", "golden") == "golden" else o.get("set"))).first()
         scope = o.get("scope") or ("" if o.get("set", "golden") == "golden" else o.get("set"))
-        AIEvalRun.objects.create(model=model, scope=scope, total=len(rows), passed=passed,
+        note = (o.get("note", "") + (f" | ungraded {ungraded}" if ungraded else ""))[:200]
+        AIEvalRun.objects.create(model=model, scope=scope, total=len(rows) - ungraded, passed=passed,
                                  score=pct, no_tool=no_tool, cost_usd=round(cost, 4),
-                                 details=json.dumps(details, ensure_ascii=False), note=o.get("note", "")[:200])
+                                 details=json.dumps(details, ensure_ascii=False), note=note)
         if not prev:
             return
         try:
@@ -195,28 +208,37 @@ class Command(BaseCommand):
             self.stdout.write(self.style.ERROR(f"Newly FAILING: {', '.join('#' + str(n) for n in broke)}"))
         if fixed:
             self.stdout.write(self.style.SUCCESS(f"Newly PASSING: {', '.join('#' + str(n) for n in fixed)}"))
+        # an UNGRADED case is neither newly failing nor newly passing: it was not measured
 
     def _judge(self, client, va, expected, answer):
         if answer.startswith("[ERROR]"):
             return "FAIL", answer[:200]
         msg = (f"SCOPE: {va.scope}\nQUESTION: {va.question}\n\nEXPECTED KEY POINTS:\n{expected}\n\n"
                f"ASSISTANT ANSWER:\n{answer}")
-        try:
-            r = client.messages.create(model=ai_views.AI_MODEL, max_tokens=500, system=JUDGE_PROMPT,
-                                       messages=[{"role": "user", "content": msg}])
-            raw = "".join(getattr(b, "text", "") for b in r.content).strip()
-        except Exception as e:
-            return "FAIL", f"judge error: {e.__class__.__name__}: {str(e)[:120]}"
-        return _parse_verdict(raw)
+        last = ""
+        for attempt in range(1 + JUDGE_RETRIES):      # E1: an empty or unreadable reply is asked again
+            try:
+                r = client.messages.create(model=ai_views.AI_MODEL, max_tokens=500, system=JUDGE_PROMPT,
+                                           messages=[{"role": "user", "content": msg}])
+                raw = "".join(getattr(b, "text", "") for b in r.content).strip()
+                stop = getattr(r, "stop_reason", "")
+            except Exception as e:
+                last = f"judge error: {e.__class__.__name__}: {str(e)[:120]}"
+                continue
+            verdict, reason = _parse_verdict(raw)
+            if verdict != "UNGRADED":
+                return verdict, reason + (f" (judge retry {attempt})" if attempt else "")
+            last = f"{reason} [stop_reason={stop}]"
+        return "UNGRADED", f"{last} — after {1 + JUDGE_RETRIES} tries"
 
-    def _excel(self, path, rows, passed, pct):
+    def _excel(self, path, rows, passed, pct, ungraded=0):
         from openpyxl import Workbook
         from openpyxl.styles import Alignment, Font, PatternFill
         wb = Workbook()
         ws = wb.active
         ws.title = "AI Test"
         ws.append(["#", "Scope", "Sawal", "Expected", "AI answer", "Result", "Reason", "Tools used",
-                   "Law book read?", "Seconds"])
+                   "Law book read?", "Seconds", "Tool calls (arguments)"])
         for r in rows:
             ws.append(r)
         for c in ws[1]:
@@ -226,15 +248,16 @@ class Command(BaseCommand):
             for c in row:
                 c.font = Font(name="Arial", size=10)
                 c.alignment = Alignment(wrap_text=True, vertical="top")
-            row[5].fill = PatternFill("solid", fgColor="D9F5E8" if row[5].value == "PASS" else "FDE2E2")
-        for col, w in zip("ABCDEFGHIJ", [5, 11, 40, 45, 70, 8, 40, 28, 10, 8]):
+            row[5].fill = PatternFill("solid", fgColor={"PASS": "D9F5E8", "UNGRADED": "E6E6E6"}.get(row[5].value, "FDE2E2"))
+        for col, w in zip("ABCDEFGHIJK", [5, 11, 40, 45, 70, 10, 40, 28, 10, 8, 60]):
             ws.column_dimensions[col].width = w
         ws.freeze_panes = "C2"
         s = wb.create_sheet("Score", 0)
         s["A1"], s["B1"] = "Questions", len(rows)
         s["A2"], s["B2"] = "PASS", passed
-        s["A3"], s["B3"] = "Score %", pct
-        s["A4"], s["B4"] = "Run at", time.strftime("%Y-%m-%d %H:%M")
+        s["A3"], s["B3"] = "Ungraded (not scored)", ungraded
+        s["A4"], s["B4"] = "Score % (of graded)", pct
+        s["A5"], s["B5"] = "Run at", time.strftime("%Y-%m-%d %H:%M")
         for r in s.iter_rows():
             for c in r:
                 c.font = Font(name="Arial", size=11, bold=c.column == 1)
@@ -267,9 +290,22 @@ class _Case:
         return ai_regression.structural_check(self.c, last)
 
 
+JUDGE_RETRIES = 2
+
+
+def _call_summary(call):
+    """'tool_name {"arg": ...} -> ok|error' for the report: name, arguments, result status."""
+    try:
+        name, args, res = call[0], call[1], call[2] if len(call) > 2 else None
+    except (TypeError, IndexError):
+        return str(call)[:300]
+    status = "error" if isinstance(res, dict) and res.get("error") else "ok"
+    return f"{name} {json.dumps(args, ensure_ascii=False, default=str)[:300]} -> {status}"
+
+
 def _parse_verdict(raw):
-    """("PASS"|"FAIL", reason) from the judge's reply: plain JSON, JSON inside a
-    ```json block, or a cut-off reply that still says "result": "PASS"."""
+    """("PASS"|"FAIL"|"UNGRADED", reason) from the judge's reply: plain JSON, JSON inside a
+    ```json block, or a cut-off reply that still says "result": "PASS". Empty or unreadable -> UNGRADED."""
     import re
     txt = re.sub(r"^```(?:json)?|```$", "", raw.strip(), flags=re.M).strip()
     a, b = txt.find("{"), txt.rfind("}")
@@ -284,4 +320,4 @@ def _parse_verdict(raw):
     if m:
         why = re.search(r'"?reason"?\s*[:=]\s*"?(.*)', txt, re.I | re.S)
         return m.group(1).upper(), (why.group(1) if why else txt)[:300].strip(' "}\n')
-    return "FAIL", "judge reply unreadable: " + txt[:150]
+    return "UNGRADED", "judge reply unreadable: " + txt[:150]

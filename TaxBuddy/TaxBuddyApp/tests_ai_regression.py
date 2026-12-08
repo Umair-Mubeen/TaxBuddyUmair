@@ -69,7 +69,7 @@ class JudgeParseTests(SimpleTestCase):
         self.assertEqual(P('{"result": "PASS", "reason": "ok"}')[0], "PASS")
         self.assertEqual(P('```json\n{"result": "FAIL", "reason": "wrong rate"}\n```'), ("FAIL", "wrong rate"))
         self.assertEqual(P('{"result": "PASS", "reason": "The answer correctly gives Rs 5 million and the bank cer')[0], "PASS")
-        self.assertEqual(P("sorry")[0], "FAIL")
+        self.assertEqual(P("sorry")[0], "UNGRADED")      # E1: unreadable judge reply is not a FAIL
 
     def test_urdu_digits_and_hint(self):
         self.assertTrue(R.quick_check({"must": [r"111600"]}, "ٹیکس ۱۱۱,۶۰۰ روپے")[0])
