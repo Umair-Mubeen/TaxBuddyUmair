@@ -89,7 +89,29 @@ def build(days=7):
         "down_categories": down_cats.most_common(),
         "top_tools": tools.most_common(12),
         "eval_runs": runs, "eval_fails": fails,
+        "cleanup": _cleanup_status(),
     }
+
+
+def _cleanup_status():
+    """Last ai_cleanup run (from its status file) and whether it is overdue or failed."""
+    from datetime import datetime
+    from .management.commands.ai_cleanup import read_status
+    s = read_status()
+    if not s:
+        return {"line": "AI cleanup: NO RUN RECORDED — schedule the weekly cron", "alert": True}
+    try:
+        age = (timezone.now() - datetime.fromisoformat(s["at"])).days
+    except (KeyError, ValueError, TypeError):
+        age = None
+    if not s.get("ok"):
+        return {"line": f"AI cleanup: FAILED on {s.get('at', '?')[:10]} — {s.get('error', '')}", "alert": True}
+    kind = "dry run" if s.get("dry_run") else "run"
+    line = (f"AI cleanup: last {kind} {s['at'][:10]} ({age} days ago) — deleted chats {s.get('deleted_chats', 0)}, "
+            f"idle chats {s.get('idle_chats', 0)}, uploads {s.get('uploads', 0)}")
+    overdue = age is None or age > 8 or s.get("dry_run")
+    return {"line": line + (" — OVERDUE: the weekly cron did not run" if age is not None and age > 8 else ""),
+            "alert": bool(overdue)}
 
 
 def as_text(r):
@@ -111,6 +133,8 @@ def as_text(r):
         for name in sorted({x.scope or "golden" for x in r["eval_runs"]}):
             runs = [x for x in r["eval_runs"] if (x.scope or "golden") == name]
             lines.append(f"Tests ({name}): " + "  ".join(f"{x.created:%d %b} {x.score}%" for x in reversed(runs)))
+    if r.get("cleanup"):
+        lines.append(("⚠️ " if r["cleanup"]["alert"] else "") + r["cleanup"]["line"])
     for d in r["latest_down"][:5]:
         lines.append(f"  👎 #{d['id']}: {d['feedback_note'] or '(no note)'}")
     return "\n".join(lines)

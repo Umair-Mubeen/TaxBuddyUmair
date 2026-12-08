@@ -68,8 +68,8 @@ def _paths(aid):
     return os.path.join(UPLOAD_DIR, aid + ".bin"), os.path.join(UPLOAD_DIR, aid + ".json")
 
 
-def cleanup(max_age=None):
-    """Delete uploads older than the TTL. Called on every upload and by ai_cleanup."""
+def cleanup(max_age=None, dry_run=False):
+    """Delete uploads older than the TTL (dry_run: only count them). Called on every upload and by ai_cleanup."""
     max_age = TTL if max_age is None else max_age
     if not os.path.isdir(UPLOAD_DIR):
         return 0
@@ -78,7 +78,8 @@ def cleanup(max_age=None):
         p = os.path.join(UPLOAD_DIR, f)
         try:
             if now - os.path.getmtime(p) > max_age:
-                os.remove(p)
+                if not dry_run:
+                    os.remove(p)
                 n += 1
         except OSError:
             pass

@@ -7,3 +7,4 @@ ai_uploads_tmp/
 *.log
 staticfiles/
 *.bak
+ai_cleanup_status.json
