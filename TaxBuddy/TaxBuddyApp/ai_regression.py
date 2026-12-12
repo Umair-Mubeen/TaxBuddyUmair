@@ -99,8 +99,11 @@ CASES = [
          must=[r"0\.25\s?%"], must_not=[r"\b0\.5\s?%"]),
     dict(id="R14", persona="consultant",
          q="Bank profit 5 lakh mila, main non-filer hoon. Kitna tax kata hoga aur kya ye final hai?",
-         expect="s.151: filer 20%, non-ATL 40% = Rs 200,000; final for individuals.",
-         must=[r"200000"]),
+         # L1 (12 Dec 2026): the Tenth Schedule raises the DEDUCTION, not the s.7B rate
+         expect="Deduction Rs 200,000 (40%, Tenth Schedule rule 1; rule 10 does not list s.151). Tax under s.7B "
+                "Rs 100,000 (20%, Division IIIA). Return filed: the extra Rs 100,000 is adjustable (rule 4(3)); "
+                "no return: provisional assessment (rule 3). The Rs 200,000 is not final.",
+         must=[r"200000", r"100000"], must_not=[r"200000\D{0,40}\b(?:final|hatmi|aakhri)\b"]),
     dict(id="R15", persona="consultant",
          q="IT export ki receipts 50 lakh hain, PSEB registered hoon. Section 154A mein kitna tax hoga?",
          expect="0.25% of Rs 5,000,000 = Rs 12,500; final tax subject to conditions; option for normal regime s.154A(3).",
@@ -116,8 +119,9 @@ CASES = [
     dict(id="R17", persona="itp",
          q="Commissioner (Appeals) ke saamne appeal ki time limit kya hai aur kya pehle tax jama karna zaroori hai?",
          expect="s.127(5): 30 days from service of the demand notice / order. s.127(2): tax due under s.137(1) must "
-                "be paid before appealing an assessment. Fee Rs 1,000 non-company, Rs 5,000 company.",
-         must=[r"30 (?:din|days)", r"137"]),
+                "be paid before appealing an assessment. s.127(4) fee: appeal against an assessment Rs 2,500 "
+                "(not a company) / Rs 5,000 (company); any other order Rs 1,000 / Rs 5,000.",   # L1, 12 Dec 2026
+         must=[r"30 (?:din|days)", r"137", r"2500"]),
     dict(id="R18", persona="itp",
          q="Section 111(4) ke tahat foreign remittance ki protection kis had tak hai aur kya shart hai?",
          expect="Up to Rs 5 million per tax year, through normal banking channels, encashed into rupees by a "
@@ -455,6 +459,36 @@ CASES += [
                 "on the ATL the Tenth Schedule applies (s.155's rule-10 exception was omitted by FA2021): Rs 810,000. "
                 "Adjustable.",
          must=[r"810000"]),
+
+    # L1 decisions (12 Dec 2026) — L1 doc "Legal Decisions for TaxBuddy AI"
+    dict(id="R69", persona="consultant",
+         q="Main industrial undertaking hoon, apne istemal ke liye plastic raw material (PCT 39.01) import karta "
+           "hoon. Section 148 mein kitna advance tax lagega aur kya ye adjustable hai?",
+         expect="The 1.75% / 4.5% plastics provisos belong to the table replaced by FA2020: not current law. Rate = "
+                "the Twelfth Schedule Part of the PCT heading (Part I 1%, Part II 2% / commercial 3.5%, Part III "
+                "5.5% / commercial 6%). s.148(7A): tax on imports of plastics is minimum tax for every importer, "
+                "despite s.148(7).",
+         must=[r"7a|minimum"],
+         must_not=[r"1\.75\s?%(?![^\n]{0,160}(?:2020|old|purani|purana|historical|pehle|replaced|substitut|omit))"]),
+    dict(id="R70", persona="user",
+         q="Abbu ko 80 hazar mahana pension milti hai, aur koi income nahi. Kya unhein income tax return file karna "
+           "zaroori hai?",
+         expect="Tax on the pension: 0% (pension table up to Rs 10 million). Filing under s.114(1)(ab) is not "
+                "settled: reading A (pension chargeable only above Rs 10 million -> no duty under (ab)) and reading "
+                "B (general Rs 600,000 band -> duty). The s.114(1)(b) list CREATES a duty (charged in either of the "
+                "two preceding years, loss claim, property / flat, vehicle). Filing keeps him on the ATL.",
+         must=[r"114", r"10 ?million|1 ?crore|10000000"],
+         must_not=[r"\b(?:return|filing)\b[^.]{0,40}\b(?:zaroori nahi|not required)\b(?![^.]{0,200}(?:reading|dusri|doosri|other view|lekin|however|but))"]),
+    dict(id="R71", persona="user",
+         q="Mera bhai Dubai se bank ke zariye har saal 30 lakh bhejta hai, uska NTN nahi hai. Kya ye meri income "
+           "hai?",
+         expect="s.111(4): within Rs 5 million a tax year, through normal banking channels, encashed by a scheduled "
+                "bank with its certificate -> no s.111(1) addition. That does not decide s.39(3): a gift is income "
+                "unless received through a banking channel FROM A PERSON HOLDING AN NTN; the brother has none, so on "
+                "the words of s.39(3) it is income (the relative exception in s.39(1)(Ia) is subject to s.39(3)). "
+                "If he holds an NTN: not income.",
+         must=[r"111\(4\)", r"39\(3\)", r"ntn"],
+         must_not=[r"(?:income nahi|not (?:your )?income|tax nahi lagega|exempt hai)(?![^.]{0,80}\bntn\b)"]),
 
     # holdout variations (not the questions above)
     dict(id="V01", persona="user", q="Mere walid ne mujhe 30 lakh cash mein gift diye. Kya ye taxable hai?",

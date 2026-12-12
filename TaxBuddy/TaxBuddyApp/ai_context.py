@@ -30,7 +30,8 @@ INTENTS = [
                 r"(?:bhej|send|sent|transfer).{0,40}(?:dubai|saudi|uae|abroad|bahar se|overseas)", re.I),
      [("ito", "111")],
      "get_law_section ito 111 (sub-section (4): foreign remittance up to Rs 5 million a tax year, banking "
-     "channel, encashed by a scheduled bank, bank certificate); get_law_section ito 39 (sub-section (3))"),
+     "channel, encashed by a scheduled bank, bank certificate); get_law_section ito 39 (sub-section (3): turns on "
+     "whether the SENDER holds an NTN — ask it before saying income or not)"),
     ("pension",
      re.compile(r"pension|pinshan|پنشن", re.I),
      [],
