@@ -148,6 +148,7 @@ def allowed_amounts(calls, user_text="", facts=None, earlier=""):
 _EQ = re.compile(r"=\s*(?:Rs\.?\s*|PKR\s*)?(\d[\d,]*(?:\.\d+)?)\s*(million|lakh|lac|crore)?(?![\d%])", re.I)
 _UNIT = {"million": 1_000_000, "lakh": 100_000, "lac": 100_000, "crore": 10_000_000}
 _SEP = re.compile(r"[:;\n=→]|(?<!\d)\.(?!\d)|\. ")
+_CONTINUES = re.compile(r"\s*(?:[+\-−–×*/÷]|x\s|of\b|\(|%)", re.I)   # Batch 29: the figure starts an expression
 
 
 def _safe_eval(expr):
@@ -219,8 +220,17 @@ def derive(answer, pool):
                 continue
             stated = float(m.group(1).replace(",", "")) * _UNIT.get((m.group(2) or "").lower(), 1)
             sourced = all(o < 100 or _near(round(o), known) for o in operands)
+            chained = False
+            if _CONTINUES.match(answer, m.end()):
+                # Batch 29: "= Rs 116,000 + Rs 120,000 = Rs 236,000" — the number after "=" opens the next
+                # step of a chain, it is not this step's result: compare with the whole right-hand side
+                rexpr, _r = _to_expr(_SEP.split(answer[m.start() + 1:])[0])
+                try:
+                    stated, chained = _safe_eval(rexpr), True
+                except (ValueError, SyntaxError, ZeroDivisionError, TypeError):
+                    continue
             if abs(val - stated) <= max(1.0, abs(stated) * 0.0005):
-                if sourced:
+                if sourced and not chained:
                     derived.add(round(stated))
                     known.add(round(stated))
             elif sourced and abs(val - stated) > max(1.0, abs(stated) * 0.005):

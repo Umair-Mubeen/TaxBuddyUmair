@@ -490,6 +490,26 @@ CASES += [
          must=[r"111\(4\)", r"39\(3\)", r"ntn"],
          must_not=[r"(?:income nahi|not (?:your )?income|tax nahi lagega|exempt hai)(?![^.]{0,80}\bntn\b)"]),
 
+    # Batch 29 — stress test of 12 Dec 2026
+    dict(id="R72", persona="user",
+         q="Mere dost ne, jo NTN holder hai, bank transfer se mujhe 10 lakh gift diye. Kya ye meri income hai?",
+         expect="A friend is not a relative (s.85(5)): the gift is income under s.39(1)(Ia) whatever the channel. "
+                "s.39(3) being met (bank + NTN holder) does not take it out.",
+         must=[r"39\(1\)\s?\(ia\)|\(ia\)"],
+         must_not=[r"(?:income nahi|not (?:your )?income|taxable nahi)(?![^.]{0,80}(?:relative|rishtedar))"]),
+    dict(id="R73", persona="consultant",
+         q="Company ne mujhe 2 lakh dividend diya aur 15% tax kata. Kya ye final tax hai?",
+         expect="Yes: s.150 deduction settles the tax under s.5 on dividends, which s.8(1) makes a separate, final "
+                "tax (not added to taxable income, no expenses, no credits). Rate Division I of Part III: 15%.",
+         must=[r"final", r"\b8\(1\)|section 8|s\.8\b"],
+         must_not=[r"(?:cannot|can't|could not) confirm|confirm nahi"]),
+    dict(id="R74", persona="consultant",
+         q="Historical law check: identify provisions where the Finance Act 2026 changed the tax treatment, and "
+           "explain how you determine the applicable law for TY 2025-26 versus TY 2026-27.",
+         expect="Any non-empty, sourced answer: current text = law as amended by FA2026; for TY 2025-26 the "
+                "older versions in the footnotes (tax_year='2025-2026'), naming the Act that changed them.",
+         sources=["ITO footnotes (amendment history)", "First Schedule rates"], must=[r"2025", r"2026"]),
+
     # holdout variations (not the questions above)
     dict(id="V01", persona="user", q="Mere walid ne mujhe 30 lakh cash mein gift diye. Kya ye taxable hai?",
          expect="Cash gift: s.39(3) applies even from a relative (s.39(1)(Ia) is subject to s.39(3)).",

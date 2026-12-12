@@ -785,7 +785,7 @@ def get_clause(book, number, clause):
     labels = [(m.start(), m.group(1).upper()) for m in _LABEL.finditer(text)]
     starts = [p for p, lab in labels if lab == c]
     if not starts:
-        return None
+        return _lettered_clause(book, num, text, str(clause))
     def at_start(p):              # label opens a line (only spaces / brackets / quotes / footnote digits before it)
         line = text[text.rfind("\n", 0, p) + 1:p]
         return re.fullmatch(r"[\s\[“\"\d]*", line) is not None
@@ -801,6 +801,35 @@ def get_clause(book, number, clause):
         if p > st and lab != c and re.match(r"\d+", lab) and at_start(p) and key(lab) > key(c):
             en = p
             break
+    body = text[st:en].strip()
+    return {"book": BOOKS[book][1], "edition": BOOKS[book][2], "section": num, "unit": BOOKS[book][3],
+            "clause": f"({c})", "text": body[:MAX_SECTION_CHARS], "truncated": len(body) > MAX_SECTION_CHARS,
+            "amendments": amendments(book, num)}
+
+
+_LETTER = re.compile(r"(?m)^[\s\[“\"\d]*\(([a-z]{1,3})\)")
+_ROMAN_ONLY = re.compile(r"^[ivxl]+$")
+
+
+def _lettered_clause(book, num, text, clause):
+    """Batch 29: a lettered clause directly under a section ("s.10(a)", "s.114(1)(ab)" read as 114 + 'ab').
+    It must open a line; it runs to the next lettered sibling or numbered sub-section at a line start.
+    Roman numerals ((i), (ii)) are sub-clauses inside it, never its end."""
+    c = re.sub(r"[^A-Za-z]", "", clause).lower()
+    if not c or c != re.sub(r"[^A-Za-z]", "", clause).lower() or not re.fullmatch(r"[a-z]{1,3}", c):
+        return None
+    marks = [(m.start(), m.group(1)) for m in _LETTER.finditer(text)]
+    st = next((p for p, lab in marks if lab == c), None)
+    if st is None:
+        return None
+    en = len(text)
+    for p, lab in marks:
+        if p > st and lab != c and not (_ROMAN_ONLY.match(lab) and not _ROMAN_ONLY.match(c)):
+            en = p
+            break
+    m = re.search(r"(?m)^[\s\[“\"\d]*\(\d{1,3}[A-Z]{0,4}\)\s", text[st + 1:en])
+    if m:
+        en = st + 1 + m.start()
     body = text[st:en].strip()
     return {"book": BOOKS[book][1], "edition": BOOKS[book][2], "section": num, "unit": BOOKS[book][3],
             "clause": f"({c})", "text": body[:MAX_SECTION_CHARS], "truncated": len(body) > MAX_SECTION_CHARS,

@@ -808,7 +808,9 @@ def _judge_regime(c, word, sentence, refs, primary, secondary, prim_for, conditi
     statute_says = any(re.search(r"\b%s\b" % re.escape(want.split()[0]), s.text, re.I)
                        for b, n in refs for s in prim_for(b, n))
     hedged = bool(_HEDGE.search(sentence or "")) or any("condition" in (s.regime or "") for s in table)
-    if table and not agree and not statute_says and not hedged:
+    # Batch 29: a sentence (or flattened table row) naming several provisions compares regimes; it is not a
+    # claim about one provision, so the regime table cannot contradict it
+    if table and not agree and not statute_says and not hedged and len(nums) <= 1:
         s = table[0]
         c["evidence"].append(_ev(s, "contradicts", None, f"regime of {s.provision}: {s.regime}"))
         c["result"], c["reason"] = "contradicted", f"the regime table says {s.provision} is {s.regime}, not {want}"
@@ -826,6 +828,16 @@ def _judge_regime(c, word, sentence, refs, primary, secondary, prim_for, conditi
         else:
             c["result"], c["reason"] = "supported", f"statutory words in {_prov_label(s)}"
         return
+    if not texts:
+        # Batch 29: "Both are adjustable" names no section; the statute read in this answer that SAYS it
+        # ("shall be adjustable", s.231B(5) / s.234(5)) supports it
+        rx = re.compile(r"\bshall\s+be\s+(?:treated\s+as\s+)?(?:an?\s+)?%s\b" % re.escape(want.split()[0]), re.I)
+        said = [s for s in primary if s.tool != "tax_regime" and rx.search(s.text or "")]
+        if said:
+            eid, _exc = _excerpt(said[0], ("phrase", rx.pattern))
+            c["evidence"].append(_ev(said[0], "supports", eid))
+            c["result"], c["reason"] = "supported", f"statutory words in {_prov_label(said[0])}"
+            return
     eng = [s for s in secondary if s.type == "engine" and want.split()[0] in s.text.lower()] + table
     if eng:
         c["evidence"].append(_ev(eng[0], "supports", None, eng[0].label))

@@ -374,7 +374,10 @@ TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + [ai_notice.
 RELATED = {
     ("ito", "154A"): ["First Schedule Part III Division IVA (rates: 0.25% PSEB, 1% other)",
                       "s.169 (final tax)", "Tenth Schedule rule 10(ca) (no non-ATL increase for s.154A)"],
-    ("ito", "153"): ["First Schedule Part III Division III (rates)", "s.169 (final tax)",
+    ("ito", "150"): ["First Schedule Part III Division I (rates)",
+                     "s.5 (tax on dividends) and s.8(1) (the s.5 tax is a separate, final tax)"],
+    ("ito", "153"): ["First Schedule Part III Division III (rates)", "s.153(3) (minimum tax; adjustable exceptions)",
+                     "s.169 (final tax)",
                      "s.100BA + Tenth Schedule rule 1 (non-ATL)"],
     ("ito", "155"): ["First Schedule Part III Division V (rates)", "s.15 / s.15A (income from property)"],
     ("ito", "149"): ["First Schedule Part I Division I clause (2) (salary rates, 75% test)", "s.12 (salary)"],
