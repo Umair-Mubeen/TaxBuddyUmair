@@ -573,6 +573,8 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
         for f in sorted(figs, key=str):
             if f[0] != "pct" and (example or calc_line):
                 continue
+            if f[0] == "pct" and _is_ratio(sentence, f[1], answer):
+                continue                                  # Batch 29b: "effective rate 8.43%" = 236,000 / 2,800,000
             cat = ("penalty" if penalty else "rate") if f[0] == "pct" else \
                   ("due_date" if f[0] == "date" and _DUE.search(sentence) else
                    "due_date" if f[0] == "period" and _DUE.search(sentence) else f[0])
@@ -595,7 +597,7 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
             if c is not None:
                 _judge_words(c, sentence, refs, ("phrase", r"\bexempt\w*"), primary, secondary, prim_for,
                              conditions_mentioned)
-        mreg = _REGIME.search(sentence)
+        mreg = _first_regime(sentence)
         if mreg and not example:
             c = _claim(claims, cid, sentence, "regime", atom=mreg.group(1).lower(), refs=refs, tax_year=tax_year_label)
             if c is not None:
@@ -788,6 +790,31 @@ def _judge_words(c, sentence, refs, phrase, primary, secondary, prim_for, condit
         for s in named[:1]:
             c["evidence"].append(_ev(s, "insufficient", None, f"{_prov_label(s)} read; it does not say this"))
         c["result"], c["reason"] = "unsupported", f"no law text read in this answer says this ({c['atom']})"
+
+
+_NEGATED = re.compile(r"(?:\bnot|\bno|\bnever|\bnahi|\bnahin|n't)\s+(?:an?\s+|the\s+)?$", re.I)
+_EFFECTIVE = re.compile(r"\beffective(?:\s+tax)?\s+rate\b|\baverage\s+rate\b|\bof\s+(?:your|the)\s+(?:income|salary)\b", re.I)
+
+
+def _first_regime(sentence):
+    """Batch 29b: the first regime word the sentence ASSERTS — "normal tax, not final tax" asserts no final tax."""
+    for m in _REGIME.finditer(sentence or ""):
+        if m.group(1).lower() != "not adjustable" and _NEGATED.search(sentence[max(0, m.start() - 14):m.start()]):
+            continue
+        return m
+    return None
+
+
+def _is_ratio(sentence, pct, answer):
+    """Batch 29b: an effective / average rate is a ratio of two amounts the answer gives, not a statutory rate."""
+    if not _EFFECTIVE.search(sentence or ""):
+        return False
+    amts = sorted({a for a in _v()._amounts(answer or "") if a >= 1000})
+    for x in amts:
+        for y in amts:
+            if y > x and abs(x / y * 100 - pct) < 0.006:
+                return True
+    return False
 
 
 _HEDGE = re.compile(r"\b(?:if|unless|where|except|otherwise|provided|proviso\w*|opt\w*|fails?|instead|"

@@ -68,7 +68,10 @@ def attach_cookie(request, response):
 
 # ── privacy ──────────────────────────────────────────────────────────────────
 _CNIC = re.compile(r"\b\d{5}-?\d{7}-?\d\b")
-_NTN = re.compile(r"\b\d{7}-?\d\b")
+_NTN = re.compile(r"\b\d{7}-\d\b")                       # NTN written with its check digit: 1234567-8
+# Batch 30: a bare 8-digit number is masked only when the text calls it an NTN — "Rs 12345678" is a salary
+_NTN_BARE = re.compile(r"(\b(?:ntn|n\.t\.n|national tax number|registration)\b"
+                       r"(?:\W{0,4}(?:no\.?|number|is|hai|ka|#))*\W{0,4})(\d{8})\b", re.I)
 _EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
 _PHONE = re.compile(r"(?<!\d)(?:\+92|0092|0)[\s-]?3\d{2}[\s-]?\d{7}(?!\d)")   # Pakistani mobile numbers
 
@@ -77,6 +80,7 @@ def mask_pii(text):
     text = _CNIC.sub(lambda m: "*****-*******-" + m.group()[-1], text or "")
     text = _EMAIL.sub("[email]", text)
     text = _PHONE.sub(lambda m: "03**-****" + m.group()[-3:], text)
+    text = _NTN_BARE.sub(lambda m: m.group(1) + "*******-" + m.group(2)[-1], text)
     return _NTN.sub(lambda m: "*******-" + m.group()[-1], text)
 
 
