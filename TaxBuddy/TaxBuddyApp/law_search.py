@@ -167,8 +167,12 @@ _HEADER = re.compile(r"_{4,}|^(?:Income Tax Ordinance|Income Tax Rules|Sales Tax
 _PAGE_NO = re.compile(r"^\(?\d{1,4}\)?$")
 
 
+_LAST_BLOCK = [[]]       # footnote block of the last _clean_page call (Batch 21 part 2)
+
+
 def _clean_page(page, carry):
-    """Return (body lines, carry_to_next_page)."""
+    """Return (body lines, carry_to_next_page). The page's footnote lines are left in _LAST_BLOCK[0]."""
+    _LAST_BLOCK[0] = []
     lines = [re.sub(r"(?:^|\s)\.\.(?=\s|$)", " ", ln).rstrip() for ln in page]   # ".." layout marks
     # running header (first 1-2 non-empty lines) and page number (last non-empty line)
     for _ in range(2):
@@ -197,6 +201,7 @@ def _clean_page(page, carry):
                 (i for i in range(j + 1, q + 1) if body[i].strip() and not body[i - 1].strip()
                  and re.match(r"[A-Z\d(\u201c]", body[i].strip())), None)
             if k is not None and q - k > 2:
+                _LAST_BLOCK[0] = body[k:q + 1]
                 body = body[:k] + body[q + 1:]
         return body, False
     if carry == "maybe" and start is not None:
@@ -287,6 +292,7 @@ def _clean_page(page, carry):
             block = moved + block
     if carry and start is not None:
         body, block = _drop_orphan_old_text(body, block)
+    _LAST_BLOCK[0] = block
     return body, _old_text_continues(block)
 
 
@@ -371,14 +377,17 @@ def _drop_sandwich(body, next_body):
     return body
 
 
-def _clean_lines(raw_lines):
-    """Full cleaned text of a book as a list of lines (footnotes, headers removed)."""
+def _clean_lines(raw_lines, meta=None):
+    """Full cleaned text of a book as a list of lines (footnotes, headers removed).
+    meta (a dict), when given, receives "page_of" (page index of every output line) and "blocks" (the
+    footnote lines of every page)."""
     text = "\n".join(raw_lines)
     pages = text.split("\f")
-    out, carry, bodies = [], False, []
+    out, carry, bodies, blocks, page_of = [], False, [], [], []
     for p in pages:
         body, carry = _clean_page(p.split("\n"), carry)
         bodies.append(body)
+        blocks.append(_LAST_BLOCK[0])
     for n, body in enumerate(bodies):
         body = _drop_sandwich(body, bodies[n + 1] if n + 1 < len(bodies) else [])
         for ln in body:
@@ -387,6 +396,9 @@ def _clean_lines(raw_lines):
             if not t or _EMPTY.match(t) or t == "..":
                 continue
             out.append(t)
+            page_of.append(n)
+    if meta is not None:
+        meta.update(page_of=page_of, blocks=blocks)
     return out
 
 
@@ -451,10 +463,13 @@ def _parse(book):
         m = _TOC_NUM.match(ln)
         if m and int(re.match(r"\d+", m.group(1)).group()) <= 400:
             toc.add(m.group(1))
-    lines = _clean_lines(raw[body_at:])
+    meta = {}
+    lines = _clean_lines(raw[body_at:], meta)
     first_sched = next((i for i, ln in enumerate(lines) if _SCHEDULE.match(ln)
                         and _SCHEDULE.match(ln).group(1).upper() == "FIRST"), len(lines))
-    lines = [ln for i, ln in enumerate(lines) if i >= first_sched or not re.fullmatch(r"\d{1,3}", ln)]
+    keep = [i for i, ln in enumerate(lines) if i >= first_sched or not re.fullmatch(r"\d{1,3}", ln)]
+    lines = [lines[i] for i in keep]
+    page_of = [meta["page_of"][i] for i in keep]
 
     # schedules start at the first schedule title after the sections
     sched_at = next((i for i, ln in enumerate(lines) if _SCHEDULE.match(ln)
@@ -507,8 +522,106 @@ def _parse(book):
         if md and sch:
             div = "Division " + md.group(1)
         labels[j] = " ".join(x for x in (sch, part, div) if x)
-    _BOOKS[book] = {"lines": lines, "sections": sections, "labels": labels, "sched_at": sched_at}
+    _BOOKS[book] = {"lines": lines, "sections": sections, "labels": labels, "sched_at": sched_at,
+                    "page_of": page_of, "blocks": meta["blocks"]}
     return _BOOKS[book]
+
+
+# ── Batch 21 part 2: old text quoted in footnotes, for questions about a past tax year ─────────────────
+_QUOTES = re.compile(r"read\s+as\s+(?:follows|under)|which\s+read|as\s+follows\s*:", re.I)
+_ACT = re.compile(r"(Finance\s+(?:\(Supplementary\)\s+)?(?:\(Amendment\)\s+)?(?:Act|Ordinance)|"
+                  r"Tax\s+Laws\s+\(Amendment\)\s+(?:Act|Ordinance)|S\.\s?R\.\s?O\.?\s*[\d()A-Z/]+)"
+                  r"[,\s]*(?:No\.?\s*\w+\s*)?(?:of\s+|dated\s+[^,.\n]*?)?(\d{4})", re.I)
+MAX_OLD_CHARS = 3000
+
+
+def _page_notes(b, n):
+    """The footnotes of page n as [(number, text)]. Old text that ran on from page n onto page n+1 (the
+    lines of page n+1's block above its first numbered footnote) is joined to page n's last footnote."""
+    def split(block):
+        starts = [i for i in range(len(block)) if _footnote_start(block, i)]
+        head = block[:starts[0]] if starts else block
+        notes = []
+        for k, st in enumerate(starts):
+            en = starts[k + 1] if k + 1 < len(starts) else len(block)
+            notes.append((_FN_NUM.match(block[st].strip()).group(1),
+                          " ".join(ln.strip() for ln in block[st:en] if ln.strip())))
+        return head, notes
+    blocks = b.get("blocks") or []
+    if not 0 <= n < len(blocks):
+        return []
+    _h, notes = split(blocks[n])
+    if notes and n + 1 < len(blocks):
+        head, _x = split(blocks[n + 1])
+        more = " ".join(ln.strip() for ln in head if ln.strip())
+        if more:
+            notes[-1] = (notes[-1][0], notes[-1][1] + " " + more)
+    return notes
+
+
+def _tidy(t):
+    t = re.sub(r"^\d{1,3}\s+", "", t)
+    t = _MARKER.sub("", t)
+    return re.sub(r"\s{2,}", " ", t.replace("..", " ")).strip()
+
+
+def old_versions(book, start, end):
+    """Footnotes on the pages of lines [start, end) of a book that quote replaced or omitted text, oldest
+    Act last: [{"change": "Table substituted thought Finance Act, 2020 ...", "by": "Finance Act, 2020",
+    "year": 2020, "old_text": "PART II RATES OF ADVANCE TAX ..."}]."""
+    b = _parse(book)
+    pages = sorted(set(b["page_of"][max(start, 0):max(end, start + 1)]))
+    out = []
+    for n in pages:
+        for _num, t in _page_notes(b, n):
+            m = _QUOTES.search(t)
+            if not m:
+                continue
+            head, old = t[:m.end()], t[m.end():]
+            a = _ACT.search(head)
+            item = {"change": _tidy(head).rstrip(":")[:300],
+                    "by": re.sub(r"\s+", " ", a.group(0)).strip(" ,") if a else "",
+                    "year": int(a.group(2)) if a else None,
+                    "old_text": _tidy(old).lstrip(":- ")[:MAX_OLD_CHARS]}
+            if len(_tidy(old)) > MAX_OLD_CHARS:
+                item["old_text_cut"] = True
+            if item["old_text"] and item not in out:
+                out.append(item)
+    return out
+
+
+def tax_year_end(value):
+    """'2019-2020', '2019-20', 'TY2020', 2020 -> 2020; None when no year is given."""
+    m = re.findall(r"(?<!\d)(\d{4})(?:\s*[-/]\s*(\d{2,4}))?", str(value or ""))
+    if not m:
+        return None
+    y1, y2 = m[0]
+    if y2:
+        return int(y2) if len(y2) == 4 else int(str(y1)[:2] + y2)
+    return int(y1)
+
+
+def history_for(book, start, end, tax_year, current_end):
+    """What to attach for a past tax year: the old versions replaced by an Act of that year or later
+    (the earliest such Act first), with the reading rule. {} for the current year or no year."""
+    ty = tax_year_end(tax_year)
+    if not ty or ty >= current_end:
+        return {}
+    olds = [o for o in old_versions(book, start, end) if o["year"] and o["year"] >= ty]
+    olds.sort(key=lambda o: o["year"])
+    note = (f"Asked about tax year {ty - 1}-{ty}. The text above is the CURRENT law. ")
+    if not olds:
+        return {"as_of_tax_year": f"{ty - 1}-{ty}", "older_versions": [],
+                "history_note": note + "No footnote on these pages quotes an older version replaced on or after "
+                                       f"{ty}. Say the older text is not in the law text here; do not give "
+                                       "today's rate as that year's rate without saying so."}
+    return {"as_of_tax_year": f"{ty - 1}-{ty}", "older_versions": olds[:4],
+            "history_note": note + "older_versions quote text that was replaced, each with the Act that replaced "
+                                   "it. The version replaced by the EARLIEST Act dated in or after the year asked "
+                                   "is the likeliest text for that year, if it is about the same provision (read "
+                                   "'change'). A Finance Act usually takes effect from 1 July of its year, but "
+                                   "check: say which Act replaced the text and that the exact date the change "
+                                   "took effect should be confirmed. Never present an old version as current law."}
 
 
 def sections_in(book):
@@ -599,7 +712,10 @@ def _window(text, focus, limit):
     return text[start:start + limit]
 
 
-def get_section(book, number, focus=None, page=None):
+CURRENT_TY_END = 2027   # the edition in law_texts/ is the law as amended by the Finance Act, 2026
+
+
+def get_section(book, number, focus=None, page=None, tax_year=None):
     """Current text of section / rule `number` (e.g. '147A', '114', '81B', 's.37(1A)').
     For a long section, `focus` (e.g. 'return not filed', 'salary definition')
     returns the part that mentions those words."""
@@ -635,6 +751,8 @@ def get_section(book, number, focus=None, page=None):
                                          " or call again with focus=<words>.")
     out["cross_references"] = cross_refs(book, text, num)
     out["amendments"] = amendments(book, num)
+    if tax_year:
+        out.update(history_for(book, s["start"], s["end"], tax_year, CURRENT_TY_END))
     return out
 
 
@@ -801,7 +919,7 @@ _ROMAN = {"1": "I", "2": "II", "3": "III", "4": "IV", "5": "V", "6": "VI", "7": 
           "9": "IX", "10": "X", "11": "XI", "12": "XII", "13": "XIII", "14": "XIV", "15": "XV"}
 
 
-def get_schedule(book, schedule, part=None, division=None, clause=None, focus=None, page=None):
+def get_schedule(book, schedule, part=None, division=None, clause=None, focus=None, page=None, tax_year=None):
     """Text from a Schedule: a Part / Division, or one numbered clause such as
     Second Schedule, Part I, clause (139)."""
     if book not in BOOKS:
@@ -822,6 +940,7 @@ def get_schedule(book, schedule, part=None, division=None, clause=None, focus=No
     if not idx:
         return None
     lines = b["lines"][idx[0]: idx[-1] + 1]
+    rng = (idx[0], idx[-1] + 1)
     label = want
     if clause:
         c = re.sub(r"[^0-9A-Za-z]", "", str(clause)).upper()
@@ -835,16 +954,21 @@ def get_schedule(book, schedule, part=None, division=None, clause=None, focus=No
                                         and not re.match(r"^\[?\s*\((?:[ivxl]+|[a-z])\)", lines[en])):
             en += 1
         lines = lines[st:en]
+        rng = (rng[0] + st, rng[0] + en)
         label += f", clause ({c})"
     text = "\n".join(lines)
     out = {"book": BOOKS[book][1], "edition": BOOKS[book][2], "schedule": label}
+    hist = history_for(book, rng[0], rng[1], tax_year, CURRENT_TY_END) if tax_year else {}
     if focus and len(text) > SOFT_MAX_CHARS:
         part_ = _window(text, focus, MAX_SECTION_CHARS)
         if part_:
             out.update(text=part_, truncated=True, note=f"Part of the schedule around '{focus}'.",
                        other_pages=_outline(_paginate(text), 0))
+            out.update(hist)
             return out
-    return _page_out(out, text, page)
+    out = _page_out(out, text, page)
+    out.update(hist)
+    return out
 
 
 # ── search ───────────────────────────────────────────────────────────────────

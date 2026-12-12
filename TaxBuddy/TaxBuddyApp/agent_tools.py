@@ -241,7 +241,7 @@ def search_law(query, book=None):
     return {"results": res} if res else {"results": [], "message": "Nothing found. Try other words."}
 
 
-def get_law_section(book, number, focus=None, clause=None, page=None):
+def get_law_section(book, number, focus=None, clause=None, page=None, tax_year=None):
     """A section / rule, or one sub-unit of it: number '81B(6)' or clause='6' reads sub-rule (6) only."""
     m = re.match(r"^\s*(?:s\.|section|rule)?\s*(\d+[A-Z]{0,4})\s*\((\w+)\)", str(number), re.I)
     if m and not clause:
@@ -251,7 +251,7 @@ def get_law_section(book, number, focus=None, clause=None, page=None):
         if res:
             rel = RELATED.get((book, str(res.get("section") or number).upper()))
             return dict(res, related=rel) if rel else res
-    res = law_search.get_section(book, number, focus=focus, page=page)
+    res = law_search.get_section(book, number, focus=focus, page=page, tax_year=tax_year)
     if res:
         rel = RELATED.get((book, str(res.get("section") or number).upper()))
         if rel:
@@ -293,8 +293,8 @@ def get_definition(book, term):
     return res or {"error": "Could not read the clause.", "excerpt": flat[m.start():m.start() + 600]}
 
 
-def get_law_schedule(book, schedule, part=None, division=None, clause=None, focus=None, page=None):
-    res = law_search.get_schedule(book, schedule, part, division, clause, focus, page)
+def get_law_schedule(book, schedule, part=None, division=None, clause=None, focus=None, page=None, tax_year=None):
+    res = law_search.get_schedule(book, schedule, part, division, clause, focus, page, tax_year=tax_year)
     if res and str(schedule).strip().lower().startswith(("tenth", "10")) and clause:
         # Batch 22: one rule of the Tenth Schedule read alone: attach rule 10's exception list with it
         whole = law_search.get_schedule(book, "Tenth", focus="shall not apply on tax collectible") or {}
@@ -345,7 +345,9 @@ TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + [ai_notice.
                                                                    "description": "e.g. 151, 81B, or 81B(6) for one sub-rule"},
          "focus": {"type": "string", "description": "Optional words to find inside a long section"},
          "clause": {"type": "string", "description": "One sub-section / clause / sub-rule, e.g. '6', '1A', '43A'"},
-         "page": {"type": "integer", "description": "Page of a long section (see pages / other_pages in the result)"}},
+         "page": {"type": "integer", "description": "Page of a long section (see pages / other_pages in the result)"},
+         "tax_year": {"type": "string", "description": "Only for a PAST tax year, e.g. '2019-2020': adds "
+                      "older_versions (replaced text quoted in the footnotes) with the Act that replaced it"}},
          "required": ["book", "number"]}},
     {"name": "get_definition",
      "description": "Definition of a term from the definitions section (ito s.2, sta s.2, Rules r.2), e.g. book=sta "
@@ -362,7 +364,9 @@ TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + [ai_notice.
          "division": {"type": "string", "description": "e.g. VIII, IIB"},
          "clause": {"type": "string", "description": "e.g. 139, 9A"},
          "focus": {"type": "string"},
-         "page": {"type": "integer", "description": "Page of a long schedule (see pages / other_pages in the result)"}},
+         "page": {"type": "integer", "description": "Page of a long schedule (see pages / other_pages in the result)"},
+         "tax_year": {"type": "string", "description": "Only for a PAST tax year, e.g. '2019-2020': adds "
+                      "older_versions (replaced text quoted in the footnotes) with the Act that replaced it"}},
          "required": ["book", "schedule"]}},
 ]
 

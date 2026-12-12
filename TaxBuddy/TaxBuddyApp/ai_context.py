@@ -150,11 +150,38 @@ def change_hint(question):
             f"an earlier total.]")
 
 
+# ── Batch 21 part 2: a past tax year named in the question ─────────────────────────────────────
+_TY_NAMED = re.compile(r"(?:\btax\s*year|\bTY|\bsaal|\bsal)\s*[:\-]?\s*((?:19|20)\d{2}(?:\s*[-/]\s*\d{2,4})?)"
+                       r"|\b((?:19|20)\d{2}\s*[-/]\s*(?:\d{2}|(?:19|20)\d{2}))\b", re.I)
+
+
+def past_years(question, now=None):
+    """Tax years before the current one named in the question, as '2019-2020' labels."""
+    from .law_search import tax_year_end
+    cur = tax_year_of(now_pkt(now))[1]
+    out = []
+    for m in _TY_NAMED.finditer(str(question or "")):
+        ty = tax_year_end(m.group(1) or m.group(2))
+        if ty and 1990 < ty < cur and f"{ty - 1}-{ty}" not in out:
+            out.append(f"{ty - 1}-{ty}")
+    return out
+
+
+def past_year_hint(question, now=None):
+    yrs = past_years(question, now)
+    if not yrs:
+        return ""
+    return (f"[Past tax year asked: {', '.join(yrs)}. The law text is the current law (as amended by the Finance "
+            f"Act, 2026). Read the provision with tax_year='{yrs[0]}' (get_law_section / get_law_schedule) and use "
+            f"older_versions for that year; say which Finance Act changed the text. If no older version is found, "
+            f"say so instead of giving today's rate as that year's rate.]")
+
+
 def turn_suffix(question, lang_hint):
     """Text appended to the user's turn: reply language, today's date, governing law to read, facts the
     message changes and relative dates worked out from today."""
     rel = relative_dates(question)
-    parts = [lang_hint, today_line(), intent_hint(question), change_hint(question),
+    parts = [lang_hint, today_line(), intent_hint(question), change_hint(question), past_year_hint(question),
              ("[Relative dates: " + "; ".join(rel) + ". State this reading in the answer.]") if rel else ""]
     if "Roman Urdu" in (lang_hint or "") or "Urdu script" in (lang_hint or ""):
         # Batch 28: the language rule is repeated last — the law text read is English and pulled replies into it

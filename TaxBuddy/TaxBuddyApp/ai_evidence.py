@@ -233,6 +233,13 @@ def _sources(calls, settled_text):
         if not isinstance(res, dict) or res.get("error") or name in NON_EVIDENCE_TOOLS:
             continue
         args = args or {}
+        if name in ("get_law_section", "get_law_schedule") and args.get("tax_year"):
+            # Batch 21 part 2: replaced text quoted in footnotes supports a statement about a PAST year only
+            # as secondary evidence — never as the current statute
+            for o in res.get("older_versions") or []:
+                add("secondary", name, tid, f"{o.get('change', '')} {o.get('old_text', '')}",
+                    provision=str(res.get("section") or res.get("schedule") or ""),
+                    label=f"Old text replaced by {o.get('by') or 'a later amendment'} (historical, not current law)")
         if name in ("get_law_section", "get_definition"):
             book = _book_key(args.get("book") or res.get("book"))
             prov = str(res.get("section") or args.get("number") or "")

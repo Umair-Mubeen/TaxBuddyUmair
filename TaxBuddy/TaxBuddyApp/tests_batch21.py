@@ -67,3 +67,80 @@ class RuleUnitTests(SimpleTestCase):
     def test_no_footnotes_no_change(self):
         body, _ = L._drop_orphan_old_text(list(self.PAGE_BODY), [])
         self.assertEqual(body, self.PAGE_BODY)
+
+
+# ── part 2: old versions for a past tax year ──────────────────────────────────────────────────────
+from datetime import datetime, timezone  # noqa: E402
+
+from . import agent_tools, ai_context, ai_evidence  # noqa: E402
+
+NOW = datetime(2026, 12, 12, 10, tzinfo=timezone.utc)
+
+
+class TaxYearEndTests(SimpleTestCase):
+    def test_forms(self):
+        for v, want in (("2019-2020", 2020), ("2019-20", 2020), ("TY2020", 2020), (2020, 2020), ("", None)):
+            self.assertEqual(L.tax_year_end(v), want, v)
+
+
+class OldVersionTests(SimpleTestCase):
+    def test_s148_old_table_for_ty2020(self):
+        r = L.get_schedule("ito", "first", part="II", tax_year="2019-2020")
+        self.assertEqual(r["as_of_tax_year"], "2019-2020")
+        first = r["older_versions"][0]
+        self.assertEqual(first["year"], 2020)
+        self.assertIn("Finance Act, 2020", first["by"])
+        self.assertIn("1.75%", first["old_text"])      # joined from the next page
+        self.assertIn("CURRENT law", r["history_note"])
+        self.assertNotIn("1.75%", r["text"])           # the live text stays clean
+
+    def test_current_year_adds_nothing(self):
+        r = L.get_schedule("ito", "first", part="II", tax_year="2026-2027")
+        self.assertNotIn("older_versions", r)
+        self.assertNotIn("older_versions", L.get_schedule("ito", "first", part="II"))
+
+    def test_later_acts_only(self):
+        r = L.get_schedule("ito", "first", part="II", tax_year="2022-2023")
+        self.assertTrue(all(o["year"] >= 2023 for o in r["older_versions"]))
+
+    def test_section_tax_year(self):
+        r = L.get_section("ito", "37A", tax_year="2022-2023")
+        self.assertIn("as_of_tax_year", r)
+
+    def test_cgt_division_vii_ty2024(self):
+        r = L.get_schedule("ito", "first", part="I", division="VII", tax_year="2023-2024")
+        self.assertTrue(any(o["year"] == 2024 and "Division VII" in o["change"] for o in r["older_versions"]))
+
+    def test_tool_passes_tax_year(self):
+        r = agent_tools.get_law_schedule("ito", "First", part="II", tax_year="2019-2020")
+        self.assertTrue(r["older_versions"])
+        names = {t["name"]: t for t in agent_tools.TOOLS}
+        for n in ("get_law_section", "get_law_schedule"):
+            self.assertIn("tax_year", names[n]["input_schema"]["properties"])
+
+
+class PastYearHintTests(SimpleTestCase):
+    def test_named_past_year(self):
+        for q in ("tax year 2019-20 mein plastic import par 148 rate?", "TY2020 ka rate", "2018-2019 ka return"):
+            self.assertIn("Past tax year asked", ai_context.past_year_hint(q, NOW), q)
+
+    def test_current_or_none(self):
+        self.assertEqual(ai_context.past_year_hint("tax year 2026-27 ka rate", NOW), "")
+        self.assertEqual(ai_context.past_year_hint("mera tax kitna hai", NOW), "")
+        self.assertEqual(ai_context.past_year_hint("Rs 2019 ka bill", NOW), "")
+
+
+class EvidenceTests(SimpleTestCase):
+    def test_old_text_is_secondary_only(self):
+        res = L.get_schedule("ito", "first", part="II", tax_year="2019-2020")
+        srcs, _tools = ai_evidence._sources([("get_law_schedule", {"book": "ito", "schedule": "First", "part": "II",
+                                                                  "tax_year": "2019-2020"}, res)], "")
+        old = [s for s in srcs if "1.75%" in s.text]
+        self.assertTrue(old)
+        self.assertTrue(all(s.type == "secondary" for s in old))
+
+    def test_no_tax_year_no_old_source(self):
+        res = L.get_schedule("ito", "first", part="II")
+        srcs, _tools = ai_evidence._sources([("get_law_schedule", {"book": "ito", "schedule": "First", "part": "II"},
+                                              res)], "")
+        self.assertFalse([s for s in srcs if "1.75%" in s.text])
