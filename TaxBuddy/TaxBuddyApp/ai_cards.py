@@ -188,6 +188,7 @@ _INCOME_L = {
            "rental": "Property Income", "aop": "AOP Income",
            "profit_on_debt": "Profit on Debt (bank profit)", "other_sources": "Income from Other Sources",
            "exports": "Export Income", "exports_final": "Export Income (s.154A)",
+           "dividend": "Dividend Income (s.5)", "capital_gains": "Capital Gains",
            "r_salary": "Salaried Rates", "r_business": "Non-Salaried Rates", "r_aop": "AOP Rates",
            "r_final": "Final / Separate Tax"},
     "roman": {"title": "Individual Income Tax", "title_aop": "AOP Income Tax",
@@ -195,6 +196,7 @@ _INCOME_L = {
               "rental": "Kiraye ki income", "aop": "AOP income",
               "profit_on_debt": "Bank profit (profit on debt)", "other_sources": "Doosre zaraye ki income",
               "exports": "Export ki income", "exports_final": "Export ki income (s.154A)",
+              "dividend": "Dividend ki income (s.5)", "capital_gains": "Capital gains",
               "r_salary": "salaried rates", "r_business": "non-salaried rates", "r_aop": "AOP rates",
               "r_final": "final / alag tax"},
     "ur": {"title": "انفرادی انکم ٹیکس", "title_aop": "AOP انکم ٹیکس",
@@ -202,6 +204,7 @@ _INCOME_L = {
            "rental": "کرایہ کی آمدنی", "aop": "AOP آمدنی",
            "profit_on_debt": "بینک منافع", "other_sources": "دیگر ذرائع کی آمدنی",
            "exports": "برآمدی آمدنی", "exports_final": "برآمدی آمدنی (s.154A)",
+           "dividend": "ڈیویڈنڈ کی آمدنی (s.5)", "capital_gains": "کیپیٹل گین",
            "r_salary": "تنخواہ دار شرح", "r_business": "غیر تنخواہ دار شرح", "r_aop": "AOP شرح",
            "r_final": "حتمی / علیحدہ ٹیکس"},
 }
@@ -215,7 +218,7 @@ def income_label(res, lang="en", year=""):
         return None
     L = _INCOME_L.get(lang, _INCOME_L["en"])
     rates = res.get("rates_used") or ("aop" if kind == "aop" else "business")
-    if kind in ("exports_final", "profit_on_debt") and not res.get("taxable_income"):
+    if kind in ("exports_final", "profit_on_debt", "dividend", "capital_gains") and not res.get("taxable_income"):
         rates = "final"                       # Batch 28: no slab income — the tax is final / separate block
     title = L["title_aop"] if kind == "aop" else L["title"]
     sub = f"{L.get(kind, kind)} — {L.get('r_' + rates, rates)}"

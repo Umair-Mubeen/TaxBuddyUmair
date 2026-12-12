@@ -362,6 +362,9 @@ def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
         source=f"TaxBuddy slab tables ({income_type}), tax year {tax_year}")
 
 
+SEPARATE_HEADS = ("exports_final", "dividend", "capital_gains")   # taxed apart from the slabs: never "mixed"
+
+
 def composition(income_type, salary, other, rate_type, heads=None):
     """What the income is made of and which table taxed it — the card is labelled from THIS, never from the
     words in the question or the tool's income_type argument. Batch 28: `heads` ({"rental": n, "profit_on_debt": n,
@@ -371,12 +374,14 @@ def composition(income_type, salary, other, rate_type, heads=None):
     present = [k for k, v in (heads or {}).items() if v]
     if income_type == "aop":
         kind = "aop"
-    elif salary and (other or [h for h in present if h != "exports_final"]):
+    elif salary and (other or [h for h in present if h not in SEPARATE_HEADS]):
         kind = "mixed"
     elif salary:
         kind = "salary"
     elif heads is not None and len(present) == 1:
         kind = present[0]
+    elif heads is not None and len([h for h in present if h not in SEPARATE_HEADS]) == 1:
+        kind = next(h for h in present if h not in SEPARATE_HEADS)   # slab income of one kind + a separate block
     elif heads is not None and len(present) > 1:
         kind = "mixed"
     elif income_type in ("rental", "other_sources"):

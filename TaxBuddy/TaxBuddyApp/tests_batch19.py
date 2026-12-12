@@ -59,12 +59,13 @@ class RentInProfileTests(SimpleTestCase):
 
 class NoSilentDropTests(SimpleTestCase):
     def test_unknown_income_is_warned_and_conditional(self):
-        r = profile(salary_income=2_400_000, dividend_income=500_000)
+        # Batch 31: dividends are now a head of the profile; agricultural income is still unknown to it
+        r = profile(salary_income=2_400_000, agricultural_income=500_000)
         self.assertEqual(r["result"]["normal_tax"], 156_000)          # unchanged: 116,000 + 20% × 200,000
         self.assertEqual(r["result"]["liability_status"], "conditional")
-        self.assertIn("dividend_income", r["unrecognised_inputs"])
+        self.assertIn("agricultural_income", r["unrecognised_inputs"])
         self.assertTrue(r["warnings"] and "NOT INCLUDED" in r["warnings"][0])
-        self.assertTrue(any("dividend_income" in m for m in r["missing"]))
+        self.assertTrue(any("agricultural_income" in m for m in r["missing"]))
 
     def test_zero_or_empty_unknown_is_not_warned(self):
         r = profile(salary_income=2_400_000, dividend_income=0, note="")
@@ -72,7 +73,7 @@ class NoSilentDropTests(SimpleTestCase):
         self.assertEqual(r["result"]["liability_status"], "exact")
 
     def test_card_says_income_left_out(self):
-        r = profile(salary_income=2_400_000, dividend_income=500_000)
+        r = profile(salary_income=2_400_000, agricultural_income=500_000)
         card = ai_cards.profile_card("calculate_tax_profile", {}, r, "en")
         self.assertTrue(card["conditional"])
         self.assertIn("NOT included", card["nature"]["why"])
@@ -89,12 +90,14 @@ class FactsPathTests(TestCase):
         self.assertEqual(res["result"]["total_tax_liability"], 651_200)
         self.assertEqual(res["facts_used"]["rental_income"], 600_000)
 
-    def test_saved_other_income_is_warned(self):
+    def test_saved_other_income_is_included(self):
+        # Batch 31: other_income is a head now — 2,700,000 normal income, salary 88.9% -> salaried rates:
+        # 116,000 + 20% × 500,000 = 216,000
         ai_facts.update_case_facts(set={"other_income": 300_000})
         res = ai_facts.calculate_tax_profile(tax_year=TY, salary_income=2_400_000)
-        self.assertIn("other_income", res.get("unrecognised_inputs", {}))
-        self.assertEqual(res["result"]["liability_status"], "conditional")
+        self.assertNotIn("other_income", res.get("unrecognised_inputs", {}))
+        self.assertEqual(res["result"]["normal_tax"], 216_000)
 
     def test_unknown_argument_is_warned_not_dropped(self):
-        res = ai_facts.calculate_tax_profile(tax_year=TY, salary_income=2_400_000, capital_gain=1_000_000)
-        self.assertIn("capital_gain", res.get("unrecognised_inputs", {}))
+        res = ai_facts.calculate_tax_profile(tax_year=TY, salary_income=2_400_000, agricultural_income=1_000_000)
+        self.assertIn("agricultural_income", res.get("unrecognised_inputs", {}))

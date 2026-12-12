@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 EXTRA_KEYS = ["resident", "salary_frequency", "property_type", "property_acquisition_date",
               "property_disposal_date", "property_value", "other_income"]
 # saved facts that are income but have no rule in calculate_tax_profile: passed on so the result warns
-UNHANDLED_INCOME = ("other_income",)
+UNHANDLED_INCOME = ()          # Batch 31: other_income is now a head of the tax profile
 KEYS = tax_profile.FACT_KEYS + EXTRA_KEYS
 STATUSES = ("confirmed", "assumed", "hypothetical")
 _CTX = contextvars.ContextVar("tbai_case", default=None)

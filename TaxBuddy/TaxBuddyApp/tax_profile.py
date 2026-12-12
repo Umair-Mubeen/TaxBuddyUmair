@@ -48,6 +48,7 @@ from . import tax_engine as E
 
 PSEB_RATE, OTHER_RATE = 0.0025, 0.01
 PSEB_YEARS = range(2024, 2030)          # Division IVA: "for tax years 2024 up to tax year 2029"
+DIVIDEND_RATES = {0.0, 7.5, 15.0, 25.0, 29.0, 35.0}   # Division III of Part I (s.5), clauses (a)-(d)
 POD_7B_LIMIT = 5_000_000                # s.7B(3)(b): s.7B does not apply where profit on debt exceeds Rs 5 million
 # Each s.154A rule the calculator applies, with the words it rests on. law_evidence() reads them from the
 # law text at run time, so a rule whose words are missing is reported, never silently treated as verified.
@@ -134,6 +135,8 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
                         tax_deducted_salary=None, tax_deducted_exports=None, other_adjustable_tax=0,
                         profit_on_debt=0, profit_on_debt_source="bank", tax_deducted_profit_on_debt=None,
                         rental_income=0, property_expenses=None, tax_deducted_rent=None,
+                        other_income=0, dividend_income=0, dividend_rate=None, tax_deducted_dividend=None,
+                        capital_gain=0, capital_gains_tax=None,
                         slabs=None, **unrecognised):
     ty = E._year_end(tax_year)
     tax_year = f"{ty - 1}-{ty}"
@@ -357,8 +360,75 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
                            "tax": pod_sep_tax if pod <= POD_7B_LIMIT else None,
                            "deducted": d})
 
+    # ── Batch 31: income from other sources at the normal rates (s.39) ────────
+    oth = _num(other_income, "Income from other sources") or 0
+    if oth:
+        fact("Income from other sources (s.39)", E._rs(oth))
+        law.append("s.39")
+        decisions.append({"income": "Income from other sources", "regime": "normal",
+                          "basis": "s.39(1): taxed with the other normal income at the Division I rates"})
+        components.append({"income": "Other sources (s.39)", "amount": oth, "regime": "normal", "tax": None})
+
+    # ── Batch 31: dividends — s.5 tax, final under s.8(1) ────────────────────
+    div = _num(dividend_income, "Dividend") or 0
+    div_tax = div_settled = div_excess = 0
+    div_ded = None
+    if div:
+        law += ["s.5", "s.8", "s.150", "Division III of Part I of the First Schedule"]
+        fact("Dividend received", E._rs(div))
+        if dividend_rate in (None, ""):
+            drate = 15.0
+            assumptions.append("Dividend rate 15% — the general case, Division III of Part I clause (b); 7.5% for "
+                               "IPP pass-through dividends, 25% where the company paid no tax (clause (d)), 0% / "
+                               "35% for SPV dividends (clause (c))")
+        else:
+            drate = float(dividend_rate)
+            if drate not in DIVIDEND_RATES:
+                raise E.EngineError("dividend_rate must be one of the Division III rates: "
+                                    + ", ".join(f"{r:g}%" for r in sorted(DIVIDEND_RATES)))
+            fact("Dividend rate (Division III of Part I)", f"{drate:g}%")
+        div_tax = E.rupees(div * drate / 100)
+        working.append(f"Dividend tax s.5 = {drate:g}% × {E._rs(div)} = {E._rs(div_tax)} "
+                       "(final under s.8(1): not in taxable income)")
+        withholding["dividend (s.150)"] = {"expected": E.rupees(div_tax * (1 if atl_eff else 2)),
+                                           "confirmed": None, "assumed": None}
+        div_ded = _num(tax_deducted_dividend, "Tax deducted from dividend")
+        if div_ded is not None:
+            withholding["dividend (s.150)"]["confirmed"] = div_ded
+            fact("Tax deducted from dividend (s.150, confirmed)", E._rs(div_ded))
+            div_settled = min(div_ded, div_tax)
+            div_excess = max(0, div_ded - div_tax)
+            if div_excess:
+                working.append(f"Deducted {E._rs(div_ded)} is more than the s.5 tax: the excess {E._rs(div_excess)} "
+                               "is adjustable when the return is filed (s.169(4), Tenth Schedule rule 4)")
+        decisions.append({"income": "Dividend", "regime": "final (s.5 / s.8(1))",
+                          "basis": "s.5(1)-(2): tax on the gross dividend at Division III of Part I; s.8(1): a "
+                                   "final tax, not chargeable under any head, no expenses, no credits"})
+        components.append({"income": "Dividend (s.5)", "amount": div, "regime": "final", "tax": div_tax,
+                           "deducted": div_ded})
+
+    # ── Batch 31: capital gains — tax from the CGT calculators, a separate block ──
+    cg = _num(capital_gain, "Capital gain") or 0
+    cg_tax = _num(capital_gains_tax, "Capital gains tax")
+    if cg and cg_tax is None:
+        conditional = True
+        missing.append("Capital gains tax: work it out with calculate_cgt_property / calculate_cgt_securities "
+                       "(needs acquisition date, cost and disposal date) and pass capital_gains_tax")
+    cg_tax = E.rupees(cg_tax or 0)
+    if cg or cg_tax:
+        law += ["s.37", "s.37A"]
+        fact("Capital gain", E._rs(cg) if cg else "not given")
+        if cg_tax:
+            fact("Capital gains tax (from the CGT calculator)", E._rs(cg_tax))
+            working.append(f"Capital gains tax (s.37(1A) / s.37A, separate block, from the CGT calculator) = "
+                           f"{E._rs(cg_tax)}")
+        decisions.append({"income": "Capital gains", "regime": "separate block (s.37(1A) / s.37A)",
+                          "basis": "property and securities gains are taxed at Division VIII / VII rates, apart "
+                                   "from the slab income"})
+        components.append({"income": "Capital gains", "amount": cg, "regime": "separate", "tax": cg_tax or None})
+
     # ── normal regime: salary + business (+ exports out of final tax) ─────────
-    other_normal = bp + rent_income + export_normal + pod_normal
+    other_normal = bp + rent_income + export_normal + pod_normal + oth
     normal_income = salary + other_normal
     tax = surcharge = 0
     rate_type = None
@@ -419,7 +489,7 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
 
     # ── super tax s.4C ───────────────────────────────────────────────────────
     super_tax = 0
-    income_4c = normal_income + (pod if pod and pod <= POD_7B_LIMIT else 0) + export_final
+    income_4c = normal_income + (pod if pod and pod <= POD_7B_LIMIT else 0) + export_final + div + cg
     if income_4c and ty >= 2022:
         try:
             st = E.super_tax_4c(income_4c, tax_year)
@@ -447,16 +517,18 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
         payable_missing.append("Tax deducted from rent by the withholding agent under s.155 (0 if none was deducted)")
     if exports and wht_exports is None:
         payable_missing.append("Tax deducted by the bank from export proceeds under s.154A (bank certificate)")
+    if div and div_ded is None:
+        payable_missing.append("Tax deducted from the dividend under s.150 (dividend warrant / certificate)")
     other_adj = _num(other_adjustable_tax, "Other adjustable tax") or 0
     normal_total = tax + surcharge
-    total_liability = normal_total + final_tax + minimum_extra + pod_sep_tax + super_tax
+    total_liability = normal_total + final_tax + minimum_extra + pod_sep_tax + super_tax + div_tax + cg_tax
     final_settled = (E.rupees(min(wht_exports, final_tax)) if wht_exports is not None else None) if export_final else 0
     final_short = final_tax - (final_settled or 0)
     pod_credit = d if pod and d is not None else 0
-    adjustable = E.rupees((ded_sal or 0) + export_adjustable + other_adj + pod_credit + (wht_rent or 0))
+    adjustable = E.rupees((ded_sal or 0) + export_adjustable + other_adj + pod_credit + (wht_rent or 0) + div_excess)
     confirmed = E.rupees(sum(w["confirmed"] for w in withholding.values() if w["confirmed"] is not None) + other_adj)
     expected = E.rupees(sum(w["expected"] for w in withholding.values() if w["expected"] is not None))
-    still_due = normal_total + minimum_extra + pod_sep_tax + super_tax + final_short
+    still_due = normal_total + minimum_extra + pod_sep_tax + super_tax + final_short + (div_tax - div_settled) + cg_tax
     balance = E.rupees(still_due - adjustable)
     payable_known = not payable_missing
     if payable_known:
@@ -477,6 +549,7 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
                    "normal_taxable_income": round(normal_income), "rates_used": rate_type,
                    "normal_tax": tax, "surcharge": surcharge, "final_tax": final_tax,
                    "minimum_tax_extra": minimum_extra, "separate_block_tax": pod_sep_tax, "super_tax": super_tax,
+                   "dividend_tax": div_tax, "capital_gains_tax": cg_tax,
                    "total_tax_liability": total_liability,
                    "tax_liability": total_liability,
                    "withholding": withholding,
@@ -493,9 +566,11 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
                    "refundable": (-balance if balance < 0 else 0) if payable_known else None,
                    **E.composition("aop" if taxpayer == "aop" else ("salary" if salary else "business"),
                                    salary, other_normal, rate_type or ("aop" if taxpayer == "aop" else "business"),
-                                   heads={"business": bp, "rental": rent_income, "profit_on_debt": pod_normal or
+                                   heads={"business": bp, "rental": rent_income, "other_sources": oth,
+                                          "profit_on_debt": pod_normal or
                                           (pod if pod else 0), "exports": export_normal,
-                                          "exports_final": exports if exports and not export_normal else 0}),
+                                          "exports_final": exports if exports and not export_normal else 0,
+                                          "dividend": div, "capital_gains": cg or cg_tax}),
                    "rates_used": rate_type,
                    **({"alternatives": alternatives} if alternatives else {})},
         "missing_for_balance": payable_missing,
@@ -551,6 +626,15 @@ SCHEMA = {
         "profit_on_debt_source": {"type": "string", "enum": ["bank", "government_security", "other"]},
         "tax_deducted_profit_on_debt": {"type": "number", "description": "s.151 tax deducted by the bank"},
         "rental_income": {"type": "number", "description": "gross rent received / receivable for the year (s.15)"},
+        "other_income": {"type": "number", "description": "income from other sources taxed at normal rates (s.39), "
+                         "e.g. a gift or loan that is income under s.39(3) / s.39(1)(Ia)"},
+        "dividend_income": {"type": "number", "description": "gross dividend received (s.5, final under s.8(1))"},
+        "dividend_rate": {"type": "number", "description": "Division III of Part I rate in %: 15 (general), 7.5 "
+                          "(IPP pass-through), 25 (company paid no tax), 0 / 35 (SPV); omit for 15"},
+        "tax_deducted_dividend": {"type": "number", "description": "s.150 tax deducted from the dividend"},
+        "capital_gain": {"type": "number", "description": "capital gain of the year (property or securities)"},
+        "capital_gains_tax": {"type": "number", "description": "the tax from calculate_cgt_property / "
+                              "calculate_cgt_securities (a separate block)"},
         "property_expenses": {"type": "number", "description": "other s.15A deductions the user gives (insurance, "
                                                                "local taxes, mortgage profit ...); the 1/5 repairs "
                                                                "allowance is applied automatically"},
