@@ -262,8 +262,8 @@ def pension_tax(amount, tax_year=CURRENT_TAX_YEAR):
 
 def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
                vps_contribution=0, slabs=None, rent_is_gross=True, property_expenses=0, other_income=0):
-    if income_type not in ("salary", "business", "aop", "rental", "pension"):
-        raise EngineError("income_type must be salary, business, aop, rental or pension.")
+    if income_type not in ("salary", "business", "aop", "rental", "pension", "other_sources"):
+        raise EngineError("income_type must be salary, business, aop, rental, pension or other_sources.")
     income = _num(annual_taxable_income, "Annual taxable income")
     if income_type == "pension":
         return pension_tax(income, tax_year)
@@ -324,6 +324,8 @@ def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
         law = ["Clause (2) of Division I of Part I of the First Schedule (salary rates)", "s.149 (employer deduction)"]
         if rate_type == "business":
             law[0] = "Clause (1) of Division I of Part I of the First Schedule (salary not more than 75% of taxable income)"
+    if income_type == "other_sources":
+        law = ["s.39 (income from other sources)", "Division I of Part I of the First Schedule (rates)"]
     if income_type == "rental":
         law = ["s.15 (income from property)", "s.15A (deductions: 1/5 repairs allowance)",
                "Division I of Part I of the First Schedule (rates)",
@@ -360,19 +362,25 @@ def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
         source=f"TaxBuddy slab tables ({income_type}), tax year {tax_year}")
 
 
-def composition(income_type, salary, other, rate_type):
+def composition(income_type, salary, other, rate_type, heads=None):
     """What the income is made of and which table taxed it — the card is labelled from THIS, never from the
-    words in the question or the tool's income_type argument."""
+    words in the question or the tool's income_type argument. Batch 28: `heads` ({"rental": n, "profit_on_debt": n,
+    "exports_final": n, ...}) names a single non-salary head instead of calling everything "business"."""
     salary, other = round(salary or 0), round(other or 0)
     total = salary + other
+    present = [k for k, v in (heads or {}).items() if v]
     if income_type == "aop":
         kind = "aop"
-    elif salary and other:
+    elif salary and (other or [h for h in present if h != "exports_final"]):
         kind = "mixed"
     elif salary:
         kind = "salary"
-    elif income_type == "rental":
-        kind = "rental"
+    elif heads is not None and len(present) == 1:
+        kind = present[0]
+    elif heads is not None and len(present) > 1:
+        kind = "mixed"
+    elif income_type in ("rental", "other_sources"):
+        kind = income_type
     else:
         kind = "business"
     return {"income_composition": kind, "salary_income": salary, "other_income": other,
@@ -785,7 +793,9 @@ SCHEMAS = [
     {"name": "calculate_income_tax",
      "description": "Annual income tax on slab rates for salary, business individual, AOP or rental income (and pension from a former employer: its own 0%/5% table), with the s.63 VPS pension credit and s.4AB surcharge. Returns working, law and tax nature.",
      "input_schema": {"type": "object", "properties": {
-         "income_type": {"type": "string", "enum": ["salary", "business", "aop", "rental", "pension"]},
+         "income_type": {"type": "string", "enum": ["salary", "business", "aop", "rental", "pension", "other_sources"],
+                         "description": "other_sources = s.39 income (amenities charges, rent of a building with "
+                                        "plant, gifts taxable under s.39(3)); taxed at the non-salaried rates"},
          "annual_taxable_income": {"type": "number", "description": "Yearly PKR. Multiply monthly by 12."},
          "tax_year": _TY,
          "vps_contribution": {"type": "number", "description": "Yearly VPS pension contribution, if any (individuals)."},

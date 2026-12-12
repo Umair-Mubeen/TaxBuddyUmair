@@ -156,6 +156,10 @@ def turn_suffix(question, lang_hint):
     rel = relative_dates(question)
     parts = [lang_hint, today_line(), intent_hint(question), change_hint(question),
              ("[Relative dates: " + "; ".join(rel) + ". State this reading in the answer.]") if rel else ""]
+    if "Roman Urdu" in (lang_hint or "") or "Urdu script" in (lang_hint or ""):
+        # Batch 28: the language rule is repeated last — the law text read is English and pulled replies into it
+        parts.append(lang_hint[:-2] + " — the whole answer, even though the law text is in English; keep section "
+                     "numbers, amounts and quoted statutory words as they are.]")
     return "\n\n" + "\n".join(p for p in parts if p)
 
 

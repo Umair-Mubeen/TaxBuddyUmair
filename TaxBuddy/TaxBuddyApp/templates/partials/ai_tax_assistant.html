@@ -745,6 +745,7 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
     function repaint(){ if(paint) return; paint=requestAnimationFrame(function(){ paint=null; v.body.innerHTML=md(m.content); v.body.classList.add('ta-caret'); if(isUrdu(m.content)) v.body.setAttribute('dir','rtl'); toBottom(false); }); }
     function end(errText){
       v.status.hidden=true; v.body.classList.remove('ta-caret');
+      if(!errText && !(m.content||'').trim()) errText='No answer came back this time. Please send your question again.';
       if(errText && !m.content){ m.content=errText; m.error=true; v.body.innerHTML='<span class="ta-err">'+esc(errText)+'</span>'; }
       else v.body.innerHTML=md(m.content);
       chat.messages.push(m);

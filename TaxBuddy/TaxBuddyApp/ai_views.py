@@ -283,7 +283,7 @@ def _run_agent(system_prompt, messages, max_tokens=900, usage=None, model=None, 
     calls = []
 
     def finish(text, stop="end_turn"):
-        clean, bad = cite_check.check(ai_cards.fix_script(text), tracker)
+        clean, bad = cite_check.check(ai_cards.scrub_tools(ai_cards.fix_script(text)), tracker)
         if bad and usage is not None:
             usage.tools.append("cite_bad:" + "/".join(n for _b, n, _e in bad))
         if info is not None:
@@ -528,7 +528,7 @@ def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=N
                 yield _sse({"t": "fix", "text": text})
         def settle(draft):
             """Citation check, cards and the evidence-based badge for one draft of the answer."""
-            fixed_ = ai_cards.fix_script(draft, lang)      # stray Hindi / Urdu letters in Roman words
+            fixed_ = ai_cards.scrub_tools(ai_cards.fix_script(draft, lang))   # stray letters; tool names (B28)
             clean_, bad_ = cite_check.check(fixed_, tracker)
             cards_, follow_, built_ = [], [], []
             try:
@@ -569,6 +569,11 @@ def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=N
                     usage.tools.append("repair_kept")
         if bad:
             usage.tools.append("cite_bad:" + "/".join(n for _b, n, _e in bad))
+        if not clean.strip():                       # Batch 28: never end with a blank answer and no message
+            usage.tools.append("empty_answer")
+            ai_chats.finish_turn(conv, "", [], "stopped")
+            yield _sse({"t": "error", "text": "No answer came back this time. Please send your question again."})
+            return
         if clean != "".join(answer):
             yield _sse({"t": "fix", "text": clean})
         # an article chip only if the answer actually links that article

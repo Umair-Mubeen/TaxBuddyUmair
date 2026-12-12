@@ -78,6 +78,25 @@ def _deva(word):
     return "".join(out)
 
 
+# ── Batch 28: internal tool names never reach the user ──────────────────────
+_TOOL_WORDS = {
+    "tax_regime": "the regime table", "get_law_section": "the law text", "get_law_schedule": "the Schedule text",
+    "search_law": "a law search", "get_definition": "the definitions section", "find_wht_rates": "the rate card",
+    "calculate_wht": "the withholding calculator", "calculate_tax_profile": "the tax calculator",
+    "calculate_income_tax": "the tax calculator", "update_case_facts": "your saved facts",
+    "find_verified_answer": "our checked answers", "find_sro": "the SRO tracker", "find_blog": "our articles",
+    "check_atl": "the ATL check", "notice_guide": "the notice guide", "classify_loan_or_gift": "the gift / loan rules",
+}
+_TOOL_RX = re.compile(r"`?\b(" + "|".join(sorted(_TOOL_WORDS, key=len, reverse=True)) + r"|calculate_[a-z_]+)\b`?"
+                      r"(?:\s*\([^)=\n]{0,40}=[^)\n]{0,80}\))?")   # only an argument list "(book=ITO, number=170)"
+
+
+def scrub_tools(text):
+    """Replace internal tool names ("tax_regime / s.170 dekhna hoga", "read it with get_law_section") with
+    plain words. Section numbers, amounts and the rest of the text are untouched."""
+    return _TOOL_RX.sub(lambda m: _TOOL_WORDS.get(m.group(1), "the tax calculator"), text or "")
+
+
 def fix_script(text, lang="en"):
     """Rewrite words that mix Latin letters with Devanagari or (outside Urdu answers)
     Arabic-script letters. Whole Urdu words and Urdu answers are left alone."""
@@ -167,15 +186,24 @@ _INCOME_L = {
     "en": {"title": "Individual Income Tax", "title_aop": "AOP Income Tax",
            "mixed": "Mixed Income", "salary": "Salary Income", "business": "Business Income",
            "rental": "Property Income", "aop": "AOP Income",
-           "r_salary": "Salaried Rates", "r_business": "Non-Salaried Rates", "r_aop": "AOP Rates"},
+           "profit_on_debt": "Profit on Debt (bank profit)", "other_sources": "Income from Other Sources",
+           "exports": "Export Income", "exports_final": "Export Income (s.154A)",
+           "r_salary": "Salaried Rates", "r_business": "Non-Salaried Rates", "r_aop": "AOP Rates",
+           "r_final": "Final / Separate Tax"},
     "roman": {"title": "Individual Income Tax", "title_aop": "AOP Income Tax",
               "mixed": "Mixed income", "salary": "Salary income", "business": "Business income",
               "rental": "Kiraye ki income", "aop": "AOP income",
-              "r_salary": "salaried rates", "r_business": "non-salaried rates", "r_aop": "AOP rates"},
+              "profit_on_debt": "Bank profit (profit on debt)", "other_sources": "Doosre zaraye ki income",
+              "exports": "Export ki income", "exports_final": "Export ki income (s.154A)",
+              "r_salary": "salaried rates", "r_business": "non-salaried rates", "r_aop": "AOP rates",
+              "r_final": "final / alag tax"},
     "ur": {"title": "انفرادی انکم ٹیکس", "title_aop": "AOP انکم ٹیکس",
            "mixed": "مخلوط آمدنی", "salary": "تنخواہ کی آمدنی", "business": "کاروباری آمدنی",
            "rental": "کرایہ کی آمدنی", "aop": "AOP آمدنی",
-           "r_salary": "تنخواہ دار شرح", "r_business": "غیر تنخواہ دار شرح", "r_aop": "AOP شرح"},
+           "profit_on_debt": "بینک منافع", "other_sources": "دیگر ذرائع کی آمدنی",
+           "exports": "برآمدی آمدنی", "exports_final": "برآمدی آمدنی (s.154A)",
+           "r_salary": "تنخواہ دار شرح", "r_business": "غیر تنخواہ دار شرح", "r_aop": "AOP شرح",
+           "r_final": "حتمی / علیحدہ ٹیکس"},
 }
 
 
@@ -187,6 +215,8 @@ def income_label(res, lang="en", year=""):
         return None
     L = _INCOME_L.get(lang, _INCOME_L["en"])
     rates = res.get("rates_used") or ("aop" if kind == "aop" else "business")
+    if kind in ("exports_final", "profit_on_debt") and not res.get("taxable_income"):
+        rates = "final"                       # Batch 28: no slab income — the tax is final / separate block
     title = L["title_aop"] if kind == "aop" else L["title"]
     sub = f"{L.get(kind, kind)} — {L.get('r_' + rates, rates)}"
     return title, sub + (f" · {year}" if year else "")
