@@ -285,7 +285,64 @@ def _clean_page(page, carry):
             moved = body[cut:]
             body = body[:cut]
             block = moved + block
+    if carry and start is not None:
+        body, block = _drop_orphan_old_text(body, block)
     return body, _old_text_continues(block)
+
+
+# ── Batch 21: footnote markers belong to their own page ─────────────────────
+# A live marker ("3[and 6% of the") points to a footnote printed on the SAME page. Old text quoted in a
+# footnote that runs on from the previous page keeps the markers of the page it was copied from, so its
+# numbers often have no footnote on this page (First Schedule Part II: the pre-FA2020 s.148 table with
+# "3[3A coal", "3[ ] plastic ... 1.75%" sat below the live table on a page whose only footnote is 1).
+_MARK_NUM = re.compile(r"(?<![\w.(/,-])(\d{1,3})\s*\[")
+
+
+def _page_fn_numbers(block):
+    nums = set()
+    for i in range(len(block)):
+        if _footnote_start(block, i):
+            nums.add(_FN_NUM.match(block[i].strip()).group(1))
+    return nums
+
+
+def _marks(lines, k):
+    """Footnote numbers marked on line k ("3[..." or "3" alone above a line opening with "[")."""
+    found = _MARK_NUM.findall(lines[k])
+    t = lines[k].strip()
+    if re.fullmatch(r"\d{1,3}", t):
+        nxt = next((ln.strip() for ln in lines[k + 1:k + 3] if ln.strip()), "")
+        if nxt.startswith("["):
+            found.append(t)
+    return found
+
+
+def _drop_orphan_old_text(body, block):
+    """Move the run-on old text at the foot of the body into the footnote block when (1) it sits below a
+    gap of 2+ blank lines under a mid-sentence live line, (2) it carries at least two markers whose
+    footnotes are not on this page, and (3) it carries no marker whose footnote IS on this page."""
+    nums = _page_fn_numbers(block)
+    if not nums:
+        return body, block
+    best = None
+    k = len(body) - 1
+    while k > 0 and len(body) - k < 90:
+        if body[k].strip() and not body[k - 1].strip():
+            g = k - 1
+            while g >= 0 and not body[g].strip():
+                g -= 1
+            if k - 1 - g >= 2 and g >= 0:
+                region = [m for i in range(k, len(body)) for m in _marks(body, i)]
+                if any(m in nums for m in region):
+                    break                      # live text from here up: stop
+                above = body[g].strip()
+                if (sum(m not in nums for m in region) >= 2 and not re.search(r"[.;:\]\u201d]\s*$", above)):
+                    best = k
+            k = g + 1
+        k -= 1
+    if best is None:
+        return body, block
+    return body[:best], body[best:] + block
 
 
 _MARKER = re.compile(r"(?<![\w.(/,-])\d{1,3}\s*(?=\[)")
