@@ -22,10 +22,10 @@ class AILandingPageTests(TestCase):
         self.assertIn("AI Tax Assistant Pakistan", title)
         self.assertIn("TaxBuddy Umair AI", title)
         # H1 and intro are in the HTML itself, not only built by JavaScript
-        self.assertRegex(self.html, r"<h1>Pakistan tax AI assistant</h1>")
+        self.assertRegex(self.html, r"<h1>Your Intelligent Pakistani Tax Assistant</h1>")   # UI-1
 
     def test_examples_sources_links_privacy_in_html(self):
-        for text in ("Section 182A ka ATL surcharge", "Income Tax Ordinance 2001", "Sales Tax Rules 2006",
+        for text in ("Explain input tax and output tax under Sales Tax Act 1990", "Income Tax Ordinance 2001", "Sales Tax Rules 2006",
                      "Where answers come from", "Privacy", "saved for this browser only"):
             self.assertIn(text, self.html)
         for url in ("/SalaryCalculator/", "/Withholding-Tax-Card/", "/atl-check/", "/glossary/", "/sros/"):

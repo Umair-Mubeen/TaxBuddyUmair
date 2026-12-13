@@ -13,10 +13,18 @@
 {% block site_footer %}{% endblock %}
 
 {% block extra_css %}
+<script>
+/* UI-1: theme chosen in Settings (light / dark / auto); default light. Runs before paint, so no flash. */
+(function(){
+  var t='light'; try{ t=localStorage.getItem('tb_ai_theme')||'light'; }catch(e){}
+  var dark = t==='dark' || (t==='auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+})();
+</script>
 <style>
 :root{
   --ta-navy:#0A2647;--ta-navy2:#123A63;--ta-green:#0D9E72;--ta-green-soft:#E6F7F2;
-  --ta-bg:#FFFFFF;--ta-side:#F4F6F9;--ta-line:#E3E8EF;--ta-text:#0F172A;--ta-mid:#475569;--ta-mute:#8592A6;
+  --ta-bg:#FFFFFF;--ta-side:#F6F9FC;--ta-line:#E3E8EF;--ta-text:#0F172A;--ta-mid:#475569;--ta-mute:#8592A6;
   --ta-user:#EEF2F7;--ta-code:#F3F5F8;--ta-shadow:0 8px 30px rgba(10,38,71,.10);
 }
 @media (prefers-color-scheme: dark){
@@ -31,7 +39,7 @@
 }
 body{background:var(--ta-bg)}
 #back-to-top{display:none!important}
-.ta{position:fixed;inset:0;display:flex;background:var(--ta-bg);color:var(--ta-text);font-family:'Inter',system-ui,-apple-system,sans-serif;z-index:50}
+.ta{position:fixed;inset:0;height:100vh;height:100dvh;display:flex;background:var(--ta-bg);color:var(--ta-text);font-family:'Inter',system-ui,-apple-system,sans-serif;z-index:50}
 .ta *{box-sizing:border-box}
 .ta button{font-family:inherit}
 
@@ -274,9 +282,95 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
 :root[data-theme="dark"] .ta-nat.adjustable{color:#6EE7B7}
 :root[data-theme="dark"] .ta-nat.separate{background:#2A2147;color:#C4B5FD}
 :root[data-theme="dark"] .ta-save{color:#6EE7B7}
+
+/* ══ UI-1 (Dec 2026): header, welcome, history, answer styling, status names, settings, mobile, a11y ══ */
+.ta-wm{font-weight:800;font-size:16px;letter-spacing:-.01em;color:var(--ta-navy);white-space:nowrap}
+.ta-wm em{font-style:normal;color:var(--ta-green)}
+:root[data-theme="dark"] .ta-wm{color:#E6EDF5}
+.ta-brand .ta-wm{display:block;line-height:1.2}
+.ta-top{gap:8px}
+.ta-top-brand{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.ta-top-brand b{font-size:14.5px;font-weight:700;color:var(--ta-text)}
+.ta-top-brand .ta-top-title{font-weight:500;font-size:12px;color:var(--ta-mute);max-width:46vw}
+.ta-top .ta-wm{display:none;margin-right:4px}
+.ta.collapsed .ta-top .ta-wm{display:inline}
+.ta-menu{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9px;font-size:0}
+.ta-menu:hover,.ta-ibtn2:hover{background:var(--ta-side)}
+.ta-ibtn2{border:1px solid var(--ta-line);background:var(--ta-bg);color:var(--ta-mid);width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+.ta-ibtn2:hover{color:var(--ta-green);border-color:var(--ta-green)}
+.ta-tools{margin-left:auto;display:flex;align-items:center;gap:6px}
+.ta-tools .ta-badge{margin-left:0}
+.ta-tools .ta-topbtn{margin-left:0}
+.ta.collapsed .ta-side{display:none}
+.ta-set{position:absolute;right:12px;top:58px;z-index:70;width:240px;background:var(--ta-bg);border:1px solid var(--ta-line);border-radius:12px;box-shadow:var(--ta-shadow);padding:12px}
+.ta-set[hidden]{display:none}
+.ta-set h4{margin:0 0 8px;font-size:12px;font-weight:700;color:var(--ta-mute);text-transform:uppercase;letter-spacing:.05em}
+.ta-seg{display:flex;border:1px solid var(--ta-line);border-radius:9px;overflow:hidden}
+.ta-seg button{flex:1;border:0;background:var(--ta-bg);color:var(--ta-mid);padding:7px 4px;font-size:12.5px;cursor:pointer}
+.ta-seg button+button{border-left:1px solid var(--ta-line)}
+.ta-seg button[aria-pressed="true"]{background:var(--ta-green-soft);color:var(--ta-green);font-weight:700}
+.ta-set p{margin:10px 0 0;font-size:11.5px;color:var(--ta-mute);line-height:1.5}
+.ta-main{position:relative}
+/* welcome */
+.ta-hello .ta-mark{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ta-green);background:var(--ta-green-soft);border-radius:999px;padding:4px 12px;margin-bottom:14px}
+.ta-hello h1{font-size:28px;color:var(--ta-navy)}
+:root[data-theme="dark"] .ta-hello h1{color:var(--ta-text)}
+.ta-hello>p{max-width:560px}
+.ta-sug{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:var(--ta-bg)}
+.ta-sug i{font-style:normal;width:34px;height:34px;border-radius:10px;background:var(--ta-green-soft);display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.ta-sug b{font-size:13.5px;color:var(--ta-navy)}
+:root[data-theme="dark"] .ta-sug b{color:var(--ta-text)}
+.ta-sug span{display:block;color:var(--ta-mid);font-size:13px}
+/* answer styling: references, amounts, bottom line, assumption, reference line */
+.ta-ref{font-weight:600;color:var(--ta-navy2);background:var(--ta-code);border-radius:4px;padding:0 3px;white-space:nowrap}
+:root[data-theme="dark"] .ta-ref{color:#A9C4EA}
+.ta-rs{font-weight:700;color:var(--ta-text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ta-md p.ta-bl{background:var(--ta-green-soft);border-left:3px solid var(--ta-green);border-radius:0 10px 10px 0;padding:10px 14px}
+.ta-md p.ta-asm{background:#FFF8EA;border-left:3px solid #C98A12;border-radius:0 10px 10px 0;padding:8px 14px;color:var(--ta-text)}
+:root[data-theme="dark"] .ta-md p.ta-asm{background:#3A2A0C}
+.ta-md p.ta-refl{font-size:13px;color:var(--ta-mid);border-top:1px solid var(--ta-line);padding-top:8px;margin-top:12px}
+.ta-md table{border-radius:10px;border:1px solid var(--ta-line);width:max-content;max-width:100%}
+.ta-md th{font-weight:700;font-size:12.5px;color:var(--ta-mid);white-space:nowrap}
+.ta-md tr:nth-child(even) td{background:var(--ta-side)}
+.ta-md td{font-variant-numeric:tabular-nums}
+.ta-md th,.ta-md td{border-width:0 0 1px 0}
+/* status names */
+.ta-vf{flex-wrap:wrap;border-radius:10px;padding:5px 10px;line-height:1.45}
+.ta-vf b{font-weight:700}
+.ta-vf small{font-size:11.5px;opacity:.85}
+.ta-vf-partial,.ta-vf-insufficient{color:#8a5a00;border-color:#f0dcb0;background:#fff8ea}
+:root[data-theme="dark"] .ta-vf-partial,:root[data-theme="dark"] .ta-vf-insufficient{background:#3A2A0C;color:#FCD34D;border-color:#5A4214}
+:root[data-theme="dark"] .ta-vf-verified,:root[data-theme="dark"] .ta-vf-calculated{background:#0F2E27;color:#6EE7B7;border-color:#1E4D3E}
+:root[data-theme="dark"] .ta-vf-not_verified{background:#3A1515;color:#FCA5A5;border-color:#5A2424}
+:root[data-theme="dark"] .ta-vf-conditional,:root[data-theme="dark"] .ta-vf-review{background:#3A2A0C;color:#FCD34D;border-color:#5A4214}
+/* composer note: short on phones */
+.ta-note .sm{display:none}
+@media (max-width:860px){
+  .ta-note .lg{display:none}.ta-note .sm{display:inline}
+  .ta-note{margin-top:5px;font-size:11px}
+  .ta-tools .ta-badge{display:none}
+  .ta.collapsed .ta-side{display:flex}
+  .ta-top .ta-wm{display:inline}
+  .ta-top-brand b{display:none}
+  .ta-top-brand .ta-top-title{font-size:13px;color:var(--ta-text);font-weight:600}
+  .ta-hello h1{font-size:23px}
+  .ta-sug{padding:12px 14px}
+}
+@media (max-width:860px){
+  .ta.has-chat .ta-top .ta-wm{display:none}
+  .ta:not(.has-chat) .ta-top-brand{display:none}
+}
+@media (max-width:480px){ .ta-topbtn .lbl{display:none} .ta-topbtn{padding:6px 9px} }
+/* accessibility */
+.ta :focus-visible{outline:2px solid var(--ta-green);outline-offset:2px;border-radius:8px}
+.ta-box textarea:focus-visible{outline:0}
+@media (prefers-reduced-motion: reduce){
+  .ta *,.ta *::before,.ta *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}
+}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;600&display=swap" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
@@ -284,9 +378,8 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
   <div class="ta-shade" id="taShade"></div>
 
   <aside class="ta-side" aria-label="Chats">
-    <a class="ta-brand" href="{% url 'index' %}">
-      <div class="ta-logo">T</div>
-      <div><b>TaxBuddy Umair AI</b><small>Pakistan tax assistant</small></div>
+    <a class="ta-brand" href="{% url 'index' %}" aria-label="TaxBuddy Umair home">
+      <div><span class="ta-wm">Tax<em>Buddy</em> Umair</span><small>AI Tax Assistant</small></div>
     </a>
     <button class="ta-new" id="taNew" type="button">＋ New chat</button>
     <div class="ta-search">
@@ -303,24 +396,45 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
 
   <section class="ta-main">
     <div class="ta-top">
-      <button class="ta-menu" id="taMenu" type="button" aria-label="Open chats">☰</button>
-      <div class="ta-top-title" id="taTitle">TaxBuddy Umair AI</div>
-      <div class="ta-badge">Income Tax · Sales Tax · FBR</div>
-      <button class="ta-topbtn" id="taShareBtn" type="button" hidden>🔗 Share</button>
+      <button class="ta-menu" id="taMenu" type="button" aria-label="Chat history" title="Chat history" aria-expanded="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+      </button>
+      <a class="ta-wm" href="{% url 'index' %}" aria-label="TaxBuddy Umair home" style="text-decoration:none">Tax<em>Buddy</em> Umair</a>
+      <div class="ta-top-brand"><b>AI Tax Assistant</b><div class="ta-top-title" id="taTitle">TaxBuddy Umair AI</div></div>
+      <div class="ta-tools">
+        <div class="ta-badge">Income Tax · Sales Tax</div>
+        <button class="ta-topbtn" id="taShareBtn" type="button" hidden aria-label="Share this chat">🔗 <span class="lbl">Share</span></button>
+        <button class="ta-ibtn2" id="taNewTop" type="button" aria-label="New chat" title="New chat">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </button>
+        <button class="ta-ibtn2" id="taSetBtn" type="button" aria-label="Settings" title="Settings" aria-haspopup="true" aria-expanded="false" aria-controls="taSet">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="ta-set" id="taSet" hidden role="dialog" aria-label="Settings">
+      <h4>Theme</h4>
+      <div class="ta-seg" role="group" aria-label="Theme">
+        <button type="button" data-theme="light" aria-pressed="false">Light</button>
+        <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+        <button type="button" data-theme="auto" aria-pressed="false">Auto</button>
+      </div>
+      <p>Saved in this browser only. Auto follows your phone or computer.</p>
     </div>
 
     <div class="ta-scroll" id="taScroll">
       <div class="ta-col" id="taCol">
         {# Server-rendered start screen: readable without JavaScript and by search engines. #}
         <div class="ta-hello">
-          <div class="ta-logo">T</div>
-          <h1>Pakistan tax AI assistant</h1>
-          <p>Pakistan tax ka koi bhi sawal poochein — income tax, sales tax, withholding tax, ATL ya FBR filing. Jawab ITO 2001, STA 1990 aur FBR rate card se, section ke reference ke saath.</p>
+          <div class="ta-mark">Income Tax Ordinance 2001 · Sales Tax Act 1990 · Rules</div>
+          <h1>Your Intelligent Pakistani Tax Assistant</h1>
+          <p>Understand Pakistani Income Tax and Sales Tax laws with clear explanations, calculations and statutory references.</p>
+          {# data-fill: put the prompt in the box so the user can add their own figures; otherwise send it #}
           <div class="ta-sugs">
-            <button type="button" class="ta-sug" data-q="Meri salary 2 lakh mahana hai, 2026-27 mein kitna tax banega?"><b>Salary tax</b>Meri salary 2 lakh mahana hai, 2026-27 mein kitna tax banega?</button>
-            <button type="button" class="ta-sug" data-q="Filer 1 crore ka plot khareede to 236K advance tax kitna hoga?"><b>Property</b>Filer 1 crore ka plot khareede to 236K advance tax kitna hoga?</button>
-            <button type="button" class="ta-sug" data-q="Section 182A ka ATL surcharge kya hai aur kitna hai?"><b>Law</b>Section 182A ka ATL surcharge kya hai aur kitna hai?</button>
-            <button type="button" class="ta-sug" data-q="Sales tax return late file karne ki penalty kya hai?"><b>Sales tax</b>Sales tax return late file karne ki penalty kya hai?</button>
+            <button type="button" class="ta-sug" data-fill="1" data-q="Calculate my income tax for Tax Year 2026-27. My annual salary is Rs "><i aria-hidden="true">🧾</i><div><b>Income Tax</b><span>Calculate my income tax for Tax Year 2026-27.</span></div></button>
+            <button type="button" class="ta-sug" data-q="Explain input tax and output tax under Sales Tax Act 1990."><i aria-hidden="true">🏷️</i><div><b>Sales Tax</b><span>Explain input tax and output tax under Sales Tax Act 1990.</span></div></button>
+            <button type="button" class="ta-sug" data-fill="1" data-q="Calculate withholding and advance tax on "><i aria-hidden="true">🧮</i><div><b>Tax Calculators</b><span>Calculate withholding and advance tax.</span></div></button>
+            <button type="button" class="ta-sug" data-fill="1" data-q="Explain section  of the Income Tax Ordinance 2001."><i aria-hidden="true">📘</i><div><b>Tax Law</b><span>Explain a section of the Income Tax Ordinance 2001.</span></div></button>
           </div>
           <div class="ta-about">
             <section>
@@ -361,7 +475,7 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
         </button>
       </form>
-      <div class="ta-note">TaxBuddy Umair AI answers Pakistan tax questions only, from the ITO 2001, STA 1990, the Rules and the FBR rate card. It can make mistakes — this is education, not professional advice. Check important points with a tax practitioner.</div>
+      <div class="ta-note"><span class="lg">TaxBuddy Umair AI answers Pakistan tax questions only, from the ITO 2001, STA 1990, the Rules and the FBR rate card. It can make mistakes — this is education, not professional advice. Check important points with a tax practitioner.</span><span class="sm">Education only — AI can make mistakes. Check important points with a tax practitioner.</span></div>
     </div>
   </section>
 
@@ -476,7 +590,39 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
       var h=a.getAttribute('href')||'';
       if(/^https?:/i.test(h) && h.indexOf(location.host)<0){ a.target='_blank'; a.rel='noopener'; }
     });
+    decorate(box);
     return box.innerHTML;
+  }
+  /* UI-1: style what the answer already says — no new content. Statutory references and rupee amounts get a
+     visual style; paragraphs that open with "Bottom line" / "Assumption" / "Reference" get a callout. */
+  var REF_RX=/\b(?:(?:[Ss]ections?|[Ss]ec\.|s\.|ss\.|[Rr]ules?|r\.)\s?\d{1,3}(?!\d)[A-Z]{0,4}(?:\(\w{1,4}\))*)/g;
+  var RS_RX=/\bRs\.?\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:million|billion|lakh|crore|m\b))?/g;
+  function wrapText(node){
+    var t=node.nodeValue; REF_RX.lastIndex=0; RS_RX.lastIndex=0;
+    if(!REF_RX.test(t) && !RS_RX.test(t)) return;
+    var marks=[], m;
+    REF_RX.lastIndex=0; while((m=REF_RX.exec(t))) marks.push([m.index, m.index+m[0].length, 'ta-ref']);
+    RS_RX.lastIndex=0;  while((m=RS_RX.exec(t)))  marks.push([m.index, m.index+m[0].length, 'ta-rs']);
+    marks.sort(function(a,b){ return a[0]-b[0]; });
+    var frag=document.createDocumentFragment(), at=0;
+    marks.forEach(function(k){
+      if(k[0]<at) return;
+      if(k[0]>at) frag.appendChild(document.createTextNode(t.slice(at,k[0])));
+      var sp=document.createElement('span'); sp.className=k[2]; sp.textContent=t.slice(k[0],k[1]); frag.appendChild(sp); at=k[1];
+    });
+    if(at<t.length) frag.appendChild(document.createTextNode(t.slice(at)));
+    node.parentNode.replaceChild(frag, node);
+  }
+  function decorate(box){
+    var walk=document.createTreeWalker(box, NodeFilter.SHOW_TEXT, null), nodes=[], n;
+    while((n=walk.nextNode())){ if(!n.parentNode.closest('pre,code,a,.ta-rp,.ta-ref,.ta-rs')) nodes.push(n); }
+    nodes.forEach(wrapText);
+    box.querySelectorAll(':scope > p').forEach(function(p){
+      var t=(p.textContent||'').trim().toLowerCase();
+      if(/^(bottom line|mukhtasar jawab|short answer|nateeja|conclusion)\b/.test(t)) p.classList.add('ta-bl');
+      else if(/^(assumption|assumptions|farz|maine farz|is jawab mein farz)\b/.test(t)) p.classList.add('ta-asm');
+      else if(/^(reference|references|hawala)s?\s*:/.test(t)) p.classList.add('ta-refl');
+    });
   }
 
   /* reply draft buttons (cards are re-rendered while streaming, so listen on the page) */
@@ -512,9 +658,13 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
       return;
     }
     titleEl.dir='auto';
-    var today=new Date().toDateString(), grp=null;
+    var grp=null, d0=new Date(); d0.setHours(0,0,0,0); var day0=d0.getTime(), DAY=86400000;
+    function group(ts){
+      var t=new Date(ts).getTime(); if(isNaN(t)) return 'Older';
+      return t>=day0 ? 'Today' : t>=day0-DAY ? 'Yesterday' : t>=day0-7*DAY ? 'Previous 7 Days' : 'Older';
+    }
     chats.forEach(function(c){
-      var g = new Date(c.updated).toDateString()===today ? 'Today' : 'Earlier';
+      var g = group(c.updated);
       if(g!==grp){ grp=g; var h=document.createElement('div'); h.className='ta-grp'; h.textContent=g; list.appendChild(h); }
       var it=document.createElement('div'); it.className='ta-item'+(cur&&cur.id===c.id?' on':'');
       it.innerHTML='<span></span>'+(c.shared?'<b class="ta-shared-dot" title="Shared">●</b>':'')+
@@ -564,7 +714,12 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
   /* ── conversation view ── */
   function hello(){
     col.innerHTML=HELLO;
-    col.querySelectorAll('.ta-sug').forEach(function(b){ b.addEventListener('click', function(){ ask(b.dataset.q); }); });
+    col.querySelectorAll('.ta-sug').forEach(function(b){ b.addEventListener('click', function(){
+      if(!b.dataset.fill){ ask(b.dataset.q); return; }
+      // UI-1: prompts that need the user's own figures go into the box instead of being sent
+      var q=b.dataset.q, at=q.indexOf('  '); input.value=q; grow(); input.focus();
+      var pos = at>=0 ? at+1 : q.length; try{ input.setSelectionRange(pos,pos); }catch(e){}
+    }); });
   }
   function userRow(text){
     var r=document.createElement('div'); r.className='ta-msg user';
@@ -582,7 +737,11 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
     var h='';
     if(m.verify && m.verify.label){
       var vi={verified:'✓',calculated:'✓',conditional:'◐',partial:'!',insufficient:'?',not_verified:'✕',review:'⚖'}[m.verify.status]||'•';
-      h+='<div class="ta-vf ta-vf-'+esc(m.verify.status)+'" title="Status from the checks that ran on this answer">'+vi+' '+esc(m.verify.label)+'</div>';
+      var vn={verified:'Verified Source',calculated:'Calculation Result',conditional:'Depends on an assumption',
+              partial:'Partially Verified',insufficient:'Insufficient evidence',not_verified:'Not Verified',review:'Needs review'}[m.verify.status];
+      var vd=String(m.verify.label).replace(/^(fully verified against the law text|partially verified|not verified|calculator verified|insufficient evidence|verified)\s*(—\s*)?/i,'');
+      h+='<div class="ta-vf ta-vf-'+esc(m.verify.status)+'" title="Status from the checks that ran on this answer">'+vi+' '+
+         (vn ? '<b>'+esc(vn)+'</b>'+(vd ? ' <small>— '+esc(vd)+'</small>' : '') : esc(m.verify.label))+'</div>';
     }
     h+=cardsHtml(m.cards);
     if(m.sources && m.sources.length){
@@ -638,7 +797,8 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
   function renderChat(){
     col.innerHTML='';
     shareBtn.hidden = !(cur && !cur.local && cur.messages && cur.messages.length);
-    if(!cur || !cur.messages || !cur.messages.length){ hello(); titleEl.textContent='TaxBuddy Umair AI'; return; }
+    ta.classList.toggle('has-chat', !!(cur && cur.messages && cur.messages.length));
+    if(!cur || !cur.messages || !cur.messages.length){ hello(); titleEl.textContent='New chat'; return; }
     titleEl.textContent=cur.title;
     cur.messages.forEach(function(m,i){
       if(m.role==='user') userRow(m.content);
@@ -715,7 +875,7 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
     if(!text) return;
     if(!cur){
       cur={ id:uid(), title:text.length>60?text.slice(0,60)+'…':text, updated:Date.now(), messages:[], local:true };
-      chats.unshift(cur); col.innerHTML=''; titleEl.textContent=cur.title;
+      chats.unshift(cur); col.innerHTML=''; titleEl.textContent=cur.title; ta.classList.add('has-chat');
     }
     col.querySelectorAll('.ta-follow').forEach(function(f){ f.remove(); });
     var shown = att.length ? text+'\n\n📎 '+att.map(function(f){ return f.name; }).join(', ') : text;
@@ -851,8 +1011,45 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
   input.addEventListener('keydown', function(e){ if(e.key==='Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); if(!busy) ask(input.value); } });
   form.addEventListener('submit', function(e){ e.preventDefault(); if(busy) stop(); else ask(input.value); });
   $('taNew').addEventListener('click', newChat);
-  $('taMenu').addEventListener('click', function(){ ta.classList.add('open'); });
-  $('taShade').addEventListener('click', function(){ ta.classList.remove('open'); });
+  $('taNewTop').addEventListener('click', newChat);
+  var narrow = window.matchMedia ? matchMedia('(max-width:860px)') : {matches:false};
+  function store(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  function load(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  // History button: drawer on phones, show / hide the sidebar on wider screens (remembered)
+  if(load('tb_ai_side')==='0') ta.classList.add('collapsed');
+  function syncMenu(){ $('taMenu').setAttribute('aria-expanded', narrow.matches ? String(ta.classList.contains('open')) : String(!ta.classList.contains('collapsed'))); }
+  $('taMenu').addEventListener('click', function(){
+    if(narrow.matches) ta.classList.add('open');
+    else { ta.classList.toggle('collapsed'); store('tb_ai_side', ta.classList.contains('collapsed')?'0':'1'); }
+    syncMenu();
+  });
+  $('taShade').addEventListener('click', function(){ ta.classList.remove('open'); syncMenu(); });
+  syncMenu();
+
+  // Settings: theme (light default / dark / auto), saved in this browser
+  var setBox=$('taSet'), setBtn=$('taSetBtn'), dark=window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  function applyTheme(t){
+    var d = t==='dark' || (t==='auto' && dark && dark.matches);
+    document.documentElement.setAttribute('data-theme', d?'dark':'light');
+    setBox.querySelectorAll('[data-theme]').forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.theme===t)); });
+  }
+  applyTheme(load('tb_ai_theme')||'light');
+  if(dark && dark.addEventListener) dark.addEventListener('change', function(){ if((load('tb_ai_theme')||'light')==='auto') applyTheme('auto'); });
+  setBox.querySelectorAll('[data-theme]').forEach(function(b){ b.addEventListener('click', function(){ store('tb_ai_theme', b.dataset.theme); applyTheme(b.dataset.theme); }); });
+  function closeSet(){ setBox.hidden=true; setBtn.setAttribute('aria-expanded','false'); }
+  setBtn.addEventListener('click', function(e){ e.stopPropagation(); setBox.hidden=!setBox.hidden; setBtn.setAttribute('aria-expanded', String(!setBox.hidden)); if(!setBox.hidden) setBox.querySelector('[aria-pressed="true"]').focus(); });
+  document.addEventListener('click', function(e){ if(!setBox.hidden && !setBox.contains(e.target)) closeSet(); });
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !setBox.hidden){ closeSet(); setBtn.focus(); } });
+
+  // Phones: keep the composer above the on-screen keyboard; a placeholder that fits one line
+  if(window.visualViewport){
+    var vv=window.visualViewport;
+    var fit=function(){ ta.style.height=vv.height+'px'; ta.style.top=vv.offsetTop+'px'; };
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
+  }
+  function placeholder(){ input.placeholder = narrow.matches ? 'Apna sawal likhein…' : 'Apna tax ka sawal likhein… (English, Roman Urdu ya اردو)'; }
+  if(narrow.addEventListener) narrow.addEventListener('change', function(){ placeholder(); syncMenu(); });
+  placeholder();
 
   /* ── one-time move of old browser-only chats to the server ── */
   function importOld(){
