@@ -465,9 +465,14 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
     sta_context = bool(re.search(r"sales\s*tax\s*act|\bSTA\b", answer or "", re.I)) or \
         any((s.book or "") == "sta" for s in primary)
 
+    ito_read = any((s.book or "ito") == "ito" and s.tool in ("get_law_section", "get_law_schedule", "get_definition")
+                   for s in primary)
+
     def rebook(book, num, sub=None):
         if book != "ito" or not sta_context:
             return book
+        if section_exists("sta", num) and (not ito_read or (prim_for("sta", num) and not prim_for("ito", num))):
+            return "sta"             # Batch 35: s.7 / s.8 in a sales tax answer are the STA's
         if section_exists("ito", num) is False and section_exists("sta", num):
             return "sta"
         if sub and section_exists("sta", num):
@@ -482,6 +487,9 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
         return [s for s in primary if (s.book or "ito") == book and law_search._norm(s.provision or "") == num]
 
     claims, cid = [], [0]
+    from . import ai_context
+    _now = ai_context.now_pkt()
+    _today = (_now.day, _now.strftime("%B").lower())
     tax_year_label = (f"{ty_asked - 1}-{str(ty_asked)[2:]}" if ty_asked else
                       f"{applies_from - 1}-{str(applies_from)[2:]} (current law text)")
 
@@ -573,6 +581,8 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
         for f in sorted(figs, key=str):
             if f[0] != "pct" and (example or calc_line):
                 continue
+            if f[0] == "date" and (f[1], f[2]) == _today:
+                continue                                  # Batch 35: today's date comes from the system clock
             if f[0] == "pct" and _is_ratio(sentence, f[1], answer):
                 continue                                  # Batch 29b: "effective rate 8.43%" = 236,000 / 2,800,000
             cat = ("penalty" if penalty else "rate") if f[0] == "pct" else \
@@ -591,8 +601,9 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
                            refs=refs, tax_year=tax_year_label)
                 if c is not None:
                     judge(c, ("amount", a), refs, sentence)
-        if _EXEMPT.search(sentence) and not example:
-            c = _claim(claims, cid, sentence, "exemption", atom=_EXEMPT.search(sentence).group(1), refs=refs,
+        mex = _first_exempt(sentence)
+        if mex and not example:
+            c = _claim(claims, cid, sentence, "exemption", atom=mex.group(1), refs=refs,
                        tax_year=tax_year_label)
             if c is not None:
                 _judge_words(c, sentence, refs, ("phrase", r"\bexempt\w*"), primary, secondary, prim_for,
@@ -708,12 +719,15 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
             c["evidence"].append({"source": None, "type": None, "tool": None, "excerpt": None,
                                   "relationship": "contradicts", "note": f"no sub-unit ({sub}) in {num}"})
             c["result"], c["reason"] = "fabricated", f"{num} has no sub-section / clause ({sub})"
-    sro_found = {}
+    sro_found, sro_in_law = {}, {}
     for s in srcs:
         if s.tool == "find_sro" and s.provision:
             m = _SRO.search(str(s.provision))
             if m:
                 sro_found[(int(m.group(1)), m.group(2))] = s
+    for s in primary:                # Batch 35: an SRO the statute itself names ("S.R.O 1125(I)/2011")
+        for m in _SRO.finditer(s.text or ""):
+            sro_in_law.setdefault((int(m.group(1)), m.group(2)), s)
     for m in _SRO.finditer(answer):
         key = (int(m.group(1)), m.group(2))
         if ("sro",) + key in seen:
@@ -724,7 +738,11 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
         if c is None:
             break
         s = sro_found.get(key)
-        if s:
+        law = sro_in_law.get(key)
+        if law and not s:
+            c["evidence"].append(_ev(law, "supports", None, f"named in {_prov_label(law)}"))
+            c["result"], c["reason"] = "supported", f"named in the law text read ({_prov_label(law)})"
+        elif s:
             c["evidence"].append(_ev(s, "supports", None, "SRO tracker summary (secondary)"))
             c["result"], c["reason"] = "supported_secondary", "SRO found in the tracker; its text is a summary, not the notification"
         else:
@@ -772,6 +790,8 @@ def _judge_words(c, sentence, refs, phrase, primary, secondary, prim_for, condit
     words = _words(sentence)
     named = [s for b, n in refs for s in prim_for(b, n)]
     pool = named or [s for s in primary if len(words & _words(s.text[:6000])) >= 3]
+    if not pool:                     # Batch 35: a Roman Urdu sentence shares few words with the English text
+        pool = [s for s in primary if s.tool not in ("tax_regime",) and re.search(phrase[1], s.text or "", re.I)][:3]
     for s in pool:
         if re.search(phrase[1], s.text, re.I):
             eid, exc = _excerpt(s, phrase)
@@ -796,11 +816,28 @@ _NEGATED = re.compile(r"(?:\bnot|\bno|\bnever|\bnahi|\bnahin|n't)\s+(?:an?\s+|th
 _EFFECTIVE = re.compile(r"\beffective(?:\s+tax)?\s+rate\b|\baverage\s+rate\b|\bof\s+(?:your|the)\s+(?:income|salary)\b", re.I)
 
 
+_NEGATED_AFTER = re.compile(r"^[\s\"”']*(?:nahi|nahin|nai|na)\b", re.I)   # Batch 35: "minimum tax nahi hai"
+
+
+def _negated(sentence, m):
+    return bool(_NEGATED.search(sentence[max(0, m.start() - 14):m.start()]) or
+                _NEGATED_AFTER.match(sentence[m.end():m.end() + 12]))
+
+
 def _first_regime(sentence):
-    """Batch 29b: the first regime word the sentence ASSERTS — "normal tax, not final tax" asserts no final tax."""
+    """Batch 29b: the first regime word the sentence ASSERTS — "normal tax, not final tax" asserts no final tax.
+    Batch 35: Roman Urdu puts the negation after the word ("minimum tax nahi hai")."""
     for m in _REGIME.finditer(sentence or ""):
-        if m.group(1).lower() != "not adjustable" and _NEGATED.search(sentence[max(0, m.start() - 14):m.start()]):
+        if m.group(1).lower() != "not adjustable" and _negated(sentence, m):
             continue
+        return m
+    return None
+
+
+def _first_exempt(sentence):
+    for m in _EXEMPT.finditer(sentence or ""):
+        if m.group(1).lower() not in ("not taxable",) and _negated(sentence, m):
+            continue                                     # "tax-free nahi hoti" claims no exemption
         return m
     return None
 

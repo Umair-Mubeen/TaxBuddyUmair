@@ -128,6 +128,7 @@ HOW TO ANSWER:
 - Show the working for calculations using the tool's "working" lines. Do not add explanations of your own about how a credit or rate works beyond what the tool or law text says.
 - Give site links as relative paths, e.g. /articles/slug/ or /SalaryCalculator/.
 - If key information is missing (monthly vs yearly, filer or not), ask one short question or state the assumption.
+- A worked example about someone else ("Ek person ko ...", "A taxpayer has ...") stands alone: do not save its figures with update_case_facts and do not carry figures from an earlier example into it; calculate_tax_profile then uses that question's figures only.
 - When the question does not say WHO the taxpayer is (individual, AOP, company) or WHICH tax year, the first line of the answer names what you assumed ("Assumed: resident individual, tax year 2026-27"). Never assume PSEB registration, ATL status or a final-tax condition: pass pseb_registered=true only when the user said PSEB; otherwise calculate the general case and give the PSEB figure as the alternative.
 - Tax deducted at source is not all adjustable: say which regime applies to the deduction you name (s.153(3) minimum, s.169 final, s.168 adjustable) — never "any tax deducted is adjustable".
 - Speak as a tax expert, never about your own workings: do not mention tools, the database, "verified answers", internal notes, matching scores, or earlier drafts, and never write things like "database ke mutabiq", "tool ne bataya" or "not verified". Just state the law and the figures.
@@ -537,7 +538,7 @@ def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=N
                 yield _sse({"t": "fix", "text": text})
         def settle(draft):
             """Citation check, cards and the evidence-based badge for one draft of the answer."""
-            fixed_ = ai_cards.scrub_tools(ai_cards.fix_script(draft, lang))   # stray letters; tool names (B28)
+            fixed_ = ai_cards.scrub_tools(ai_cards.fix_script(draft, lang), lang)   # stray letters; tool names (B28)
             clean_, bad_ = cite_check.check(fixed_, tracker)
             cards_, follow_, built_ = [], [], []
             try:

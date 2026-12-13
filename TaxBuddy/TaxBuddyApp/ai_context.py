@@ -103,6 +103,20 @@ _ATL_YES = re.compile(r"\bi am (?:a )?filer\b|\bfiler (?:hoon|hun|hu|hai|hain|ho
                       r"\batl (?:mein|me|par|pe) (?:hoon|hun|hu|hai|aa gaya)\b", re.I)
 
 
+# ── Batch 35: a worked example about someone else ("Ek salaried person ki salary Rs 2.8 million hai ...") ──
+# "mein" also means "in", so it does not mark the user here
+_ME_STRICT = re.compile(r"\b(?:i|i'm|im|me|my|main|mera|meri|mere|mujhe|hum|hamara|hamari|apni|apna|apne)\b", re.I)
+_EXAMPLE = re.compile(r"\b(?:ek|a|an|one|koi)\s+(?:\w+\s+){0,2}?(?:person|individual|employee|taxpayer|shakhs|"
+                      r"aadmi|company|aop|freelancer|exporter|businessman|manufacturer|retailer|pensioner|"
+                      r"salaried|widow|non-resident|resident)\b", re.I)
+
+
+def is_example(question):
+    """True when the message sets out its own case about a third person and says nothing about the user."""
+    q = str(question or "")
+    return bool(_EXAMPLE.search(q)) and not _ME_STRICT.search(q)
+
+
 def fact_changes(question):
     """({fact: value}, is_what_if) stated about the user in this message, e.g. "What if I am no longer
     registered with PSEB?" -> ({"pseb_registered": False}, True). Only first-person sentences count."""

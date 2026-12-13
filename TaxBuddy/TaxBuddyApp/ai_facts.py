@@ -64,7 +64,7 @@ def begin(conv=None):
     """Start a turn: this chat's state (or an empty in-memory state without a chat)."""
     data = _load(conv) if conv is not None else _empty()
     data["turn"] = int(data.get("turn", 0)) + 1
-    _CTX.set({"conv": conv, "data": data, "said": ({}, False)})
+    _CTX.set({"conv": conv, "data": data, "said": ({}, False), "example": False})
     return current()
 
 
@@ -74,6 +74,7 @@ def note_turn(question):
     from . import ai_context
     st = _state()
     st["said"] = ai_context.fact_changes(question)
+    st["example"] = ai_context.is_example(question)      # Batch 35
     return st["said"]
 
 
@@ -163,6 +164,10 @@ def change(set=None, clear=None, hypothetical=False, scenario=None, switch_to=No
 
 def update_case_facts(set=None, clear=None, hypothetical=False, scenario=None, switch_to=None, status=None, **flat):
     """Tool: change some facts, keep the rest. Returns the facts of the active scenario."""
+    if _state().get("example") and not scenario and not switch_to and not clear:
+        return {"saved": False, "facts": _described(_state()["data"]["active"]),
+                "note": "Not saved: this message is a standalone example about someone else (Batch 35). "
+                        "Pass its figures straight to calculate_tax_profile."}
     out = change({**(set or {}), **flat}, clear, hypothetical, scenario, switch_to, status)
     if out.get("error"):
         return out
@@ -180,6 +185,8 @@ def _described(name):
 def calculate_tax_profile(hypothetical=False, scenario=None, switch_to=None, **args):
     """Tool: saved facts + the values given now (the new values win) → whole-year tax.
     hypothetical=True works on a what-if branch and leaves the confirmed facts alone."""
+    if _state().get("example") and not scenario and not switch_to:
+        return _standalone(args)
     said, said_whatif = _state().get("said") or ({}, False)
     auto = {k: v for k, v in said.items() if k not in args}
     if auto:                                      # Batch 27: the user's own words win over a missing argument
@@ -218,6 +225,24 @@ def calculate_tax_profile(hypothetical=False, scenario=None, switch_to=None, **a
         res["notes"] = (res.get("notes") or []) + [
             "A confirmed fact changed (" + "; ".join(f"{r['fact']}: {r['was']} -> {r['now']}" for r in out["replaced"])
             + "). Tell the user the earlier value was replaced and ask if it was a correction."]
+    return res
+
+
+def _standalone(args):
+    """Batch 35: a worked example about someone else is calculated from that message's figures alone —
+    the chat's saved facts are neither used nor changed (a bank profit from an earlier example must not
+    reach this one)."""
+    params = {k: v for k, v in _clean(args).items() if k in tax_profile.FACT_KEYS}
+    unhandled = {k: v for k, v in args.items() if k not in KEYS and v not in (None, "")}
+    try:
+        res = tax_profile.compute_tax_profile(**params, **unhandled)
+    except tax_engine.EngineError as e:
+        return {"error": str(e)}
+    res["facts_used"] = params
+    res["scenario"] = {"name": "example", "hypothetical": True, "hypothetical_facts": sorted(params)}
+    res["notes"] = (res.get("notes") or []) + [
+        "STANDALONE EXAMPLE: only the figures in this question were used; the chat's saved facts were not "
+        "used or changed. Do not mix figures from earlier examples into this answer."]
     return res
 
 

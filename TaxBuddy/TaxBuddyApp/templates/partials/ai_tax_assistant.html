@@ -743,9 +743,10 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
     v.status.hidden=false; v.status.lastChild.textContent='Thinking…';
     toBottom(true); setBusy(true);
     ctrl = ('AbortController' in window) ? new AbortController() : null;
-    var paint=null;
-    function repaint(){ if(paint) return; paint=requestAnimationFrame(function(){ paint=null; v.body.innerHTML=md(m.content); v.body.classList.add('ta-caret'); if(isUrdu(m.content)) v.body.setAttribute('dir','rtl'); toBottom(false); }); }
+    var paint=null, ended=false;
+    function repaint(){ if(paint||ended) return; paint=requestAnimationFrame(function(){ paint=null; if(ended) return; v.body.innerHTML=md(m.content); v.body.classList.add('ta-caret'); if(isUrdu(m.content)) v.body.setAttribute('dir','rtl'); toBottom(false); }); }
     function end(errText){
+      ended=true; if(paint){ cancelAnimationFrame(paint); paint=null; }   // Batch 35: a late repaint re-added the caret
       v.status.hidden=true; v.body.classList.remove('ta-caret');
       if(!errText && !(m.content||'').trim()) errText='No answer came back this time. Please send your question again.';
       if(errText && !m.content){ m.content=errText; m.error=true; v.body.innerHTML='<span class="ta-err">'+esc(errText)+'</span>'; }

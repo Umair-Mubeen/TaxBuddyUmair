@@ -91,10 +91,13 @@ _TOOL_RX = re.compile(r"`?\b(" + "|".join(sorted(_TOOL_WORDS, key=len, reverse=T
                       r"(?:\s*\([^)=\n]{0,40}=[^)\n]{0,80}\))?")   # only an argument list "(book=ITO, number=170)"
 
 
-def scrub_tools(text):
+def scrub_tools(text, lang="en"):
     """Replace internal tool names ("tax_regime / s.170 dekhna hoga", "read it with get_law_section") with
     plain words. Section numbers, amounts and the rest of the text are untouched."""
-    return _TOOL_RX.sub(lambda m: _TOOL_WORDS.get(m.group(1), "the tax calculator"), text or "")
+    def word(m):
+        w = _TOOL_WORDS.get(m.group(1), "the tax calculator")
+        return w[4:] if lang == "roman" and w.startswith("the ") else w   # Batch 35: "law text se", not "the law text se"
+    return _TOOL_RX.sub(word, text or "")
 
 
 def fix_script(text, lang="en"):
@@ -111,7 +114,32 @@ def fix_script(text, lang="en"):
     t = str(text or "")
     if not (_DEV.search(t) or _UR_ANY.search(t)):
         return t
-    return _MIXED.sub(one, t)
+    t = _MIXED.sub(one, t)
+    return roman_only(t) if lang == "roman" else t
+
+
+# Batch 35: whole Urdu-script words inside a Roman Urdu line ("teen saal ke andar di جائے۔")
+_UR_WORDS = {"جائے": "jaye", "جائیں": "jayen", "ہے": "hai", "ہیں": "hain", "کے": "ke", "کی": "ki", "کا": "ka",
+             "میں": "mein", "اور": "aur", "سے": "se", "کو": "ko", "پر": "par", "نہیں": "nahi", "ہو": "ho",
+             "گا": "ga", "گی": "gi", "کر": "kar", "یہ": "yeh", "وہ": "woh", "۔": "."}
+_UR_RUN = re.compile(r"[\u0600-\u06FF]+[۔]?|۔")
+
+
+def roman_only(text):
+    """In a Roman Urdu answer, rewrite Urdu-script words that sit in a mainly Latin line."""
+    out = []
+    for line in str(text or "").split("\n"):
+        latin = len(re.findall(r"[A-Za-z]", line))
+        urdu = len(re.findall(r"[\u0600-\u06FF]", line))
+        if urdu and latin > 3 * urdu:
+            def one(m):
+                w = m.group(0)
+                stop = "." if w.endswith("۔") else ""
+                w = w.rstrip("۔")
+                return (_UR_WORDS.get(w) or "".join(_UR_L.get(c, "") for c in w) if w else "") + stop
+            line = _UR_RUN.sub(one, line)
+        out.append(line)
+    return "\n".join(out)
 
 
 LANG_HINT = {
