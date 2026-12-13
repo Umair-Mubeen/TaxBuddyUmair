@@ -445,6 +445,7 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
     for s in srcs:
         if s.type == "engine":
             engine_amounts |= s.amts
+    engine_amounts |= {round(x / 12) for x in list(engine_amounts) if x >= 12_000}   # Batch 45: "Rs 47,500 a month"
     # sums / differences of the user's figures, calculator results and figures in the law text are
     # arithmetic (checked by the calculation dimension), not separate legal claims
     base = sorted(a for a in (user_amounts | engine_amounts | {x for s in primary for x in s.amts}) if a >= 100)[:200]
@@ -839,6 +840,9 @@ def _negated(sentence, m):
 def _first_regime(sentence):
     """Batch 29b: the first regime word the sentence ASSERTS — "normal tax, not final tax" asserts no final tax.
     Batch 35: Roman Urdu puts the negation after the word ("minimum tax nahi hai")."""
+    kinds = {_REGIME_WORD.get(m.group(1).lower(), m.group(1).lower()) for m in _REGIME.finditer(sentence or "")}
+    if len(kinds) >= 2 and "|" in (sentence or ""):
+        return None      # Batch 45: a comparison table row ("| Final tax | Minimum tax | Adjustable tax |") names all three
     for m in _REGIME.finditer(sentence or ""):
         if m.group(1).lower() != "not adjustable" and _negated(sentence, m):
             continue

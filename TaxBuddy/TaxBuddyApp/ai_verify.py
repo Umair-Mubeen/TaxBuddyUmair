@@ -148,7 +148,7 @@ def allowed_amounts(calls, user_text="", facts=None, earlier=""):
 
 _EQ = re.compile(r"=\s*(?:Rs\.?\s*|PKR\s*)?(\d[\d,]*(?:\.\d+)?)\s*(million|lakh|lac|crore)?(?![\d%])", re.I)
 _UNIT = {"million": 1_000_000, "lakh": 100_000, "lac": 100_000, "crore": 10_000_000}
-_SEP = re.compile(r"[:;\n=→]|(?<!\d)\.(?!\d)|\. ")
+_SEP = re.compile(r"[:;\n=→|]|(?<!\d)\.(?!\d)|\. ")      # Batch 45: "|" — a table cell is its own sum
 _CONTINUES = re.compile(r"\s*(?:[+\-−–×*/÷]|x\s|of\b|\(|%)", re.I)   # Batch 29: the figure starts an expression
 
 
@@ -173,6 +173,8 @@ def _safe_eval(expr):
 def _to_expr(text):
     """'Rs 116,000 + 20% × (Rs 2,400,000 − Rs 2,200,000)' -> ('116000+(20/100)*(2400000-2200000)', operands)."""
     text = re.split(r"\b(?:and|then|so|but|while|which|giving)\b", text)[-1]   # "Rs 2,500 and 2.75% of …": last clause
+    if re.fullmatch(r"\s*\d+(?:\.\d+)?\s*%\s*", text):
+        return None, []                                    # Batch 45: "| 20% = Rs 400,000 |" — a rate label, not a sum
     e = re.sub(r"(?<=\d),(?=\d)", "", text)
     e = re.sub(r"(?i)\b(?:rs\.?|pkr)\s*", "", e)
     e = e.replace("×", "*").replace("−", "-").replace("÷", "/").replace("–", "-")
@@ -433,6 +435,8 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     pool = allowed_amounts(calls, user_text, facts, earlier)
     derived, arith_errors = derive(answer, pool)
     pool |= derived
+    # Batch 45: "Rs 570,000, about Rs 47,500 a month" — a calculator figure divided by 12 is not a new amount
+    pool |= {round(v / 12) for v in list(pool) if v >= 12_000}
     stray = sorted({v for v in stated if not _near(v, pool)})
     if failed_calc:
         checks["calculation"] = ["fail", "calculator error: " + ", ".join(failed_calc)]

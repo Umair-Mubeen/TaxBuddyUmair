@@ -722,7 +722,7 @@ _OMIT_WORDS = re.compile(r"\bomit\w*|\brepeal\w*|no longer (?:in force|exists?|a
 def says_omitted(answer, number):
     """Does the answer say this provision was omitted / repealed (within ~160 characters of naming it)?"""
     num = re.escape(str(number).strip())
-    for m in re.finditer(rf"(?<![\w.]){num}(?![0-9A-Z])", answer or ""):
+    for m in re.finditer(rf"(?<!\w)(?<!\d\.){num}(?![0-9A-Z])", answer or ""):   # Batch 45: "s.62" counts
         if _OMIT_WORDS.search((answer or "")[max(0, m.start() - 160): m.end() + 160]):
             return True
     return False
