@@ -127,6 +127,9 @@ _UR_WORDS = {"جائے": "jaye", "جائیں": "jayen", "ہے": "hai", "ہیں":
              "میں": "mein", "اور": "aur", "سے": "se", "کو": "ko", "پر": "par", "نہیں": "nahi", "ہو": "ho",
              "گا": "ga", "گی": "gi", "کر": "kar", "یہ": "yeh", "وہ": "woh", "۔": "."}
 _UR_RUN = re.compile(r"[\u0600-\u06FF]+[۔]?|۔")
+# Batch 43: heading words in a short Roman line ("Ahm نکات:") — too short for the 3:1 Latin rule above
+_UR_HEAD = {"اہم": "aham", "نکات": "nukaat", "نکتہ": "nukta", "خلاصہ": "khulasa", "نتیجہ": "nateeja",
+            "حساب": "hisaab", "شرائط": "sharait", "مثال": "misaal", "تفصیل": "tafseel"}
 
 
 def roman_only(text):
@@ -135,12 +138,14 @@ def roman_only(text):
     for line in str(text or "").split("\n"):
         latin = len(re.findall(r"[A-Za-z]", line))
         urdu = len(re.findall(r"[\u0600-\u06FF]", line))
-        if urdu and latin > 3 * urdu:
+        words = _UR_RUN.findall(line)
+        head = urdu and latin >= 2 and all(w.rstrip("۔") in _UR_HEAD for w in words)
+        if urdu and (latin > 3 * urdu or head):
             def one(m):
                 w = m.group(0)
                 stop = "." if w.endswith("۔") else ""
                 w = w.rstrip("۔")
-                return (_UR_WORDS.get(w) or "".join(_UR_L.get(c, "") for c in w) if w else "") + stop
+                return (_UR_WORDS.get(w) or _UR_HEAD.get(w) or "".join(_UR_L.get(c, "") for c in w) if w else "") + stop
             line = _UR_RUN.sub(one, line)
         out.append(line)
     return "\n".join(out)
