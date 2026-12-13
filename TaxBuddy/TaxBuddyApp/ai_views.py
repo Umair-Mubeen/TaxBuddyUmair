@@ -49,6 +49,9 @@ YOU HAVE TOOLS. USE THEM — never answer from memory:
   - loan / advance / share deposit / gift received (s.39(3), s.39(1)(Ia)) -> classify_loan_or_gift, one call per receipt; answer from its 'decision'.
   - salary / business / AOP / rental slab tax (with VPS credit, surcharge) -> calculate_income_tax
   - super tax s.4C -> calculate_super_tax
+  - a company's tax (Division II rate, s.113 minimum tax on turnover, carry-forward) -> calculate_company_tax; the individual / AOP tools refuse companies
+  - default surcharge on late payment (s.205) -> calculate_default_surcharge (give KIBOR if the user knows it; otherwise say 12% is the floor)
+  - penalty for a late return (s.182 Table entry 1) -> calculate_late_filing_penalty, then mention the s.182A ATL surcharge
   - quarterly advance tax s.147 -> calculate_advance_tax_147
   - capital gain on property -> calculate_cgt_property; on shares -> calculate_cgt_securities
   - property advance tax 236C (sale) / 236K (purchase) -> calculate_property_advance_tax
@@ -176,6 +179,9 @@ def _tool_status(name, args):
     return {
         "calculate_income_tax": "Calculating tax from the slab table…",
         "calculate_super_tax": "Calculating super tax (4C)…",
+        "calculate_company_tax": "Calculating company tax and minimum tax…",
+        "calculate_default_surcharge": "Calculating default surcharge (205)…",
+        "calculate_late_filing_penalty": "Calculating the late-filing penalty (182)…",
         "calculate_advance_tax_147": "Calculating advance tax (147)…",
         "calculate_cgt_property": "Calculating capital gains tax…",
         "calculate_cgt_securities": "Calculating capital gains tax…",
