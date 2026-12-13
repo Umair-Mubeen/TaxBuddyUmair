@@ -65,7 +65,9 @@ _REGIME = re.compile(r"\b(final tax|final discharge|minimum tax|adjustable|separ
 _PENALTY = re.compile(r"\b(penalt(?:y|ies)|fine|default surcharge|prosecution|imprisonment)\b", re.I)
 _DUE = re.compile(r"\b(due date|deadline|last date|due by|due on|must be filed by|file by|by the \d)", re.I)
 _CONDITION_WORDS = re.compile(r"\b(provided|proviso|except|exception|unless|subject to|condition|only if|"
-                              r"does not apply|not apply|exclud\w*|other than|if the|where the|bashart|siwaye)\b", re.I)
+                              r"does not apply|not apply|exclud\w*|other than|if the|where the|bashart|siwaye|"
+                              # Batch 38: Roman Urdu conditions ("10 din ke andar file ho to", "agar", "shart")
+                              r"agar|shart\w*|sharait|jab tak|ke andar|warna|magar|istisna|lagu nahi|apply nahi)\b", re.I)
 _PROVISO = re.compile(r"(Provided\s+(?:further\s+|also\s+|that\s+)?(?:that\s+)?|[Ee]xcept\s+|"
                       r"[Ss]ubject to\s+|shall not apply|[Nn]otwithstanding\s+)")
 _SUBSEC = re.compile(r"\n\s*\[?\(\d{1,3}[A-Z]{0,3}\)\s")
@@ -860,6 +862,24 @@ _REGIME_WORD = {"final tax": "final", "final discharge": "final", "minimum tax":
                 "adjustable": "adjustable", "not adjustable": "final", "separate block": "separate block"}
 
 
+_IF_CLAUSE = re.compile(r"\b(?:in case|where|if|unless|provided|except|notwithstanding|subject to|excess)\b", re.I)
+
+
+def _conditional(text, rx):
+    """Batch 38: True when every place the statute uses the regime word sits in a conditional clause
+    ("the excess tax collected ... shall be adjustable in case the return is filed", s.169)."""
+    hits = list(re.finditer(rx, text or "", re.I))
+    if not hits:
+        return False
+    for m in hits:
+        before = text[max(0, m.start() - 300): m.start()]
+        cut = max(before.rfind(". "), before.rfind(";"), before.rfind(".\n"), before.rfind(":\n"))
+        clause = before[cut + 1:] + re.split(r"[.:;]", text[m.start(): m.end() + 80])[0]
+        if not _IF_CLAUSE.search(clause):
+            return False
+    return True
+
+
 def _judge_regime(c, word, sentence, refs, primary, secondary, prim_for, conditions_mentioned):
     want = _REGIME_WORD.get(word, word)
     nums = {n for _b, n in refs}
@@ -886,7 +906,10 @@ def _judge_regime(c, word, sentence, refs, primary, secondary, prim_for, conditi
     for s in quotes + texts:
         eid, exc = _excerpt(s, ("phrase", r"\b%s\b" % re.escape(want.split()[0])))
         c["evidence"].append(_ev(s, "supports", eid))
-        if exc and not conditions_mentioned and s.tool != "tax_regime":
+        if s.tool != "tax_regime" and not conditions_mentioned and _conditional(s.text, r"\b%s\b" % re.escape(want.split()[0])):
+            c["result"], c["reason"] = "exceptions_not_addressed", (
+                f"{_prov_label(s)} says {want} only under a condition the answer does not mention")
+        elif exc and not conditions_mentioned and s.tool != "tax_regime":
             c["result"], c["reason"] = "exceptions_not_addressed", (
                 f"{_prov_label(s)} has a proviso / exception the answer does not mention")
         else:

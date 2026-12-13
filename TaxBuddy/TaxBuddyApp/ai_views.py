@@ -305,11 +305,16 @@ def _run_agent(system_prompt, messages, max_tokens=900, usage=None, model=None, 
     calls = []
 
     def finish(text, stop="end_turn"):
-        clean, bad = cite_check.check(ai_cards.scrub_tools(ai_cards.fix_script(text)), tracker)
+        fixed = ai_cards.scrub_tools(ai_cards.fix_script(text))
+        try:
+            checked = cite_check.checker_reads(fixed, tracker)                   # Batch 38
+        except Exception:
+            checked = []
+        clean, bad = cite_check.check(fixed, tracker)
         if bad and usage is not None:
             usage.tools.append("cite_bad:" + "/".join(n for _b, n, _e in bad))
         if info is not None:
-            info.update(calls=calls, bad=bad, stop=stop)
+            info.update(calls=calls, checked=checked, bad=bad, stop=stop)
         return clean, used
 
     for _ in range(MAX_AGENT_STEPS):
@@ -551,6 +556,11 @@ def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=N
         def settle(draft):
             """Citation check, cards and the evidence-based badge for one draft of the answer."""
             fixed_ = ai_cards.scrub_tools(ai_cards.fix_script(draft, lang), lang)   # stray letters; tool names (B28)
+            try:
+                checked_ = cite_check.checker_reads(fixed_, tracker)              # Batch 38: the checker reads the law
+            except Exception:
+                logger.exception("checker reads failed")
+                checked_ = []
             clean_, bad_ = cite_check.check(fixed_, tracker)
             cards_, follow_, built_ = [], [], []
             try:
@@ -560,7 +570,7 @@ def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=N
             except Exception:
                 logger.exception("AI cards failed")
             try:
-                verify_ = verification_status(calls, bad_, clean_, user_text=user_msg, cards_built=built_,
+                verify_ = verification_status(calls + checked_, bad_, clean_, user_text=user_msg, cards_built=built_,
                                               cards_kept=cards_, complete=complete, facts=ai_facts.current(),
                                               earlier="\n".join(earlier[:4]))
             except Exception:

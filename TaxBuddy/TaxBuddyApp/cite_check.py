@@ -114,6 +114,9 @@ def extract_subs(text):
                              r"\s?\(" + _SUB_LABEL + r"\)", line, re.I):
             if not _SUB_OK.fullmatch(m.group(3)):
                 continue                  # Batch 36: "s.182A (ATL)" — an acronym, not a sub-unit
+            if m.group(1).strip().lower().startswith("r") and re.search(r"schedule[\s,]*(?:part\s+\w+[\s,]*)?$",
+                                                                         line[max(0, m.start() - 30): m.start()], re.I):
+                continue                  # Batch 38: "Tenth Schedule rule 10(a)" is not s.10 / Rule 10
             out.append((_resolve(m.group(1).strip(), line, m), m.group(2).upper(), m.group(3)))
         # further items of a list: "Section 8B(1), 8B(2), 10(1)"
         for m in _REF.finditer(line):
@@ -146,6 +149,7 @@ class Tracker:
         # sections may stand in the Reference line.
         self.allowed = set(SETTLED)   # (book, number)
         self.read = set(SETTLED)
+        self.fetched = set()          # Batch 38: law text actually retrieved by a tool in this answer
         for t in earlier_answers or ():
             for book, num, _u, _l in extract(t):
                 self.allowed.add((book, num))
@@ -168,12 +172,14 @@ class Tracker:
             return
         if name == "get_law_section":
             self._add(args.get("book"), result.get("section") or args.get("number"), read=True)
+            self.fetched.add((args.get("book") or "ito", law_search._norm(result.get("section") or args.get("number"))))
             for book, num, _u, _l in extract(_flat(result.get("text", ""))):     # sections it refers to
                 self._add(args.get("book") if book == "ito" else book, num)
         elif name == "search_law":
             for r in result.get("results") or []:
                 if r.get("section"):
                     self._add(r.get("book_key"), r["section"], read=True)
+                    self.fetched.add((r.get("book_key") or "ito", law_search._norm(r["section"])))
                 for book, num, _u, _l in extract(_flat(r.get("text", ""))):     # sections the passage itself names
                     self._add(r.get("book_key") if book == "ito" else book, num)
         elif name == "get_law_schedule":
@@ -208,6 +214,38 @@ class Tracker:
             return True
         # same number read from another book of the same kind (model named the book loosely)
         return any(n == num for _b, n in self.allowed)
+
+
+# Batch 38: the checker reads the law itself. A provision the answer cites whose text the model did not
+# retrieve is read here from the bundled law text, so each statement is judged against the statute it names
+# (proposition by proposition) instead of being marked "not read". Only the four books; never the
+# definitions sections (too long to judge a passage by) and never a provision that does not exist.
+CHECKER_LIMIT = 8
+CHECKER_MAX_CHARS = 60_000
+CHECKER_LABEL = "read by the TaxBuddy checker"
+
+
+def checker_reads(answer, tracker, limit=CHECKER_LIMIT):
+    """[(tool, args, result)] for provisions cited in the answer but not read; adds them to the tracker."""
+    out, seen = [], set()
+    for book, num, _u, _l in extract(answer):
+        if len(out) >= limit:
+            break
+        if (book, num) in seen or (book, num) in tracker.fetched or num == "2" or book not in law_search.BOOKS:
+            continue
+        seen.add((book, num))
+        if not _exists(book, num):
+            continue
+        n, text = law_search._full_text(book, num)
+        if not text or len(text) > CHECKER_MAX_CHARS:
+            continue
+        unit = law_search.BOOKS[book][3]
+        res = {"book": law_search.BOOKS[book][1], "edition": law_search.BOOKS[book][2], "section": n,
+               "title": f"{unit} {n} ({CHECKER_LABEL})", "text": text, "checker": True}
+        args = {"book": book, "number": n}
+        tracker.add_tool("get_law_section", args, res)
+        out.append(("get_law_section", args, res))
+    return out
 
 
 def _exists(book, num):

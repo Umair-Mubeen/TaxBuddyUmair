@@ -177,7 +177,7 @@ class Command(BaseCommand):
                 built = ai_cards.build(calls, lang)
                 kept = ai_cards.consistent(built, answer)
                 verify = ai_views.verification_status(
-                    calls, info.get("bad", []), answer, user_text=q, cards_built=built, cards_kept=kept,
+                    calls + info.get("checked", []), info.get("bad", []), answer, user_text=q, cards_built=built, cards_kept=kept,
                     complete=info.get("stop") != "max_tokens", facts=ai_facts.current(), earlier=earlier)
                 self.last = {"verify": verify, "cards": kept, "q_lang": lang,
                              "a_lang": ai_cards.detect_lang(answer), "stop": info.get("stop")}
