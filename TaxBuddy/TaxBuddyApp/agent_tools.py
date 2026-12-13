@@ -300,8 +300,21 @@ def get_definition(book, term):
     return res or {"error": "Could not read the clause.", "excerpt": flat[m.start():m.start() + 600]}
 
 
+def _tenth_rule(book, rule):
+    """Batch 41: one numbered rule of the Tenth Schedule (its rules are "1. ...", "2. ...", not clauses)."""
+    whole = law_search.get_schedule(book, "Tenth") or {}
+    text = whole.get("text", "")
+    n = re.escape(str(rule).strip().rstrip("."))
+    m = re.search(r"(?m)^\[?%s\.\s.*?(?=^\[?\d{1,2}\.\s|\Z)" % n, text, re.S)
+    if not m:
+        return None
+    return {k: v for k, v in whole.items() if k != "text"} | {"rule": str(rule), "text": m.group(0).strip()[:6000]}
+
+
 def get_law_schedule(book, schedule, part=None, division=None, clause=None, focus=None, page=None, tax_year=None):
-    res = law_search.get_schedule(book, schedule, part, division, clause, focus, page, tax_year=tax_year)
+    tenth = str(schedule).strip().lower().startswith(("tenth", "10"))
+    res = _tenth_rule(book, clause) if tenth and clause and str(clause).strip().rstrip(".").isdigit() and not tax_year else None
+    res = res or law_search.get_schedule(book, schedule, part, division, clause, focus, page, tax_year=tax_year)
     if res and str(schedule).strip().lower().startswith(("tenth", "10")) and clause:
         # Batch 22: one rule of the Tenth Schedule read alone: attach rule 10's exception list with it
         whole = law_search.get_schedule(book, "Tenth", focus="shall not apply on tax collectible") or {}
@@ -369,7 +382,7 @@ TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + company_tax
          "schedule": {"type": "string", "description": "First, Second, ... Tenth"},
          "part": {"type": "string", "description": "I, II, III, IV"},
          "division": {"type": "string", "description": "e.g. VIII, IIB"},
-         "clause": {"type": "string", "description": "e.g. 139, 9A"},
+         "clause": {"type": "string", "description": "e.g. 139, 9A; for the Tenth Schedule the rule number, e.g. 10"},
          "focus": {"type": "string"},
          "page": {"type": "integer", "description": "Page of a long schedule (see pages / other_pages in the result)"},
          "tax_year": {"type": "string", "description": "Only for a PAST tax year, e.g. '2019-2020': adds "

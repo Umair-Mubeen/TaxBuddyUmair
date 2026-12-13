@@ -97,7 +97,11 @@ def scrub_tools(text, lang="en"):
     def word(m):
         w = _TOOL_WORDS.get(m.group(1), "the tax calculator")
         return w[4:] if lang == "roman" and w.startswith("the ") else w   # Batch 35: "law text se", not "the law text se"
-    return _TOOL_RX.sub(word, text or "")
+    text = _TOOL_RX.sub(word, text or "")
+    return _RS_DUP.sub(lambda m: "Rs" if m.group(0).endswith("Rs") else "", text)   # Batch 41: "RRs 10 lakh", "Rs. Rs 500"
+
+
+_RS_DUP = re.compile(r"\bR+Rs\b|\bRs\.?\s+(?=Rs\b)")
 
 
 def fix_script(text, lang="en"):
