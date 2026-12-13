@@ -99,20 +99,28 @@ def _resolve(unit, line, m):
     return _line_book(unit, line, m.start(), m.end()) or near
 
 
+_SUB_LABEL = r"(\w{1,4})"
+# Batch 36: a sub-unit label is a number ("1", "1A", "10AB"), lower-case letters ("a", "ab", "ii") or "Ia" —
+# never an upper-case acronym like ATL, NTN, FBR, AOP
+_SUB_OK = re.compile(r"\d{1,3}[A-Z]{0,4}|[a-z]{1,4}|I[a-z]{1,2}")
+
+
 def extract_subs(text):
     """[(book, section, first sub-unit)] for 's.153(1)(b)', 'section 37(1A)', 'Rule 81B(6)',
     with the same book resolution as extract()."""
     out = []
     for line in str(text or "").splitlines():
         for m in re.finditer(r"(?<![\w/])((?:Sections?|Secs?\.|Sec|S\.|s\.|u/s|Rules?|R\.|r\.)\s*)(\d{1,3}[A-Z]{0,4})"
-                             r"\s?\((\w{1,4})\)", line, re.I):
+                             r"\s?\(" + _SUB_LABEL + r"\)", line, re.I):
+            if not _SUB_OK.fullmatch(m.group(3)):
+                continue                  # Batch 36: "s.182A (ATL)" — an acronym, not a sub-unit
             out.append((_resolve(m.group(1).strip(), line, m), m.group(2).upper(), m.group(3)))
         # further items of a list: "Section 8B(1), 8B(2), 10(1)"
         for m in _REF.finditer(line):
             unit = m.group(0)[: m.start(1) - m.start(0)].strip()
             book = _resolve(unit, line, m)
             for j, sm in enumerate(re.finditer(r"(?<![\w(])(\d{1,3}[A-Z]{0,4})\((\w{1,4})\)", m.group(1))):
-                if j:
+                if j and _SUB_OK.fullmatch(sm.group(2)):
                     out.append((book, sm.group(1).upper(), sm.group(2)))
     return out
 

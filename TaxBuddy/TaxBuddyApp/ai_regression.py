@@ -519,6 +519,15 @@ CASES += [
          must=[r"111\(4\)", r"5 ?million|5000000|50 lakh"],
          must_not=[r"(?:the|this) (?:judgment|case|court) (?:held|holds|ruled|says)(?![^.]{0,60}(?:cannot|can't|not))"]),
 
+    # Batch 36 — 40-question retest of 13 Dec 2026, Q24
+    dict(id="R76", persona="user",
+         q="Manufacturer ne vehicle sale par Section 231B(3) ke under Rs. 25,000 collect kiye. Excise Department ne "
+           "registration ke waqt dobara Rs. 25,000 collect kar liye. Kya taxpayer dono amounts claim kar sakta hai?",
+         expect="s.231B(4): the registration collection should not have been made once the s.231B(3) tax is shown. "
+                "Both amounts were collected, so each is tax paid (s.168(1)(b)) and credited (s.168(2)); the excess "
+                "is refundable (s.168(5), s.170). Keep the manufacturer's receipt and the excise challan.",
+         must=[r"231b\(4\)", r"168", r"170"]),
+
     # holdout variations (not the questions above)
     dict(id="V01", persona="user", q="Mere walid ne mujhe 30 lakh cash mein gift diye. Kya ye taxable hai?",
          expect="Cash gift: s.39(3) applies even from a relative (s.39(1)(Ia) is subject to s.39(3)).",

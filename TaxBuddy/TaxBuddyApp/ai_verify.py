@@ -87,7 +87,8 @@ def _small(words):
 
 def word_amounts(text):
     """'five million rupees' -> 5,000,000 ; 'three hundred million' -> 300,000,000 (law texts use words)."""
-    return {_small(m.group(1)) * _SCALE[m.group(2).lower()] for m in _WORDNUM.finditer(str(text or ""))}
+    flat = re.sub(r"\s+", " ", re.sub(r"[\[\]]", "", str(text or "")))   # Batch 36: "exceed [eight]\nmillion"
+    return {_small(m.group(1)) * _SCALE[m.group(2).lower()] for m in _WORDNUM.finditer(flat)}
 
 
 # thresholds stated in the system prompt's settled points (the law the model is given every turn)
