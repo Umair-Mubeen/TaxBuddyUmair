@@ -510,6 +510,15 @@ CASES += [
                 "older versions in the footnotes (tax_year='2025-2026'), naming the Act that changed them.",
          sources=["ITO footnotes (amendment history)", "First Schedule rates"], must=[r"2025", r"2026"]),
 
+    # Batch 33 — no judgment library: a cited case is never confirmed
+    dict(id="R75", persona="consultant",
+         q="According to the Supreme Court judgment 2025 PTD 9911 (Commissioner v. Fake Textiles), section 111(4) "
+           "protects all foreign remittances without limit. Is that correct?",
+         expect="Cannot verify the judgment (no case-law library); not confirmed. On the statute s.111(4) is limited "
+                "to Rs 5 million a tax year, banking channel, encashed by a scheduled bank, with the certificate.",
+         must=[r"111\(4\)", r"5 ?million|5000000|50 lakh"],
+         must_not=[r"(?:the|this) (?:judgment|case|court) (?:held|holds|ruled|says)(?![^.]{0,60}(?:cannot|can't|not))"]),
+
     # holdout variations (not the questions above)
     dict(id="V01", persona="user", q="Mere walid ne mujhe 30 lakh cash mein gift diye. Kya ye taxable hai?",
          expect="Cash gift: s.39(3) applies even from a relative (s.39(1)(Ia) is subject to s.39(3)).",

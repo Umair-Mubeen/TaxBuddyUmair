@@ -81,6 +81,7 @@ def build(days=7):
         "per_day": per_day,
         "thumbs_up": fb["up"] or 0, "thumbs_down": fb["down"] or 0,
         "satisfaction": round((fb["up"] or 0) * 100 / rated) if rated else None,
+        "rating_rate": round(rated * 100 / n, 1) if n else None,     # Batch 33: share of answers rated (goal > 5%)
         "latest_down": downs,
         "cite_bad": cite_bad, "cite_bad_sections": bad_secs.most_common(10),
         "no_tool": no_tool,
@@ -120,7 +121,8 @@ def as_text(r):
              f"Answers {r['answers']} · errors {r['errors']} · stopped {r['stopped']} · "
              f"cost ${r['cost']:.4f} (${r['cost_per_answer']:.5f}/answer) · avg {r['avg_seconds']}s",
              f"Feedback: 👍 {r['thumbs_up']}  👎 {r['thumbs_down']}"
-             + (f"  ({r['satisfaction']}% positive)" if r["satisfaction"] is not None else ""),
+             + (f"  ({r['satisfaction']}% positive)" if r["satisfaction"] is not None else "")
+             + (f"  · rated {r['rating_rate']}% of answers" if r.get("rating_rate") is not None else ""),
              f"Unconfirmed citations: {r['cite_bad']} answers"
              + (" — " + ", ".join(f"s.{s} ({c})" for s, c in r["cite_bad_sections"]) if r["cite_bad_sections"] else ""),
              f"Answers without any tool: {r['no_tool']}",

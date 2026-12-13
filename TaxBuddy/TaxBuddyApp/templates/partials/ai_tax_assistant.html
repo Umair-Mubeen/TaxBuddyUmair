@@ -149,6 +149,7 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
 .ta-topbtn[hidden]{display:none}
 .ta-act.on{color:var(--ta-green);background:var(--ta-green-soft)}
 .ta-act.on-bad{color:#DC2626;background:#FEF2F2}
+.ta-ask{color:var(--ta-mute);font-size:12px;margin:0 2px 0 8px}
 .ta-fb{margin-top:8px;display:flex;gap:6px;max-width:520px}
 .ta-fb textarea{flex:1;border:1px solid var(--ta-line);border-radius:9px;padding:7px 10px;font:inherit;font-size:13px;resize:vertical;min-height:38px;background:var(--ta-bg);color:var(--ta-text);outline:0}
 .ta-fb button{border:0;background:var(--ta-navy);color:#fff;border-radius:9px;padding:0 12px;font-size:12.5px;font-weight:600;cursor:pointer}
@@ -593,6 +594,7 @@ a.ta-chip:hover{border-color:var(--ta-green);color:var(--ta-green)}
     }
     h+='<div class="ta-acts"><button class="ta-act" type="button" data-a="copy">⧉ Copy</button>';
     if(m.id && !m.error){
+      if(isLast && !m.feedback) h+='<span class="ta-ask">Kya ye jawab kaam aaya?</span>';
       h+='<button class="ta-act'+(m.feedback===1?' on':'')+'" type="button" data-a="up" title="Helpful" aria-label="Helpful">👍</button>'+
          '<button class="ta-act'+(m.feedback===-1?' on-bad':'')+'" type="button" data-a="down" title="Not helpful" aria-label="Not helpful">👎</button>';
     }

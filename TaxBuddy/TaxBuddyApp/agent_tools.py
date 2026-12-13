@@ -140,8 +140,15 @@ def find_sro(query="", statute=None, limit=5):
                       "statute": i.get_statute_display(), "issue_date": i.issue_date.isoformat(),
                       "subject": i.subject, "summary": i.summary[:700],
                       "related_sections": i.related_sections,
+                      # Batch 33: the dates and the change it made, and where the official text is
+                      "effective_date": i.effective_date.isoformat() if i.effective_date else None,
+                      **({"old_rule": i.old_rule[:500]} if i.old_rule else {}),
+                      **({"new_rule": i.new_rule[:500]} if i.new_rule else {}),
+                      "official_text": (i.pdf.url if i.pdf else "") or i.fbr_link or None,
                       "url": f"/sros/{i.slug}/"})
-    return {"source": "TaxBuddy SRO tracker database", "results": items}
+    return {"source": "TaxBuddy SRO tracker database", "results": items,
+            "note": "Summaries written by TaxBuddy, not the SRO text: cite the SRO number and date, say the effective "
+                    "date, and point to official_text for the exact words."}
 
 
 # ───────────────────────── blogs ─────────────────────────
