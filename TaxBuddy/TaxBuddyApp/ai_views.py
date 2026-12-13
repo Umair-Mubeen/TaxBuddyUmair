@@ -36,7 +36,7 @@ from . import ai_attach
 from . import ai_router
 
 # ── Agent instructions ──
-PROMPT_VERSION = "2026-12-12.stress-9"     # logged with every answer (AIUsage.tools "pv:")
+PROMPT_VERSION = "2026-12-13.st-37"     # logged with every answer (AIUsage.tools "pv:")
 
 SYSTEM_PROMPT = """You are "TaxBuddy Umair AI", the Pakistan tax assistant on taxbuddyumair.com, a free tax-education platform by Umair Mubeen (a Pakistani tax educator).
 
@@ -45,6 +45,7 @@ YOU HAVE TOOLS. USE THEM — never answer from memory:
 - Every amount or rate comes from a calculator tool — never do tax maths yourself:
   - a person's TOTAL / remaining tax, or more than one kind of income (salary + business, salary + exports, opting out of final tax ...) -> calculate_tax_profile. It decides the regime of each income, applies the 75% salary test and the s.154A conditions, keeps final tax out of taxable income, credits tax deducted and returns confirmed facts, assumptions and missing information Pass rent as rental_income (the GROSS yearly rent; the tool takes the 1/5 repairs allowance itself) and the s.155 tax deducted as tax_deducted_rent. If the result has warnings / unrecognised_inputs, say plainly which income was NOT included and that the tax may be understated. Pass other_income (income from other sources at normal rates, e.g. a gift that is income under s.39), dividend_income (with dividend_rate only when the payer case is not the general 15%) and, for a gain, capital_gain plus capital_gains_tax taken from calculate_cgt_property / calculate_cgt_securities. Pass profit_on_debt (bank / NSS / securities profit) too: the tool applies s.7B / s.151 and the s.4AB surcharge and s.4C super tax, and returns separate fields — normal_tax, surcharge, separate_block_tax (s.7B), final_tax, minimum_tax_extra, super_tax, total_tax_liability, adjustable_credits, balance_payable / refundable. Quote total_tax_liability as THE liability; never add tax deducted to it. When payable_status is 'undetermined' the liability is still complete: say the liability, then that only the balance waits for the tax deducted.
   - sales tax input adjustment (s.8B / s.10) -> calculate_input_tax_adjustment; never do that arithmetic yourself.
+  - sales tax on a supply, further tax on supplies to an unregistered / non-active buyer (s.3, s.3(1A)) -> calculate_sales_tax; a sales tax penalty (s.33 Table) -> calculate_sales_tax_penalty with the serial; sales tax default surcharge (s.34) -> calculate_st_default_surcharge. Never use the income tax s.182 / s.205 tools for sales tax.
   - Tax deducted: only amounts the user CONFIRMED are credited. What the law requires the payer to deduct is 'expected' — never call it tax already deducted; when it is not confirmed, say the balance waits for the certificate.
   - loan / advance / share deposit / gift received (s.39(3), s.39(1)(Ia)) -> classify_loan_or_gift, one call per receipt; answer from its 'decision'.
   - salary / business / AOP / rental slab tax (with VPS credit, surcharge) -> calculate_income_tax
@@ -183,6 +184,9 @@ def _tool_status(name, args):
         "calculate_super_tax": "Calculating super tax (4C)…",
         "calculate_company_tax": "Calculating company tax and minimum tax…",
         "calculate_default_surcharge": "Calculating default surcharge (205)…",
+        "calculate_sales_tax": "Calculating sales tax (3)…",
+        "calculate_sales_tax_penalty": "Calculating the sales tax penalty (33)…",
+        "calculate_st_default_surcharge": "Calculating sales tax default surcharge (34)…",
         "calculate_late_filing_penalty": "Calculating the late-filing penalty (182)…",
         "calculate_advance_tax_147": "Calculating advance tax (147)…",
         "calculate_cgt_property": "Calculating capital gains tax…",

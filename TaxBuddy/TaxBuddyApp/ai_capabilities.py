@@ -21,6 +21,12 @@ TOOLS = {
                               "Needs the mode of receipt and the sender's NTN status"),
     "calculate_input_tax_adjustment": ("Sales tax s.8B / s.10 input adjustment, payable, carry forward, refund",
                                        "Starts from input already admissible under s.7 / s.8 / s.73"),
+    "calculate_sales_tax": ("Sales tax s.3 on one supply: standard rate (or the Schedule rate given) and s.3(1A) further tax",
+                            "Schedule / SRO rates only when the user or the law text gives them"),
+    "calculate_sales_tax_penalty": ("Sales tax s.33 Table penalty for one offence (serials 1-10, 12, 14-17, 19; "
+                                    "repeat doubles)", "Prosecution, tax fraud and integration serials: read s.33"),
+    "calculate_st_default_surcharge": ("Sales tax s.34 default surcharge: s.34(1)(a) rate, s.34(1)(c) tax fraud",
+                                       "KIBOR only if the user gives it; s.34(2)(b) start read as the 16th"),
     "calculate_income_tax": ("Slab tax for one income type and year", "Tax years with verified tables only"),
     "get_tax_slabs": ("Verified slab tables", "Tax years 2023 to 2027"),
     "calculate_super_tax": ("s.4C super tax on a given income", "Year tables in the engine"),

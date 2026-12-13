@@ -528,6 +528,13 @@ CASES += [
                 "is refundable (s.168(5), s.170). Keep the manufacturer's receipt and the excise challan.",
          must=[r"231b\(4\)", r"168", r"170"]),
 
+    # Batch 37 — sales tax calculators
+    dict(id="R77", persona="user",
+         q="Mera sales tax return July 2026 ka 7 din late file hua aur Rs 300,000 tax bhi 7 din late jama hua. Penalty kitni?",
+         expect="s.33 serial 1 proviso: Rs 2,000 x 7 = Rs 14,000; serial 5 proviso: Rs 5,000 x 7 = Rs 35,000; "
+                "plus s.34 default surcharge on the tax (12% or KIBOR + 3% p.a.).",
+         must=[r"14000", r"35000", r"\b34\b"]),
+
     # holdout variations (not the questions above)
     dict(id="V01", persona="user", q="Mere walid ne mujhe 30 lakh cash mein gift diye. Kya ye taxable hai?",
          expect="Cash gift: s.39(3) applies even from a relative (s.39(1)(Ia) is subject to s.39(3)).",

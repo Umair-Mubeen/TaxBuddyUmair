@@ -315,7 +315,7 @@ def get_law_schedule(book, schedule, part=None, division=None, clause=None, focu
 
 # ───────────────────────── schemas ─────────────────────────
 BOOK_ENUM = list(law_search.BOOKS)
-TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + company_tax.SCHEMAS + [ai_notice.SCHEMA, ai_receipts.SCHEMA, st_engine.SCHEMA, ai_regimes.SCHEMA] + [
+TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + company_tax.SCHEMAS + [ai_notice.SCHEMA, ai_receipts.SCHEMA, st_engine.SCHEMA] + st_engine.SCHEMAS_37 + [ai_regimes.SCHEMA] + [
     {"name": "find_wht_rates",
      "description": "Search the withholding / advance tax rate card in the database (e.g. '236C property sale', 'bank profit 151', 'vehicle 1300', 'rent 155', 'contracts 153'). Returns rows with uid, filer and non-filer rates.",
      "input_schema": {"type": "object", "properties": {
@@ -408,10 +408,11 @@ _FUNCS = {"find_wht_rates": find_wht_rates,
           "classify_loan_or_gift": ai_receipts.classify_receipt,
           "calculate_input_tax_adjustment": st_engine.input_tax_adjustment,
           "get_definition": get_definition, "tax_regime": ai_regimes.regime,
-          **company_tax.FUNCTIONS}                  # Batch 32: company tax, s.205, s.182 entry 1
+          **company_tax.FUNCTIONS,                  # Batch 32: company tax, s.205, s.182 entry 1
+          **st_engine.FUNCTIONS_37}                 # Batch 37: STA s.3, s.33, s.34
 
 
-_SALES_TAX_TOOLS = ("calculate_input_tax_adjustment",)
+_SALES_TAX_TOOLS = ("calculate_input_tax_adjustment",) + tuple(st_engine.FUNCTIONS_37)
 
 
 def _versioned(name, args, res):
