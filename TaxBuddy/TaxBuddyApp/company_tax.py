@@ -207,6 +207,126 @@ def late_filing_penalty(tax_payable, due_date, filing_date, salary_75_percent=Fa
                   notes, "late_filing_penalty")
 
 
+# ═══════════ Batch 42: other s.182 Table entries (ITO as amended up to 30 June 2026) ═══════════
+# Each figure read from law_texts (s.182(1) Table). Entry 1 (late return) stays calculate_late_filing_penalty.
+# Readings recorded: entry 1AA "per week" counts a part week as a week; entry 5 "additional penalty of 25% /
+# 50%" is added to the 5% (second default 30%, third and later 55%).
+#   key: (offence, fixed Rs or None, percent of the base or None, base label, sections)
+IT_PENALTIES = {
+    "2": ("Cash memo / invoice / receipt not issued", 5_000, 3, "tax involved", "174"),
+    "3": ("No application for registration", 10_000, None, None, "181"),
+    "4": ("Material change in registration not notified", 5_000, None, None, "181"),
+    "6": ("Erroneous calculation repeated for more than one year", 30_000, 3, "tax involved", "137"),
+    "7": ("Records not maintained", 10_000, 5, "tax on income", "174, 108"),
+    "10": ("False or misleading statement / information / omission", 500_000, 100, "tax shortfall",
+           "114, 116, 118, 174, 176, 177"),
+    "11": ("Access to premises / records denied or obstructed", 50_000, 50, "tax involved", "175, 177"),
+    "12": ("Concealed income / inaccurate particulars", 100_000, 100, "tax sought to be evaded", "20, 111"),
+    "13": ("Income Tax Authority obstructed", 25_000, None, None, "209, 210"),
+    "14": ("Contravention with no specific penalty", 5_000, 3, "tax involved", "General"),
+    "15": ("Tax not collected / deducted, or not paid to the Government (s.160)", 40_000, 10, "tax involved",
+           "Div II / III of Part V of Chapter X, Chapter XII"),
+    "16": ("NTN / business licence not displayed", 5_000, None, None, "181C, 181D"),
+    "21": ("Immovable property over Rs 5 million bought in cash / bearer cheque", None, 5, "property value "
+           "(higher of FBR s.68(4) value and stamp duty value)", "75A"),
+    "35": ("Return particulars / annexures blank or incomplete", 500_000, 10, "tax chargeable on taxable income",
+           "114(2)"),
+    "36": ("Tax credit claimed above the tax verifiably deducted and deposited", None, 100, "excess credit claimed",
+           "168"),
+}
+
+
+def income_tax_penalty(entry, amount=0, days_late=None, weeks_late=None, default_number=1, notice_number=None,
+                       tax_paid_in_time=False, individual=True, years=1, paid_under_129_order=False):
+    e = str(entry).strip().upper().replace(" ", "").lstrip("ENTRY").lstrip(".")
+    e = {"IAAA": "1AAA"}.get(e, e)
+    base = E._num(amount or 0, "Amount")
+    working, notes, offence, sections = [], [], "", ""
+    if e == "1":
+        raise E.EngineError("Entry 1 (late return): use calculate_late_filing_penalty.")
+    if e == "1A":
+        offence, sections = "Withholding statement (s.165 / 165A / 165B / 165C) not filed by the due date", "165-165C"
+        d = int(E._num(days_late or 0, "Days late"))
+        if tax_paid_in_time and d <= 90:
+            pen = 50_000
+            working.append("Tax already paid by the due date and statement filed within 90 days: Rs 50,000")
+            notes.append("Read literally, the Rs 50,000 is fixed whatever the days late, so for a short delay it is "
+                         f"more than the per-day figure ({E._rs(max(10_000, 2_500 * d))}). Confirm the reading for a real case.")
+        else:
+            pen = max(10_000, 2_500 * d)
+            working.append(f"Rs 2,500 × {d} days = {E._rs(2_500 * d)}; minimum Rs 10,000 → {E._rs(pen)}")
+    elif e == "1AA":
+        offence, sections = "Wealth statement / wealth reconciliation not furnished", "114, 116"
+        w = weeks_late if weeks_late not in (None, "") else -(-int(E._num(days_late or 0, "Days late")) // 7)
+        w = int(E._num(w, "Weeks late"))
+        share = E.rupees(base * 0.001 * w)
+        pen = max(100_000, share)
+        working.append(f"Higher of 0.1% of taxable income {E._rs(base)} × {w} week(s) = {E._rs(share)} "
+                       f"and Rs 100,000 → {E._rs(pen)}")
+        if weeks_late in (None, ""):
+            notes.append("Weeks counted from days late, a part week as a week (reading).")
+    elif e == "1AAA":
+        offence, sections = "Foreign assets and income statement not furnished", "116A"
+        y = int(E._num(years or 1, "Years"))
+        pen = E.rupees(base * 0.02 * y)
+        working.append(f"2% of foreign income / foreign assets {E._rs(base)} × {y} year(s) = {E._rs(pen)}")
+    elif e == "1B":
+        offence, sections = "Return not filed within the time in a s.117(3) notice", "117(3)"
+        d = int(E._num(days_late or 0, "Days late"))
+        a_, b_ = E.rupees(base * 0.001 * d), 1_000 * d
+        mn = 10_000 if individual else 50_000
+        pen = max(a_, b_, mn)
+        working.append(f"Higher of 0.1% of tax payable {E._rs(base)} × {d} days ({E._rs(a_)}) and Rs 1,000 × {d} "
+                       f"({E._rs(b_)}); minimum {E._rs(mn)} → {E._rs(pen)}")
+        notes.append("Entry 1B has no maximum and no reduction for early filing (unlike entry 1).")
+    elif e == "5":
+        offence, sections = "Tax due not deposited in time", "137"
+        n = int(E._num(default_number or 1, "Default number"))
+        rate = 5 + (25 if n == 2 else 50 if n >= 3 else 0)
+        pen = E.rupees(base * rate / 100)
+        working.append(f"5% of tax in default" + (f" + additional {rate - 5}% ({'second' if n == 2 else 'third or later'}"
+                       " default)" if n > 1 else "") + f": {E._rs(base)} × {rate}% = {E._rs(pen)}")
+        if paid_under_129_order:
+            pen = E.rupees(pen / 2)
+            working.append(f"Proviso: paid by the s.137(2) notice date after a s.129 order, no appeal — halved → {E._rs(pen)}")
+        notes.append("Default surcharge under s.205 is payable as well.")
+    elif e == "8":
+        offence, sections = "Record / documents not produced on a s.177 notice", "177"
+        n = int(E._num(notice_number or 0, "Notice number"))
+        if n not in (1, 2, 3):
+            raise E.EngineError("Entry 8 needs notice_number 1, 2 or 3.")
+        pen = {1: 100_000, 2: 200_000, 3: 300_000}[n]
+        working.append(f"Entry 8({'abc'[n - 1]}): notice {n} → {E._rs(pen)}")
+    elif e == "9":
+        offence, sections = "Information not furnished / s.176 or s.108 notice not complied with", "176, 108"
+        n = int(E._num(default_number or 1, "Default number"))
+        pen = 25_000 if n <= 1 else 50_000
+        working.append(f"{'First' if n <= 1 else 'Subsequent'} default → {E._rs(pen)}")
+    elif e == "17":
+        offence, sections = "Reporting financial institution: information / CbC report late", "107, 108, 165B"
+        d = int(E._num(days_late or 0, "Days late"))
+        pen = max(25_000, 2_000 * d)
+        working.append(f"Rs 2,000 × {d} days; minimum Rs 25,000 → {E._rs(pen)}")
+    elif e in IT_PENALTIES:
+        offence, fixed, pct, label, sections = IT_PENALTIES[e]
+        share = E.rupees(base * pct / 100) if pct else 0
+        pen = max(fixed or 0, share)
+        if pct and fixed:
+            working.append(f"Higher of {E._rs(fixed)} and {pct:g}% of {label} {E._rs(base)} ({E._rs(share)}) → {E._rs(pen)}")
+        elif pct:
+            working.append(f"{pct:g}% of {label} {E._rs(base)} = {E._rs(pen)}")
+        else:
+            working.append(f"Fixed penalty {E._rs(pen)}")
+    else:
+        raise E.EngineError("Unsupported s.182 entry. Supported: 1A, 1AA, 1AAA, 1B, 2-17 (not 2A, 2B, 3A, 4B, 10A, "
+                            "12A, 12B, 15A), 21, 35, 36; entry 1 → calculate_late_filing_penalty. Read s.182 for the rest.")
+    notes.append("s.182(2): payable only after a written order by the Commissioner (or appeal authority) after a hearing; "
+                 "the person may pay voluntarily on admitting the default. s.182(4): it falls if the tax is reduced.")
+    return E._out({"entry": e, "offence": offence, "penalty": E.rupees(pen)}, working,
+                  [f"s.182(1) Table entry {e}", f"ITO section(s) {sections}"],
+                  {"type": "penalty", "why": "Fixed by the s.182 Table for the offence."}, notes, "penalty")
+
+
 _TY = {"type": "string", "description": "e.g. 2026-2027 (default)"}
 _DATE = {"type": "string", "description": "YYYY-MM-DD"}
 SCHEMAS = [
@@ -238,6 +358,24 @@ SCHEMAS = [
          "salary_75_percent": {"type": "boolean", "description": "individual with 75% or more salary income"},
          "preceding_year_tax": {"type": "number", "description": "tax payable for the last year a return was filed"}},
          "required": ["tax_payable", "due_date", "filing_date"]}},
+    {"name": "calculate_income_tax_penalty",
+     "description": "Income Tax Ordinance s.182 Table penalty for one entry (not entry 1 — late return has its own "
+                    "tool): 1A withholding statement, 1AA wealth statement, 1AAA foreign assets statement, 1B s.117(3) "
+                    "return, 2 invoice, 3 registration, 4, 5 late tax payment (5%; +25% second, +50% third default), 6, 7 "
+                    "records, 8 s.177 notices, 9, 10 false statement, 11, 12 concealment, 13-17, 21 cash property, "
+                    "35 blank return annexures, 36 excess credit claimed.",
+     "input_schema": {"type": "object", "properties": {
+         "entry": {"type": "string", "description": "s.182 Table entry, e.g. '1AA', '5'"},
+         "amount": {"type": "number", "description": "the entry's base: tax involved / in default / shortfall, "
+                                                     "taxable income (1AA), foreign assets (1AAA), property value (21)"},
+         "days_late": {"type": "integer"}, "weeks_late": {"type": "integer"},
+         "default_number": {"type": "integer", "description": "entries 5 and 9: 1 first, 2 second, 3 third or later"},
+         "notice_number": {"type": "integer", "description": "entry 8: 1, 2 or 3"},
+         "tax_paid_in_time": {"type": "boolean", "description": "entry 1A"},
+         "individual": {"type": "boolean", "description": "entry 1B"}, "years": {"type": "integer", "description": "entry 1AAA"},
+         "paid_under_129_order": {"type": "boolean", "description": "entry 5 proviso"}},
+         "required": ["entry"]}},
 ]
 FUNCTIONS = {"calculate_company_tax": company_tax, "calculate_default_surcharge": default_surcharge,
-             "calculate_late_filing_penalty": late_filing_penalty}
+             "calculate_late_filing_penalty": late_filing_penalty,
+             "calculate_income_tax_penalty": income_tax_penalty}          # Batch 42

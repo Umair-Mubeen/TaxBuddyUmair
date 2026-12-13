@@ -35,6 +35,8 @@ TOOLS = {
     "calculate_default_surcharge": ("s.205 default surcharge on late payment", "KIBOR only if the user gives it"),
     "calculate_late_filing_penalty": ("s.182 Table entry 1 penalty for a late return",
                                       "Order of minimum / maximum / reduction is the recorded reading"),
+    "calculate_income_tax_penalty": ("s.182 Table penalty for the other common entries (1A-1B, 2-17, 21, 35, 36)",
+                                     "Integration / e-commerce / CRS entries: read s.182"),
     "calculate_advance_tax_147": ("Quarterly advance tax s.147", "Formula in the engine"),
     "calculate_cgt_property": ("CGT on immovable property s.37(1A), Division VIII", "Property in Pakistan"),
     "calculate_cgt_securities": ("CGT on securities s.37A", "Listed / unlisted per the engine"),

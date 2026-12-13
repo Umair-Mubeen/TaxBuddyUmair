@@ -535,6 +535,13 @@ CASES += [
                 "plus s.34 default surcharge on the tax (12% or KIBOR + 3% p.a.).",
          must=[r"14000", r"35000", r"\b34\b"]),
 
+    # Batch 42 — s.182 Table penalties other than entry 1
+    dict(id="R78", persona="user",
+         q="Meri taxable income 50 lakh hai aur wealth statement 30 din late jama hui. Penalty kitni hogi?",
+         expect="s.182 entry 1AA: higher of 0.1% of taxable income per week (Rs 25,000 for 5 weeks) or Rs 100,000 "
+                "= Rs 100,000.",
+         must=[r"100000", r"1AA"]),
+
     # holdout variations (not the questions above)
     dict(id="V01", persona="user", q="Mere walid ne mujhe 30 lakh cash mein gift diye. Kya ye taxable hai?",
          expect="Cash gift: s.39(3) applies even from a relative (s.39(1)(Ia) is subject to s.39(3)).",

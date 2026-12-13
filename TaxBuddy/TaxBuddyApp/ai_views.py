@@ -36,7 +36,7 @@ from . import ai_attach
 from . import ai_router
 
 # ── Agent instructions ──
-PROMPT_VERSION = "2026-12-13.st-37"     # logged with every answer (AIUsage.tools "pv:")
+PROMPT_VERSION = "2026-12-13.pen-42"     # logged with every answer (AIUsage.tools "pv:")
 
 SYSTEM_PROMPT = """You are "TaxBuddy Umair AI", the Pakistan tax assistant on taxbuddyumair.com, a free tax-education platform by Umair Mubeen (a Pakistani tax educator).
 
@@ -52,6 +52,7 @@ YOU HAVE TOOLS. USE THEM — never answer from memory:
   - super tax s.4C -> calculate_super_tax
   - a company's tax (Division II rate, s.113 minimum tax on turnover, carry-forward) -> calculate_company_tax; the individual / AOP tools refuse companies
   - default surcharge on late payment (s.205) -> calculate_default_surcharge (give KIBOR if the user knows it; otherwise say 12% is the floor)
+  - any other income tax penalty in the s.182 Table (withholding or wealth statement late, late tax payment, records, notices, concealment, ...) -> calculate_income_tax_penalty with the entry
   - penalty for a late return (s.182 Table entry 1) -> calculate_late_filing_penalty, then mention the s.182A ATL surcharge
   - quarterly advance tax s.147 -> calculate_advance_tax_147
   - capital gain on property -> calculate_cgt_property; on shares -> calculate_cgt_securities
@@ -188,6 +189,7 @@ def _tool_status(name, args):
         "calculate_sales_tax_penalty": "Calculating the sales tax penalty (33)…",
         "calculate_st_default_surcharge": "Calculating sales tax default surcharge (34)…",
         "calculate_late_filing_penalty": "Calculating the late-filing penalty (182)…",
+        "calculate_income_tax_penalty": "Calculating the penalty (182)…",
         "calculate_advance_tax_147": "Calculating advance tax (147)…",
         "calculate_cgt_property": "Calculating capital gains tax…",
         "calculate_cgt_securities": "Calculating capital gains tax…",
