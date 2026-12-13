@@ -446,6 +446,9 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
                                        + ("more than 75%: salaried rates, clause (2) of Division I"
                                           if rate_type == "salary" else
                                           "not more than 75%: clause (1) rates of Division I for the whole")})
+            # Batch 44: the 75% line in rupees, so an answer that quotes it is backed by the calculator
+            working.append(f"75% test: salary {E._rs(salary)} of taxable income {E._rs(normal_income)} = {share:.1f}%; "
+                           f"75% of taxable income = {E._rs(E.rupees(normal_income * 0.75))}")
         table = slabs.get(rate_type) if isinstance(slabs, dict) else slabs
         table = table if table is not None else E._load_slabs(rate_type, tax_year)
         tax, slab = E.slab_tax(normal_income, table)

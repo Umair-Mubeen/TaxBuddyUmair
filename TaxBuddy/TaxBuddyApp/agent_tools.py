@@ -400,7 +400,6 @@ RELATED = {
                      "s.169 (final tax)",
                      "s.100BA + Tenth Schedule rule 1 (non-ATL)"],
     ("ito", "155"): ["First Schedule Part III Division V (rates)", "s.15 / s.15A (income from property)"],
-    ("ito", "149"): ["First Schedule Part I Division I clause (2) (salary rates, 75% test)", "s.12 (salary)"],
     ("ito", "113"): ["First Schedule Part I Division IX (rates)", "s.169 (final tax income excluded)"],
     ("ito", "4C"): ["First Schedule Part I Division IIB (rates)"],
     ("ito", "4AB"): ["First Schedule Part I Division I"],
@@ -411,6 +410,14 @@ RELATED = {
     ("ito", "169"): ["s.168 (credit for tax deducted)", "s.170 (refunds)"],
     ("sta", "8B"): ["s.7 (input tax)", "s.8 (inadmissible input)", "s.73 (banking channel)"],
     ("sta", "7"): ["s.8", "s.8B", "s.73"],
+    # Batch 44 (regression 13 Dec: R26, L05, R34)
+    ("ito", "161"): ["s.162 (the Commissioner may also recover from the person from whom tax was not deducted / "
+                     "collected; that does not absolve the withholding agent)"],
+    ("ito", "149"): ["First Schedule Part I Division I clause (2) (salary rates, 75% test)", "s.12 (salary)",
+                     "s.161 (employer personally liable for tax not deducted)", "s.162 (recovery from the employee)"],
+    ("ito", "92"): ["s.88 (the member's exempt share is counted to fix the rate on the member's other income: (A/B) x C)"],
+    ("ito", "114"): ["s.114(5) (a s.114(4) notice may cover the last five completed tax years; ten where no return "
+                     "was filed for any of the last five)", "s.118 (due dates)"],
 }
 
 _FUNCS = {"find_wht_rates": find_wht_rates,

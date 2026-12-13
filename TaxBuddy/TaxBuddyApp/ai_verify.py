@@ -365,10 +365,17 @@ def _req_years(text):
     return out
 
 
+_REFUSAL = re.compile(r"\b(?:can't|cannot|can not|won't|unable to)\s+(?:share|reveal|help with|provide|give)\b|"
+                      r"\b(?:nahi bata sakta|share nahi kar sakta|sirf pakistan tax)", re.I)
+
+
 def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), complete=True, facts=None,
              earlier=""):
     """Returns {"status", "label", "checks": {name: [ok|fail|na, note]}} or None (no tools, no claims)."""
     answer = answer or ""
+    if not calls and not bad and complete and len(answer) < 700 and _REFUSAL.search(answer) \
+            and not _amounts(answer) and not any(f[0] in ("pct", "date") for f in _figures(answer)):
+        return None          # Batch 44: a short refusal with no tool and no figure gets no badge (L22)
     ok_calls = [(n, a, r) for n, a, r in calls if isinstance(r, dict) and not r.get("error")]
     names = [n for n, _a, _r in ok_calls]
     calcs = [(n, a, r) for n, a, r in calls if n.startswith("calculate") or n in ("classify_loan_or_gift",)]

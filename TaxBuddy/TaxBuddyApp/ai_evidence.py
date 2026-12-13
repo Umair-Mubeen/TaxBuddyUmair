@@ -440,6 +440,7 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
         if primary else 2027
     user_amounts = set(v._amounts(user_text, minimum=1)) | {round(x) for x in (facts or {}).values()
                                                            if isinstance(x, (int, float)) and not isinstance(x, bool)}
+    user_dates = {(f[1], f[2]) for f in v._figures(user_text or "") if f[0] == "date"}   # Batch 44
     engine_amounts = set()
     for s in srcs:
         if s.type == "engine":
@@ -585,6 +586,8 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
                 continue
             if f[0] == "date" and (f[1], f[2]) == _today:
                 continue                                  # Batch 35: today's date comes from the system clock
+            if f[0] == "date" and (f[1], f[2]) in user_dates and not _DUE.search(sentence):
+                continue                                  # Batch 44: the user's own date ("bought on 15 June 2024")
             if f[0] == "pct" and _is_ratio(sentence, f[1], answer):
                 continue                                  # Batch 29b: "effective rate 8.43%" = 236,000 / 2,800,000
             cat = ("penalty" if penalty else "rate") if f[0] == "pct" else \
@@ -611,6 +614,9 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
                 _judge_words(c, sentence, refs, ("phrase", r"\bexempt\w*"), primary, secondary, prim_for,
                              conditions_mentioned)
         mreg = _first_regime(sentence)
+        if mreg and sta_context and re.search(r"\binput\b|\boutput\b|\bsales tax\b", sentence, re.I) \
+                and mreg.group(1).lower() in ("adjustable", "not adjustable"):
+            mreg = None          # Batch 44: "input tax ... not adjustable" (STA s.8 / s.8B) is not an ITO tax regime
         if mreg and not example:
             c = _claim(claims, cid, sentence, "regime", atom=mreg.group(1).lower(), refs=refs, tax_year=tax_year_label)
             if c is not None:

@@ -168,7 +168,7 @@ class Command(BaseCommand):
                 msgs.append({"role": "user", "content": q + ai_context.turn_suffix(q, ai_cards.LANG_HINT[lang])})
                 info = {}
                 earlier = "\n".join(m["content"] for m in msgs if m["role"] == "assistant")
-                answer, used = ai_views._run_agent(ai_views.CHAT_PAGE_PROMPT, list(msgs), max_tokens=2200,
+                answer, used = ai_views._run_agent(ai_views.CHAT_PAGE_PROMPT, list(msgs), max_tokens=ai_views.ANSWER_MAX_TOKENS,
                                                    usage=usage, model=model, info=info)
                 used_all += used
                 msgs.append({"role": "assistant", "content": answer})
@@ -220,7 +220,9 @@ class Command(BaseCommand):
         last = ""
         for attempt in range(1 + JUDGE_RETRIES):      # E1: an empty or unreadable reply is asked again
             try:
-                r = client.messages.create(model=ai_views.AI_MODEL, max_tokens=500, system=JUDGE_PROMPT,
+                # Batch 44: the model thinks by default and thinking counts toward max_tokens; 500 left the
+                # JSON verdict empty (7 UNGRADED on 13 Dec). JUDGE_MAX_TOKENS leaves room for both.
+                r = client.messages.create(model=ai_views.AI_MODEL, max_tokens=JUDGE_MAX_TOKENS, system=JUDGE_PROMPT,
                                            messages=[{"role": "user", "content": msg}])
                 raw = "".join(getattr(b, "text", "") for b in r.content).strip()
                 stop = getattr(r, "stop_reason", "")
@@ -293,6 +295,7 @@ class _Case:
 
 
 JUDGE_RETRIES = 2
+JUDGE_MAX_TOKENS = 3000
 
 
 def _call_summary(call):

@@ -36,7 +36,7 @@ from . import ai_attach
 from . import ai_router
 
 # ── Agent instructions ──
-PROMPT_VERSION = "2026-12-13.pen-42"     # logged with every answer (AIUsage.tools "pv:")
+PROMPT_VERSION = "2026-12-13.reg-44"     # logged with every answer (AIUsage.tools "pv:")
 
 SYSTEM_PROMPT = """You are "TaxBuddy Umair AI", the Pakistan tax assistant on taxbuddyumair.com, a free tax-education platform by Umair Mubeen (a Pakistani tax educator).
 
@@ -135,6 +135,8 @@ HOW TO ANSWER:
 - If key information is missing (monthly vs yearly, filer or not), ask one short question or state the assumption.
 - When a figure needs only one fact you can reasonably assume (the whole Rs 25,000 paid at registration is s.231B advance tax; the payments fall in this tax year), give the figure under that stated assumption and say how it changes if the assumption is wrong — never withhold the figure for that alone.
 - Tax collected twice on the same transaction (e.g. s.231B(3) by the manufacturer and again under s.231B(1) at registration, which s.231B(4) bars): both amounts were collected from the person, so each is tax paid (s.168(1)(b)) and credited against the year's tax (s.168(2)); any excess is refundable (s.168(5), s.170). Say the second collection should not have been made, and name the evidence to keep.
+- A past tax year's individual or salary rates come from calculate_income_tax / get_tax_slabs with that tax_year: they hold each year's table. The First Schedule text you read is the CURRENT table (tax year 2026-27 onwards). Never present it as the past year's table or as a conflict with the calculator's figure for that year.
+- s.155 rent: the deduction depends on who RECEIVES the rent. An individual or AOP landlord takes the Division V slab (Rs 155,000 + 25% above Rs 2 million, doubled off the ATL); the flat 15% row is only for a company landlord. A company tenant only makes the payer a prescribed person.
 - A worked example about someone else ("Ek person ko ...", "A taxpayer has ...") stands alone: do not save its figures with update_case_facts and do not carry figures from an earlier example into it; calculate_tax_profile then uses that question's figures only.
 - When the question does not say WHO the taxpayer is (individual, AOP, company) or WHICH tax year, the first line of the answer names what you assumed ("Assumed: resident individual, tax year 2026-27"). Never assume PSEB registration, ATL status or a final-tax condition: pass pseb_registered=true only when the user said PSEB; otherwise calculate the general case and give the PSEB figure as the alternative.
 - Tax deducted at source is not all adjustable: say which regime applies to the deduction you name (s.153(3) minimum, s.169 final, s.168 adjustable) — never "any tax deducted is adjustable".
@@ -261,6 +263,11 @@ def _client():
     return anthropic.Anthropic(api_key=key, timeout=90.0, max_retries=2)   # never hang a worker
 
 AI_MODEL = getattr(settings, "AI_MODEL", "") or "claude-haiku-5-5"
+# Batch 44: Claude Haiku 5.5 thinks by default and its thinking counts toward max_tokens. Limits sized for a
+# model without thinking (900 / 2200) cut answers off or left them empty (regression 13 Dec: R53, R54, R56,
+# R60, L17). max_tokens is a ceiling, not a charge: an answer that needs less costs the same as before.
+ANSWER_MAX_TOKENS = int(getattr(settings, "AI_ANSWER_MAX_TOKENS", 0) or 8000)
+SHORT_MAX_TOKENS = int(getattr(settings, "AI_SHORT_MAX_TOKENS", 0) or 4000)
 MAX_AGENT_STEPS = 6            # tool rounds per question (cost guard)
 MAX_TOOL_RESULT_CHARS = 7000
 MAX_INPUT_CHARS = 1500          # cap user input length
@@ -287,10 +294,11 @@ def verification_status(calls, bad, answer, user_text="", cards_built=(), cards_
                               cards_kept=cards_kept, complete=complete, facts=facts, earlier=earlier)
 
 
-def _run_agent(system_prompt, messages, max_tokens=900, usage=None, model=None, info=None):
+def _run_agent(system_prompt, messages, max_tokens=None, usage=None, model=None, info=None):
     """Claude tool-use loop. Returns (reply_text, tools_used). Adds token use to `usage`.
     info (a dict) receives calls [(tool, args, result)], bad citations and the stop reason — used by
     ai_test to grade the verification badge, cards and completion the same way the chat does."""
+    max_tokens = max_tokens or ANSWER_MAX_TOKENS
     model = model or AI_MODEL
     client = _client()
     tools = [dict(t) for t in agent_tools.TOOLS]
@@ -445,7 +453,7 @@ def _repair_answer(client, model, max_tokens, system, tools, msgs, draft, gaps, 
     return None
 
 
-def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=None, user_msg="",
+def _stream_agent(system_prompt, messages, max_tokens=None, request=None, conv=None, user_msg="",
                   route=None, info=None):
     """Same tool loop as _run_agent, but yields SSE events while it works:
     status (tool running), delta (answer text), sources, done / error.
@@ -454,6 +462,7 @@ def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=N
     info (a dict, used by the benchmark) receives the final answer, the full verification and usage."""
     model, p_in, p_out, why = route or (AI_MODEL, None, None, "")
     model = model or AI_MODEL
+    max_tokens = max_tokens or ANSWER_MAX_TOKENS
     usage = ai_guard.Usage(model, p_in, p_out)
     usage.tools.append("pv:" + PROMPT_VERSION)
     if why and model != AI_MODEL:
@@ -547,7 +556,7 @@ def _stream_agent(system_prompt, messages, max_tokens=2200, request=None, conv=N
                 "the beginning, using only what the tools returned. Keep it shorter: the bottom line, the "
                 "working, the points to note and the Reference line.")})
             yield _sse({"t": "status", "text": "Finishing the answer…"})
-            again = client.messages.create(model=model, max_tokens=max_tokens + 700, system=system, tools=tools,
+            again = client.messages.create(model=model, max_tokens=max_tokens + 4000, system=system, tools=tools,
                                            tool_choice={"type": "none"}, messages=_alternate(fix_msgs))
             usage.add(again.usage)
             redo = "".join(b.text for b in again.content if getattr(b, "type", "") == "text").strip()
@@ -688,7 +697,7 @@ def ai_chat_api(request):
         return JsonResponse({"status": "error", "message": "Please type a question."}, status=400)
     usage = ai_guard.Usage(AI_MODEL)
     try:
-        answer, used = _run_agent(SYSTEM_PROMPT, msgs, max_tokens=900, usage=usage)
+        answer, used = _run_agent(SYSTEM_PROMPT, msgs, max_tokens=SHORT_MAX_TOKENS, usage=usage)
     except Exception:
         logger.exception("AI chat failed")
         ai_guard.record(request, "chat_api", usage, "error", user_msg)
@@ -758,7 +767,7 @@ def ai_smart_calc_api(request):
     try:
         result, used = _run_agent(SMART_CALC_PROMPT,
                                   [{"role": "user", "content": situation}],
-                                  max_tokens=1100, usage=usage)
+                                  max_tokens=SHORT_MAX_TOKENS, usage=usage)
     except Exception:
         logger.exception("AI smart calc failed")
         ai_guard.record(request, "smart_calc", usage, "error", situation)

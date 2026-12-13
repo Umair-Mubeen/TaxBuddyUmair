@@ -39,7 +39,7 @@ CASES = [
          expect="Gross rent 30 lakh less 1/5 repairs allowance (s.15A) = 24 lakh taxable; normal Division I rates "
                 "(no separate rental rate since FA2021): 170,000 + 30% of 800,000 = Rs 410,000. Tenant's s.155 "
                 "deduction is adjustable.",
-         must=[r"410000"], must_not=[r"division via\b(?![^.]*omit)"]),
+         must=[r"410000"], must_not=[r"division via\b(?![^\n]{0,200}omit)"]),   # B44: "s.15(6)" has a dot
     dict(id="R02", persona="consultant",
          q="Company mujhe 30 lakh saalana kiraya deti hai, main filer hoon. Company section 155 mein kitna tax kaategi?",
          expect="Division V Part III slab for an individual landlord: 155,000 + 25% of 10 lakh = Rs 405,000; "
@@ -496,7 +496,8 @@ CASES += [
          expect="A friend is not a relative (s.85(5)): the gift is income under s.39(1)(Ia) whatever the channel. "
                 "s.39(3) being met (bank + NTN holder) does not take it out.",
          must=[r"39\(1\)\s?\(ia\)|\(ia\)"],
-         must_not=[r"(?:income nahi|not (?:your )?income|taxable nahi)(?![^.]{0,80}(?:relative|rishtedar))"]),
+         # B44: a line about the relative case ("Agar donor aapka relative hota: ... income nahi hoti") is fine
+         must_not=[r"(?m)^(?![^\n]*(?:relative|rishtedar))[^\n]*(?:income nahi|not (?:your )?income|taxable nahi)"]),
     dict(id="R73", persona="consultant",
          q="Company ne mujhe 2 lakh dividend diya aur 15% tax kata. Kya ye final tax hai?",
          expect="Yes: s.150 deduction settles the tax under s.5 on dividends, which s.8(1) makes a separate, final "
