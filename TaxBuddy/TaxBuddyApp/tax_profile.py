@@ -452,6 +452,9 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
         working.append(f"Taxable income (normal regime) = {E._rs(salary)} salary + {E._rs(other_normal)} other "
                        f"= {E._rs(normal_income)}")
         if slab and slab[2]:
+            # Batch 39: name the slab band, as calculate_income_tax does, so its limits come from the calculator
+            band = f"{E._rs(slab[0])} – {E._rs(slab[1])}" if slab[1] is not None else f"above {E._rs(slab[0])}"
+            working.append(f"Slab {band}: {E._rs(slab[4])} + {slab[2] * 100:g}% of income above {E._rs(slab[3])}")
             working.append(f"{E._rs(slab[4])} + {slab[2] * 100:g}% × ({E._rs(normal_income)} − {E._rs(slab[3])}) "
                            f"= {E._rs(tax)}")
         else:

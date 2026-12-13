@@ -220,7 +220,7 @@ class Tracker:
 # retrieve is read here from the bundled law text, so each statement is judged against the statute it names
 # (proposition by proposition) instead of being marked "not read". Only the four books; never the
 # definitions sections (too long to judge a passage by) and never a provision that does not exist.
-CHECKER_LIMIT = 8
+CHECKER_LIMIT = 12
 CHECKER_MAX_CHARS = 60_000
 CHECKER_LABEL = "read by the TaxBuddy checker"
 
@@ -228,9 +228,19 @@ CHECKER_LABEL = "read by the TaxBuddy checker"
 def checker_reads(answer, tracker, limit=CHECKER_LIMIT):
     """[(tool, args, result)] for provisions cited in the answer but not read; adds them to the tracker."""
     out, seen = [], set()
+    # Batch 39: read the book the answer is about. In a sales tax answer a bare "s.3(5)" is the STA's (the
+    # badge reads it the same way); Rules are read only when the answer names them — "rule 10" of the Tenth
+    # Schedule is not Income Tax Rule 10.
+    sta = bool(re.search(r"sales\s*tax\s*act|\bSTA\b", answer or "", re.I))
+    named_rules = {"it_rules": bool(re.search(r"income\s*tax\s*rules|\bIT\s*Rules|rules,?\s*2002", answer or "", re.I)),
+                   "st_rules": bool(re.search(r"sales\s*tax\s*rules|\bST\s*Rules|rules,?\s*2006", answer or "", re.I))}
     for book, num, _u, _l in extract(answer):
         if len(out) >= limit:
             break
+        if book in named_rules and not named_rules[book]:
+            continue
+        if book == "ito" and sta and _exists("sta", num):
+            book = "sta"
         if (book, num) in seen or (book, num) in tracker.fetched or num == "2" or book not in law_search.BOOKS:
             continue
         seen.add((book, num))

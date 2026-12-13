@@ -655,6 +655,10 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
                 c["evidence"].append({"source": None, "type": "law_text", "tool": None, "excerpt": omitted,
                                       "relationship": "supports", "note": "amendment footnote in the law text"})
                 c["result"], c["reason"] = "supported", f"omitted provision, and the answer says so ({omitted})"
+            elif via:                   # Batch 39: a statute in force still names it (s.168(3)(cb): "section 152A")
+                c["evidence"].append(_ev(via, "supports", None, f"{_prov_label(via)} still names it"))
+                c["result"], c["reason"] = "supported", (f"{num} is omitted ({omitted}), but {_prov_label(via)} as "
+                                                         f"in force still names it")
             else:
                 c["evidence"].append({"source": None, "type": "law_text", "tool": None, "excerpt": omitted,
                                       "relationship": "contradicts", "note": "amendment footnote in the law text"})
@@ -857,7 +861,9 @@ def _is_ratio(sentence, pct, answer):
 
 
 _HEDGE = re.compile(r"\b(?:if|unless|where|except|otherwise|provided|proviso\w*|opt\w*|fails?|instead|"
-                    r"only when|subject to|conditions?)\b", re.I)
+                    r"only when|subject to|conditions?|"
+                    # Batch 39: Roman Urdu ("Excess sirf wahan adjustable hai jahan law kahe", "agar", "bashart")
+                    r"agar|jahan|sirf|siwaye|bashart|warna|shart\w*)\b", re.I)
 _REGIME_WORD = {"final tax": "final", "final discharge": "final", "minimum tax": "minimum",
                 "adjustable": "adjustable", "not adjustable": "final", "separate block": "separate block"}
 
@@ -889,7 +895,8 @@ def _judge_regime(c, word, sentence, refs, primary, secondary, prim_for, conditi
     # regime the sentence states, the sentence is not about a condition / proviso, and the statute text read
     # does not use the word itself (s.153(3) provisos say "adjustable"; s.151(3) says "minimum tax").
     agree = [s for s in table if want in s.regime or (want == "final" and "final" in s.regime)]
-    statute_says = any(re.search(r"\b%s\b" % re.escape(want.split()[0]), s.text, re.I)
+    _w = r"\b%s\b" % re.escape(want.split()[0])
+    statute_says = any(re.search(_w, s.text, re.I) and not _conditional(s.text, _w)   # Batch 39: not a proviso
                        for b, n in refs for s in prim_for(b, n))
     hedged = bool(_HEDGE.search(sentence or "")) or any("condition" in (s.regime or "") for s in table)
     # Batch 29: a sentence (or flattened table row) naming several provisions compares regimes; it is not a

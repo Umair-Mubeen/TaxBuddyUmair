@@ -71,7 +71,8 @@ class CheckerReadsTests(SimpleTestCase):
 
     def test_limit_and_definitions(self):
         tr = cite_check.Tracker()
-        many = " ".join(f"s.{n}" for n in ("2", "111", "114", "116", "118", "120", "121", "122", "127", "128", "129"))
+        many = " ".join(f"s.{n}" for n in ("2", "111", "114", "116", "118", "120", "121", "122", "127", "128", "129",
+                                            "130", "131", "132", "133", "134"))
         got = cite_check.checker_reads(many, tr)
         self.assertEqual(len(got), cite_check.CHECKER_LIMIT)
         self.assertNotIn("2", [x[1]["number"] for x in got])
