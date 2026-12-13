@@ -120,6 +120,25 @@ _FN_NUM = re.compile(r"^(\d{1,3})(?:\s*([A-Z].*))?$")
 _TERMINAL = re.compile(r"(?:[”\]\.;:]\s*){1,4}$")
 
 
+def _block_start(lines):
+    """Batch 34: the first line of the page's footnote block. Footnote numbers rise down the block, so a
+    "footnote" whose number is larger than one that starts below it is body text that only looks like one
+    (STA s.2: a "17" marker line followed by "clause (8) of section 2 of the Income Tax Ordinance, 2001")."""
+    cands = [i for i in range(len(lines)) if _footnote_start(lines, i)]
+    nums = [int(_FN_NUM.match(lines[i].strip()).group(1)) for i in cands]
+    for k, i in enumerate(cands):
+        if any(n < nums[k] for n in nums[k + 1:]) and _starts_lower(lines, i):
+            continue                  # body text: a later footnote has a smaller number, and no footnote opens
+        return i                      # in lower case ("Clause (5) inserted ..." vs "clause (8) of section 2")
+    return None
+
+
+def _starts_lower(lines, i):
+    m = _FN_NUM.match(lines[i].strip())
+    rest = m.group(2) or next((ln.strip() for ln in lines[i + 1:i + 6] if ln.strip() and ln.strip() != ".."), "")
+    return bool(re.match(r"[\[“\"]*[a-z]", rest))
+
+
 def _footnote_start(page, i):
     """Is page[i] the first line of a footnote?"""
     m = _FN_NUM.match(page[i].strip())
@@ -183,7 +202,7 @@ def _clean_page(page, carry):
     if idx is not None and _PAGE_NO.match(lines[idx].strip()):
         lines[idx] = ""
 
-    start = next((i for i in range(len(lines)) if _footnote_start(lines, i)), None)
+    start = _block_start(lines)
     body = lines if start is None else lines[:start]
     block = [] if start is None else lines[start:]
 
@@ -405,6 +424,9 @@ def _clean_lines(raw_lines, meta=None):
 # ── sections ─────────────────────────────────────────────────────────────────
 _HEAD = re.compile(r"^\[{0,2}\s*[“\"]?\s*0?(\d{1,3}[A-Z]{0,4})(?:\.|\](?=\s+[A-Z]))\s*[-–]?\s*(?:\[\s*\*+\s*\]\s*)?"
                    r"\[?\d{0,3}\s*\[?\s*[“\"]?\s*([A-Z][^\n]{1,160}|$)")
+# Batch 34: "Non-active taxpayer.– (1)", "Maintenance and Preservation of registers.- (1)" — a rule / section
+# heading by its shape, for headings inserted after the table of contents was printed
+_STRONG_TITLE = re.compile(r"^[A-Z][A-Za-z ,'’()/&-]{2,90}?\.?\s*[-–—]+\s*(?:\(1\)|[A-Z“\"]|$)")
 _BODY_START = re.compile(r"^\s*\[?\s*0?1\.\s*\[?\s*Short title", re.I)
 _TOC_NUM = re.compile(r"^\s*\[?\s*0*(\d{1,3}[A-Z]{0,4})\.?(?=\s|$)")
 _SCHEDULE = re.compile(
@@ -475,24 +497,43 @@ def _parse(book):
     sched_at = next((i for i, ln in enumerate(lines) if _SCHEDULE.match(ln)
                      and (_SCHEDULE.match(ln).group(1).upper() == "FIRST")), len(lines))
 
-    cands = []
+    cands, extras = [], []
     for i, ln in enumerate(lines[:sched_at]):
         m = _HEAD.match(ln)
         if not m:
             continue
         num = m.group(1)
         title = m.group(2)
+        at = i
         if not title:                 # "60A." alone, title on the next line
             nxt = lines[i + 1] if i + 1 < len(lines) else ""
-            if not re.match(r"[\[“\"]?[A-Z]", nxt):
+            prv = lines[i - 1] if i else ""
+            if re.match(r"[\[“\"]?[A-Z]", nxt):
+                title = nxt.lstrip("[“\" ")
+            elif _STRONG_TITLE.match(prv.lstrip("[ ")) and toc and num in toc:
+                # Batch 34: "Title.– The following is ...", then "80." alone on the next line (ST rule 80)
+                title, at = prv.lstrip("[“\" "), i - 1
+            else:
                 continue
-            title = nxt.lstrip("[“\" ")
         if toc and num not in toc:
+            if _STRONG_TITLE.match(title):
+                extras.append((_key(num), num, at, title.strip()))   # Batch 34: inserted after the TOC
             continue
+        i = at
         if "___" in title or ln.lstrip("[ ").startswith(("“", '"')):   # form line / quoted old text
             continue
         cands.append((_key(num), num, i, title.strip()))
-    heads = [(num, i, t) for _k, num, i, t in _longest_chain(cands)]
+    chain = _longest_chain(cands)
+    # Batch 34: a heading missing from the TOC (inserted later by an SRO / Finance Act) is added only where it
+    # sits between its neighbours by BOTH number and position — it splits one range and moves no other
+    for k, num, i, t in sorted(extras, key=lambda x: x[2]):
+        if any(c[1] == num for c in chain):
+            continue
+        prev = max((c for c in chain if c[0] < k), key=lambda c: c[0], default=None)
+        nxt = min((c for c in chain if c[0] > k), key=lambda c: c[0], default=None)
+        if prev and prev[2] < i and (nxt is None or i < nxt[2]):
+            chain = sorted(chain + [(k, num, i, t)], key=lambda c: c[2])
+    heads = [(num, i, t) for _k, num, i, t in chain]
 
     sections = {}
     for n, (num, i, title) in enumerate(heads):
