@@ -26,7 +26,8 @@ _RULES_ST = re.compile(r"sales\s*tax\s*rules|ST\s*Rules", re.I)
 
 # A book named anywhere on a line (Batch 18): used for references in a list such as
 # "Section 8B(1), 8B(2), 10(1) and its first proviso, Sales Tax Act 1990".
-_NAMED = re.compile(r"Sales\s*Tax\s*Rules|ST\s*Rules|Sales\s*Tax\s*Act|\bSTA\b|Federal\s*Excise|"
+# Batch 55: "(STA registered)" and "federal excise duty" describe a person or a levy, not the book (Q30)
+_NAMED = re.compile(r"Sales\s*Tax\s*Rules|ST\s*Rules|Sales\s*Tax\s*Act|\bSTA\b(?!\s*-?regist)|Federal\s*Excise(?!\s*dut)|"
                     r"Income\s*Tax\s*Rules|IT\s*Rules|Income\s*Tax\s*Ordinance|\bITO\b", re.I)
 # words that may stand between a reference list and the book's name
 _GLUE = re.compile(r"\b(?:and|or|its|first|second|third|fourth|proviso|provisos|read|with|of|the|sub-?sections?|"

@@ -356,15 +356,20 @@ def claim_support(answer, calls, user_text="", facts=None):
 _EXAMPLE = re.compile(r"\b(?:for example|for instance|e\.g\.|example|maslan|misaal|misal|masalan|illustration)\b", re.I)
 
 
-def example_amounts(answer):
+def example_amounts(answer, pool=None):
+    """Amounts of a self-checked "P% of A = C" inside one sentence. Without an example word, A must itself be
+    a calculator amount (Batch 55: "at Rs 500,000,001 ... about Rs 40 million (8% of Rs 500 million)", Q33)."""
     out = set()
     for sent in re.split(r"(?<=[.!?])\s+|\n+", answer or ""):
-        if not _EXAMPLE.search(sent):
+        marked = bool(_EXAMPLE.search(sent))
+        if not marked and not pool:
             continue
         amts = _amounts(sent)
         pcts = [float(x) for x in _PCT.findall(sent)]
         for p in pcts:
             for a in amts:
+                if not marked and not _near(a, pool):
+                    continue
                 for c in amts:
                     if c != a and a and abs(c - a * p / 100) <= max(1, 0.005 * c):
                         out |= {a, c}
@@ -455,7 +460,7 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     pool = allowed_amounts(calls, user_text, facts, earlier)
     derived, arith_errors = derive(answer, pool)
     pool |= derived
-    pool |= example_amounts(answer)                      # Batch 54: self-checked worked examples
+    pool |= example_amounts(answer, set(pool))           # Batch 54/55: self-checked worked examples
     # Batch 45: "Rs 570,000, about Rs 47,500 a month" — a calculator figure divided by 12 is not a new amount
     pool |= {round(v / 12) for v in list(pool) if v >= 12_000}
     stray = sorted({v for v in stated if not _near(v, pool)})
