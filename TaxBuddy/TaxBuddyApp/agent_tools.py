@@ -53,7 +53,7 @@ def find_wht_rates(query, tax_year=DEFAULT_YEAR):
     rows.sort(key=score)
     return {"source": f"TaxBuddy WHT rate card database, tax year {tax_year}",
             "rates_are_percent_unless_rate_kind_is_fixed": True,
-            "matches": [_wht_row(r) for r in rows[:12]],
+            "matches": [_wht_row(r) for r in rows[:24]],      # Batch 54: room for s.231B(2A) after 231B
             "calculator_link": CALCULATOR_LINKS["wht"]}
 
 
@@ -93,11 +93,18 @@ def calculate_wht(uid, amount, status="filer", tax_year=DEFAULT_YEAR):
     else:
         tax = amount * rate / 100
         how = f"{rate}% of Rs {amount:,.0f}"
-    return {"source": f"TaxBuddy WHT rate card database, tax year {tax_year}",
-            "section": r.section, "transaction": r.name, "detail": r.sub, "status": status,
-            "amount": round(amount), "working": how, "tax": round(tax),
-            "nature": r.nature, "tax_type": r.tax_type,
-            "calculator_link": CALCULATOR_LINKS["wht"]}
+    out = {"source": f"TaxBuddy WHT rate card database, tax year {tax_year}",
+           "section": r.section, "transaction": r.name, "detail": r.sub, "status": status,
+           "amount": round(amount), "working": how, "tax": round(tax),
+           "nature": r.nature, "tax_type": r.tax_type,
+           "calculator_link": CALCULATOR_LINKS["wht"]}
+    from .wht_law_audit import CARD_SURCHARGE            # Batch 54: card surcharge shown beside the law figure
+    if r.uid in CARD_SURCHARGE and tax:
+        pct, law = CARD_SURCHARGE[r.uid]
+        sur = round(tax * pct / 100)
+        out.update({"surcharge_per_fbr_card": sur, "total_per_fbr_card": round(tax) + sur,
+                    "surcharge_note": f"FBR WHT rate card 2026-27 adds {pct}% surcharge (Rs {sur:,}); law text: {law}"})
+    return out
 
 
 # ───────────────────────── ATL ─────────────────────────

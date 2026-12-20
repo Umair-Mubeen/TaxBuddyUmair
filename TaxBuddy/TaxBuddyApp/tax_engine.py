@@ -233,40 +233,71 @@ def _load_slabs(income_type, tax_year):
 PENSION_FREE = 10_000_000
 
 
-def pension_tax(amount, tax_year=CURRENT_TAX_YEAR):
+PENSION_CARD_SURCHARGE = 0.10      # FBR WHT rate card 2026-27, pension row: "plus surcharge @ 10.00%"
+
+
+def pension_tax(amount, tax_year=CURRENT_TAX_YEAR, pensioner_age=None, works_for_former_employer=False):
     """Pension from a former employer: its own table (proviso to clause (2) of
     Division I, Part I, First Schedule, Finance Act 2025): 0% up to Rs 10 million,
     5% of the amount above. The old full exemption (Second Schedule clause (8))
-    was omitted by the Finance Act 2025."""
+    was omitted by the Finance Act 2025.
+    Batch 54: s.12(2A)(i) makes it a FINAL tax and frees a pensioner aged 70 or more; s.12(2A)(ii) sends a
+    pensioner still working for the former employer (or its associate) to the clause (1)/(2) slabs; s.149(1A)
+    deducts only from a pensioner below 70. The FBR WHT card adds a 10% surcharge; the s.4AB proviso charges
+    no surcharge on salary income (pension is salary, s.12(2)(f))."""
     amount = _num(amount, "Pension amount")
+    law = ["Proviso to clause (2) of Division I of Part I of the First Schedule (pension table)",
+           "s.12(2A) (final tax; age 70 or more not taxed; still working for the former employer -> slab rates)",
+           "s.149(1A) (deduction only for a pensioner below 70)",
+           "Second Schedule Part I clause (8) omitted by the Finance Act 2025",
+           "Second Schedule Part I clause (12) (commutation of pension exempt)"]
+    notes = ["This table applies to the pension amount itself. For other income in the same year "
+             "(salary, rent, business), calculate it separately with its own income_type."]
+    nature = {"type": "final tax",
+              "why": "s.12(2A)(i): pension from a former employer above Rs 10 million is charged as a final tax at "
+                     "the pension table rates. A commuted (lump-sum) pension from Government or an approved "
+                     "scheme stays exempt."}
+    if works_for_former_employer:
+        return {"result": {"income_type": "pension", "tax_year": tax_year, "taxable_income": amount,
+                           "annual_tax": None, "liability_status": "conditional"},
+                "working": ["Pensioner still works for the former employer or its associate: the pension is taxed "
+                            "with the salary at the clause (1) or (2) slab rates, not the pension table "
+                            "(s.12(2A)(ii)). Calculate it with income_type salary."],
+                "law": law, "tax_nature": {"type": "normal tax", "why": "s.12(2A)(ii)"}, "notes": notes}
+    age = None if pensioner_age in (None, "") else _num(pensioner_age, "Pensioner age")
+    if age is not None and age >= 70:
+        return {"result": {"income_type": "pension", "tax_year": tax_year, "taxable_income": amount,
+                           "annual_tax": 0, "monthly_tax": 0, "effective_rate_pct": 0},
+                "working": [f"Pensioner aged {age:g}: a person who has attained 70 years is not charged to tax on "
+                            "pension income (s.12(2A)(i)) -> tax Rs 0"],
+                "law": law, "tax_nature": nature, "notes": notes}
     tax = round(max(0, amount - PENSION_FREE) * 0.05)
     working = [f"Pension {_rs(amount)}: 0% up to {_rs(PENSION_FREE)}"]
+    result = {"income_type": "pension", "tax_year": tax_year, "taxable_income": amount,
+              "annual_tax": tax, "monthly_tax": round(tax / 12),
+              "effective_rate_pct": round(tax * 100 / amount, 2) if amount else 0}
     if tax:
         working.append(f"5% × ({_rs(amount)} − {_rs(PENSION_FREE)}) = {_rs(tax)}")
+        sur = round(tax * PENSION_CARD_SURCHARGE)
+        result.update({"surcharge_per_fbr_card": sur, "total_per_fbr_card": tax + sur})
+        working.append(f"FBR WHT rate card 2026-27: plus 10% surcharge = {_rs(sur)}; total {_rs(tax + sur)}. "
+                       "Law text: the s.4AB proviso charges no surcharge on salary income, and pension is salary "
+                       f"(s.12(2)(f)), so the law text gives {_rs(tax)}.")
+        if age is None:
+            notes.append("Assumes the pensioner is below 70. At 70 or more the pension is not taxed (s.12(2A)(i)).")
     else:
         working.append("Pension does not exceed Rs 10 million → tax Rs 0")
-    return {
-        "result": {"income_type": "pension", "tax_year": tax_year, "taxable_income": amount,
-                   "annual_tax": tax, "monthly_tax": round(tax / 12), "effective_rate_pct": round(tax * 100 / amount, 2) if amount else 0},
-        "working": working,
-        "law": ["Proviso to clause (2) of Division I of Part I of the First Schedule (pension table)",
-                "Second Schedule Part I clause (8) omitted by the Finance Act 2025",
-                "Second Schedule Part I clause (12) (commutation of pension exempt)"],
-        "tax_nature": {"type": "separate table",
-                       "why": "Pension from a former employer is taxed under its own table, not the salary slabs. "
-                              "A commuted (lump-sum) pension from Government or an approved scheme stays exempt."},
-        "notes": ["This table applies to the pension amount itself. For other income in the same year "
-                  "(salary, rent, business), calculate it separately with its own income_type."],
-    }
+    return {"result": result, "working": working, "law": law, "tax_nature": nature, "notes": notes}
 
 
 def income_tax(income_type, annual_taxable_income, tax_year=CURRENT_TAX_YEAR,
-               vps_contribution=0, slabs=None, rent_is_gross=True, property_expenses=0, other_income=0):
+               vps_contribution=0, slabs=None, rent_is_gross=True, property_expenses=0, other_income=0,
+               pensioner_age=None, works_for_former_employer=False):
     if income_type not in ("salary", "business", "aop", "rental", "pension", "other_sources"):
         raise EngineError("income_type must be salary, business, aop, rental, pension or other_sources.")
     income = _num(annual_taxable_income, "Annual taxable income")
     if income_type == "pension":
-        return pension_tax(income, tax_year)
+        return pension_tax(income, tax_year, pensioner_age, works_for_former_employer)
     vps = _num(vps_contribution or 0, "VPS contribution")
     working = []
     if income_type == "rental" and str(rent_is_gross).strip().lower() not in ("false", "0", "no"):
@@ -806,7 +837,9 @@ SCHEMAS = [
          "vps_contribution": {"type": "number", "description": "Yearly VPS pension contribution, if any (individuals)."},
          "other_income": {"type": "number", "description": "salary only: other yearly income taxed together with the salary (business profit, rent after its 1/5 repairs allowance, other sources). The tool applies the 75% rule: salaried rates only if salary is more than 75% of the total. Do NOT include final-tax income (s.154A exports, s.150 dividends, s.151 bank profit)."},
          "rent_is_gross": {"type": "boolean", "description": "rental only: true (default) = the amount is the yearly gross rent; the 1/5 repairs allowance of s.15A is deducted. false = the amount is already the net property income."},
-         "property_expenses": {"type": "number", "description": "rental only: other yearly s.15A expenses (insurance, local taxes, ground rent, mortgage profit, collection costs up to 4%)."}},
+         "property_expenses": {"type": "number", "description": "rental only: other yearly s.15A expenses (insurance, local taxes, ground rent, mortgage profit, collection costs up to 4%)."},
+         "pensioner_age": {"type": "number", "description": "pension only: the pensioner's age, if known. 70 or more = not taxed (s.12(2A)(i))."},
+         "works_for_former_employer": {"type": "boolean", "description": "pension only: true if the pensioner still works for the former employer or its associate (slab rates apply, s.12(2A)(ii))."}},
          "required": ["income_type", "annual_taxable_income"]}},
     {"name": "calculate_super_tax",
      "description": "Super tax under s.4C on high earning persons.",

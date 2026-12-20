@@ -351,6 +351,26 @@ def claim_support(answer, calls, user_text="", facts=None):
     return claims, list(dict.fromkeys(missing))
 
 
+# Batch 54: "For example, if income were Rs 600 million, 8% of it is Rs 48 million" — a worked example inside one
+# sentence that carries its own percentage arithmetic is not a figure the calculator had to give (Q31, Q32)
+_EXAMPLE = re.compile(r"\b(?:for example|for instance|e\.g\.|example|maslan|misaal|misal|masalan|illustration)\b", re.I)
+
+
+def example_amounts(answer):
+    out = set()
+    for sent in re.split(r"(?<=[.!?])\s+|\n+", answer or ""):
+        if not _EXAMPLE.search(sent):
+            continue
+        amts = _amounts(sent)
+        pcts = [float(x) for x in _PCT.findall(sent)]
+        for p in pcts:
+            for a in amts:
+                for c in amts:
+                    if c != a and a and abs(c - a * p / 100) <= max(1, 0.005 * c):
+                        out |= {a, c}
+    return out
+
+
 def _near(v, pool):
     return any(abs(v - p) <= max(1, v * 0.0005) for p in pool) if v not in pool else True
 
@@ -435,6 +455,7 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     pool = allowed_amounts(calls, user_text, facts, earlier)
     derived, arith_errors = derive(answer, pool)
     pool |= derived
+    pool |= example_amounts(answer)                      # Batch 54: self-checked worked examples
     # Batch 45: "Rs 570,000, about Rs 47,500 a month" — a calculator figure divided by 12 is not a new amount
     pool |= {round(v / 12) for v in list(pool) if v >= 12_000}
     stray = sorted({v for v in stated if not _near(v, pool)})

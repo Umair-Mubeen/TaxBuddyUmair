@@ -309,15 +309,29 @@ for _uid, _c in CARD_OVER.items():
     EXPECT[_uid].update(filer=_c["filer"], non_filer=_c["non_filer"], sub=_c["sub"])
     EXPECT[_uid]["card"] = _c["law"]
 
+# Batch 54: a surcharge the FBR card adds on a row's tax where the law text has none: (percent, law note)
+CARD_SURCHARGE = {
+    "149P_s2_2627": (10, "the s.4AB proviso charges no surcharge on salary income; pension is salary (s.12(2)(f))"),
+}
+
 # Batch 50: rows the FBR card has and the seed lacked (same tuple shape as B49_ROWS)
 B50_ROWS = [
     # s.149(1A) pension from a former employer — First Schedule Part I Division I proviso; rule 10(a): no non-ATL increase
-    ("149P_s1_2627", "149(1A)", "salary", "Pension from former employer — up to Rs 10 million", "0%",
-     "slab", 0, 0, 0, "WHT", "Adjustable", ("pension received by an individual from a former employer",), 0, 10000000, 0),
+    # Batch 54: final tax (s.12(2A)(i)); age 70 or more not taxed; still working for the former employer ->
+    #    slab rates (s.12(2A)(ii)); deducted only from a pensioner below 70 (s.149(1A)).
+    ("149P_s1_2627", "149(1A)", "salary", "Pension from former employer — up to Rs 10 million",
+     "0%. Age 70 or more: pension not taxed (s.12(2A)(i)). Still working for the former employer or its "
+     "associate: salary slab rates instead (s.12(2A)(ii))",
+     "slab", 0, 0, 0, "WHT", "Final Tax", ("pension received by an individual from a former employer",
+                                            "shall be charged to tax as a final tax at the rates specified in the proviso"),
+     0, 10000000, 0),
     ("149P_s2_2627", "149(1A)", "salary", "Pension from former employer — above Rs 10 million",
-     "5% of the amount above Rs 10 million, plus 10% surcharge on that tax (s.4AB) as the FBR card shows",
-     "slab", 5, 5, 5, "WHT", "Adjustable", ("pension received by an individual from a former employer",
-                                             "5% of the amount exceeding"), 10000001, None, 0),
+     "5% of the amount above Rs 10 million; final tax (s.12(2A)(i)); deducted only if the pensioner is below 70 "
+     "(s.149(1A)). FBR rate card 2026-27 adds a 10% surcharge on that tax; the law text (s.4AB proviso) charges "
+     "no surcharge on salary income, and pension is salary (s.12(2)(f))",
+     "slab", 5, 5, 5, "WHT", "Final Tax", ("pension received by an individual from a former employer",
+                                           "5% of the amount exceeding",
+                                           "who is below the age of seventy years"), 10000001, None, 0),
 ]
 for row in B50_ROWS:
     EXPECT[row[0]] = E(row[6], row[8], row[10], row[11])

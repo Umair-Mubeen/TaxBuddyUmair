@@ -114,6 +114,9 @@ def extract_subs(text):
                              r"\s?\(" + _SUB_LABEL + r"\)", line, re.I):
             if not _SUB_OK.fullmatch(m.group(3)):
                 continue                  # Batch 36: "s.182A (ATL)" — an acronym, not a sub-unit
+            if (m.group(0)[m.end(2) - m.start(0)] in " \t" and re.fullmatch(r"[a-z]{3,4}", m.group(3))
+                    and not re.fullmatch(r"[ivxl]+", m.group(3))):
+                continue                  # Batch 54: "s.155 (rent)" — a label in brackets, not a sub-unit (Q42)
             if m.group(1).strip().lower().startswith("r") and re.search(r"schedule[\s,]*(?:part\s+\w+[\s,]*)?$",
                                                                          line[max(0, m.start() - 30): m.start()], re.I):
                 continue                  # Batch 38: "Tenth Schedule rule 10(a)" is not s.10 / Rule 10
