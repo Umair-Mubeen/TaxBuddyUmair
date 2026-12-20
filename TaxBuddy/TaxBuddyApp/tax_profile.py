@@ -235,6 +235,14 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
         withholding["exports (s.154A)"] = {"expected": exp_expected, "confirmed": wht_exports, "assumed": None}
         if wht_exports is not None:
             fact("Tax deducted from exports (confirmed)", E._rs(wht_exports))
+            # Batch 46: the bank deducts the s.154A tax, so its deduction shows which rate it applied
+            other = OTHER_RATE if rate == PSEB_RATE else PSEB_RATE
+            if exports and abs(wht_exports - exp_expected) > 1 and abs(wht_exports - E.rupees(exports * other)) <= 1:
+                assumptions.append(
+                    f"The bank deducted {E._rs(wht_exports)} = {other * 100:g}% of {E._rs(exports)}, the rate for "
+                    + ("an exporter NOT registered with PSEB" if other == OTHER_RATE else "a PSEB-certified exporter")
+                    + f"; the facts used say {rate * 100:g}%. Confirm PSEB status: the bank's rate decides the final tax.")
+                working.append(f"Bank deduction {E._rs(wht_exports)} matches {other * 100:g}%, not {rate * 100:g}%")
 
         evidence = law_evidence()
         missing_law = [e["rule"] for e in evidence if not e["found"]]
