@@ -94,7 +94,7 @@ def calculate_wht(uid, amount, status="filer", tax_year=DEFAULT_YEAR):
         tax = amount * rate / 100
         how = f"{rate}% of Rs {amount:,.0f}"
     return {"source": f"TaxBuddy WHT rate card database, tax year {tax_year}",
-            "section": r.section, "transaction": r.name, "status": status,
+            "section": r.section, "transaction": r.name, "detail": r.sub, "status": status,
             "amount": round(amount), "working": how, "tax": round(tax),
             "nature": r.nature, "tax_type": r.tax_type,
             "calculator_link": CALCULATOR_LINKS["wht"]}

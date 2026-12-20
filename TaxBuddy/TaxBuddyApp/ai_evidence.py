@@ -545,6 +545,21 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
                 c["result"], c["reason"] = "supported", f"found in {_prov_label(s)}"
             return
         sec = [s for s in secondary if (fig in s.figs if fig[0] != "amount" else fig[1] in s.amts)]
+        # Batch 51: WHT rates follow the FBR rate card 2026-27 (owner's decision, Batch 50). A card rate that the
+        # rate-card row itself marks as differing from the law text is not a conflict: it is supported by the
+        # official card when the answer also says what the law text reads, otherwise it stays secondary.
+        card = _card_row(sec, fig)
+        if card:
+            s, law = card
+            c["evidence"].append(_ev(s, "supports", _excerpt(s, fig)[0], "FBR WHT rate card 2026-27"))
+            law_pcts = {float(x) for x in re.findall(r"(\d+(?:\.\d+)?)%", law)}
+            told = any(("pct", p) in _v()._corpus_figures(answer) for p in law_pcts)
+            if told:
+                c["result"], c["reason"] = "supported", f"FBR WHT rate card 2026-27 (site policy); law text: {law}"
+            else:
+                c["result"], c["reason"] = "supported_secondary", (
+                    f"FBR WHT rate card 2026-27; the answer does not say the law text reads differently ({law})")
+            return
         # a conflict needs ONE named provision, read, whose own text gives a different rate in a passage
         # about the same thing; a sentence naming several provisions is not enough to call a conflict
         conflict = []
@@ -958,6 +973,21 @@ def _source_dict(s):
             "excerpts": s.excerpts}
 
 
+def _card_row(sec, fig):
+    """(source, law note) when a WHT rate-card source carries this figure on a row that follows the FBR card
+    where the law text differs (wht_law_audit.CARD_OVER); else None."""
+    if fig[0] != "pct":
+        return None
+    from .wht_law_audit import CARD_OVER
+    for s in sec:
+        if s.tool not in ("find_wht_rates", "calculate_wht"):
+            continue
+        for row in CARD_OVER.values():
+            if row["sub"] in s.text and fig[1] in (float(row["filer"]), float(row["non_filer"])):
+                return s, row["law"]
+    return None
+
+
 # ── verification dimensions ──────────────────────────────────────────────────
 LEGAL_FAIL = ("contradicted", "conflict", "fabricated")
 LEGAL_GAP = ("unsupported", "not_applicable_year", "exceptions_not_addressed", "supported_secondary")
@@ -972,7 +1002,9 @@ def _dimensions(claims, calls, ok_calls, bad, want):
     elif gaps:
         legal = {"status": "partial", "reason": "; ".join(f"{c['atom']}: {c['reason']}" for c in gaps[:3])}
     elif legal_claims:
-        legal = {"status": "verified", "reason": f"{len(legal_claims)} claim(s) supported by applicable law text"}
+        card = sum(1 for c in legal_claims if str(c.get("reason", "")).startswith("FBR WHT rate card"))
+        legal = {"status": "verified", "reason": f"{len(legal_claims)} claim(s) supported by applicable law text"
+                 + (f" ({card} by the FBR WHT rate card 2026-27, law text noted)" if card else "")}
     else:
         legal = {"status": "not_established",
                  "reason": "no material legal claim could be checked (absence of claims is not proof)"}
