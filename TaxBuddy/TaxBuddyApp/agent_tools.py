@@ -411,6 +411,8 @@ RELATED = {
     ("sta", "8B"): ["s.7 (input tax)", "s.8 (inadmissible input)", "s.73 (banking channel)"],
     ("sta", "7"): ["s.8", "s.8B", "s.73"],
     # Batch 44 (regression 13 Dec: R26, L05, R34)
+    ("ito", "154"): ["First Schedule Part III Division IV (rate 1.25%)", "s.154(4) (minimum tax)",
+                     "Tenth Schedule rule 10(c) (no non-ATL increase for s.154)"],                    # Batch 47
     ("ito", "161"): ["s.162 (the Commissioner may also recover from the person from whom tax was not deducted / "
                      "collected; that does not absolve the withholding agent)"],
     ("ito", "149"): ["First Schedule Part I Division I clause (2) (salary rates, 75% test)", "s.12 (salary)",

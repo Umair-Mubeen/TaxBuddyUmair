@@ -102,7 +102,7 @@ def _wht():
 # ── 2. regimes of single provisions (each with its own carry-forward / refund rule) ──────────────
 _REGIME_EXPECT = {"169": [r"\bfinal\b"], "113": [r"\bminimum\b", r"\btwo\b|\b2\b"], "153": [r"\bminimum\b"],
                   "151": [r"7B|separate"], "7B": [r"separate|not (?:be )?added|Division IIIA"],
-                  "148": [r"\bminimum\b"], "154A": [r"\bfinal\b", r"opt|condition"], "154B": [r"\bminimum\b"],
+                  "148": [r"\bminimum\b"], "154": [r"\bminimum\b", r"1\.25"], "154A": [r"\bfinal\b", r"opt|condition"], "154B": [r"\bminimum\b"],
                   "235": [r"\bminimum\b", r"360,?000|30,?000"], "236C": [r"\badjustable\b"],
                   "236K": [r"\badjustable\b"], "149": [r"\badjustable\b|credit"], "37": [r"separate|Division VIII"]}
 _REGIME_FORBID = {"153": [r"carr(?:y|ied) forward[^.]{0,60}\b(?:two|2)\b"],

@@ -50,6 +50,16 @@ REGIMES = {
                      "material, paper and paper board and plastics, which are minimum for everyone (s.148(7A)).",
                 carry_forward="None.", refund="Adjustable part refundable under s.168 / s.170; no refund of the minimum part.",
                 quote=("ito", "148", "shall be minimum tax on the income of the importer arising from the imports")),
+    # Batch 47: export of goods — deducted by the bank (authorised dealer) when the proceeds are realised
+    "154": dict(regime="minimum", provision="s.154 (export of goods)",
+                rule="1.25% of the export proceeds (Division IV of Part III), deducted by the authorised dealer (bank) "
+                     "on realisation of the foreign exchange (s.154(1)); also on back-to-back sales to an exporter "
+                     "(s.154(3)), EPZ exports (3A), payments to indirect exporters (3B) and at customs clearance (3C). "
+                     "The tax deductible is minimum tax on the income from these transactions (s.154(4)). No non-ATL "
+                     "increase (Tenth Schedule rule 10(c)).",
+                carry_forward="None — s.154 has no carry-forward rule (do not borrow s.113's).",
+                refund="No refund of the minimum tax.",
+                quote=("ito", "154", "tax on the income arising from the")),
     "154A": dict(regime="final (conditional)", provision="s.154A (export of services)",
                  rule="Final only if the s.154A(2) conditions are met and the person does not opt out (s.154A(3)); "
                       "otherwise normal business income and the deduction is adjustable.",
