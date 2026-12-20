@@ -130,6 +130,7 @@ def _bool(v):
 def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
                         salary_income=0, business_profit=None, business_receipts=None, business_expenses=None,
                         export_proceeds=0, export_expenses=None, pseb_registered=None, on_atl=None,
+                        exports_are_goods=False,
                         return_filed=None, wht_statements_filed=None, sales_tax_returns_filed=None,
                         opt_out_154A=False, foreign_tax_credit_claimed=None,
                         tax_deducted_salary=None, tax_deducted_exports=None, other_adjustable_tax=0,
@@ -147,6 +148,11 @@ def compute_tax_profile(tax_year=E.CURRENT_TAX_YEAR, taxpayer="individual",
     if taxpayer == "aop" and salary:
         raise E.EngineError("An AOP has no salary income.")
     exports = _num(export_proceeds, "Export proceeds") or 0
+    if _bool(exports_are_goods) and exports:
+        # Batch 48: live 20 Dec — a garments export went through the s.154A services rate (0.25% card shown).
+        # Goods exports are s.154 (1.25%, minimum tax): kept out of the s.154A figures and listed as NOT INCLUDED.
+        unrecognised = {**unrecognised, "goods_exports_s154 (1.25% minimum tax, tax_regime 154)": exports}
+        exports = 0
     atl = _bool(on_atl)
     pseb = _bool(pseb_registered)
 
@@ -624,7 +630,10 @@ SCHEMA = {
         "business_profit": {"type": "number", "description": "taxable business profit, if known"},
         "business_receipts": {"type": "number", "description": "gross receipts, if profit is not known"},
         "business_expenses": {"type": "number"},
-        "export_proceeds": {"type": "number", "description": "s.154A foreign exchange proceeds"},
+        "export_proceeds": {"type": "number", "description": "s.154A proceeds from exporting computer software / IT / "
+                            "IT-enabled SERVICES only. Never put exports of GOODS (garments, rice, any product) here: "
+                            "they are s.154, 1.25% minimum tax (tax_regime 154) — Batch 48"},
+        "exports_are_goods": {"type": "boolean", "description": "true if the export proceeds are from goods (s.154)"},
         "export_expenses": {"type": "number"},
         "pseb_registered": {"type": "boolean"},
         "on_atl": {"type": "boolean"},
