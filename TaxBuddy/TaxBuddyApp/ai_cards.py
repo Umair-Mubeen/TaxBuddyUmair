@@ -495,6 +495,8 @@ def consistent(cards, answer):
     and the text never disagree; keep a law card only when the answer cites that section.
     (A tool run for a hypothetical the answer dropped gives no card.)"""
     numbers = set(re.findall(r"\d+", _norm_num(answer).translate(_DIGITS_UR)))
+    from .ai_verify import _amounts                     # Batch 55: "about Rs 40 million" states 40000000 (Q33)
+    numbers |= {str(v) for v in _amounts(answer)}
     out = []
     for c in cards:
         if c.get("type") == "calc":

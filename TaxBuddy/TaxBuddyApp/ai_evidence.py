@@ -888,7 +888,10 @@ def _is_ratio(sentence, pct, answer):
 _HEDGE = re.compile(r"\b(?:if|unless|where|except|otherwise|provided|proviso\w*|opt\w*|fails?|instead|"
                     r"only when|subject to|conditions?|"
                     # Batch 39: Roman Urdu ("Excess sirf wahan adjustable hai jahan law kahe", "agar", "bashart")
-                    r"agar|jahan|sirf|siwaye|bashart|warna|shart\w*)\b", re.I)
+                    r"agar|jahan|sirf|siwaye|bashart|warna|shart\w*|"
+                    # Batch 55: a regime word inside an exclusion ("final-discharge income is not part of turnover")
+                    # describes the excluded income, not the provision (Q30)
+                    r"shamil nahi|excluded|exclud\w+|not included|other than|ke ilawa|ke bagh?air)\b", re.I)
 _REGIME_WORD = {"final tax": "final", "final discharge": "final", "minimum tax": "minimum",
                 "adjustable": "adjustable", "not adjustable": "final", "separate block": "separate block"}
 
