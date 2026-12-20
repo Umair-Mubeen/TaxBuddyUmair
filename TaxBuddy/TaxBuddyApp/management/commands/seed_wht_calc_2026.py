@@ -161,7 +161,6 @@ ROWS = [
     ('148_sro1125_2627', '148', 'imports', 'Import — manufacturers, S.R.O. 1125(I)/2011 items', 'Proviso (a)', 'percentage', 1, 1, 2, 'Advance Tax', 'Minimum Tax', None, None, None),
     ('148_pharma_2627', '148', 'imports', 'Import — finished pharmaceutical products (not made in Pakistan)', 'Proviso (b), as certified by DRAP', 'percentage', 4, 4, 8, 'Advance Tax', 'Minimum Tax', None, None, None),
     ('148_ev_ckd_2627', '148', 'imports', 'Import — CKD kits of electric vehicles', 'Proviso (c)', 'percentage', 1, 1, 2, 'Advance Tax', 'Minimum Tax', None, None, None),
-    ('236G_fert_atl_2627', '236G', 'distribution', 'Sales to distributors — fertilizer (on both ATLs)', 'Only if on the income tax AND sales tax ATLs', 'percentage', 0.25, 0.25, 1.4, 'Advance Tax', 'Adjustable', None, None, None),
     ('235_dom_2627', '235', 'other', 'Electricity — domestic (monthly bill Rs 25,000 or more)', 'Domestic consumers on the ATL are outside s.235(1)', 'percentage', 0, 0, 7.5, 'Advance Tax', 'Adjustable', None, None, None),
 ]
 
@@ -169,6 +168,12 @@ ROWS = [
 # wht_law_audit.B49_ROWS); s.235 commercial / industrial now as the Division IV slab table.
 from TaxBuddyApp.wht_law_audit import B49_ROWS            # noqa: E402
 ROWS = ROWS + [r[:11] + r[12:15] for r in B49_ROWS]
+# Batch 50: FBR rate card 2026-27 rates where the card differs from the law text (wht_law_audit.CARD_OVER),
+# and the card's s.149(1A) pension rows.
+from TaxBuddyApp.wht_law_audit import B50_ROWS, B52_ROWS, CARD_OVER   # noqa: E402
+ROWS = ROWS + [r[:11] + r[12:15] for r in B50_ROWS + B52_ROWS]
+ROWS = [(r[0], r[1], r[2], r[3], CARD_OVER[r[0]]["sub"], r[5], CARD_OVER[r[0]]["filer"], CARD_OVER[r[0]]["filer"],
+         CARD_OVER[r[0]]["non_filer"]) + tuple(r[9:]) if r[0] in CARD_OVER else r for r in ROWS]
 
 
 class Command(BaseCommand):

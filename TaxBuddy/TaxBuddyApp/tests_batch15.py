@@ -20,10 +20,11 @@ def calc_rows():
 
 
 class OrdinanceRatesTests(SimpleTestCase):
-    def test_153_2_is_1_25(self):
+    def test_153_2_follows_fbr_card(self):          # Batch 50: FBR card 1% / 2%; the note gives the law's 1.25%
         r = card_rows()[("Section 153", "Export house — services of stitching/dyeing/printing/embroidery/washing/sizing/weaving")]
-        self.assertEqual((r[3], r[4]), ("1.25%", "2.5%"))
-        self.assertEqual((calc_rows()["153_export_svc_2627"][6], calc_rows()["153_export_svc_2627"][8]), (1.25, 2.5))
+        self.assertEqual((r[3], r[4]), ("1%", "2%"))
+        self.assertIn("1.25%", r[6])
+        self.assertEqual((calc_rows()["153_export_svc_2627"][6], calc_rows()["153_export_svc_2627"][8]), (1, 2))
 
     def test_154_and_154A_have_no_non_atl_increase(self):
         c = calc_rows()
@@ -35,8 +36,8 @@ class OrdinanceRatesTests(SimpleTestCase):
     def test_236g_fertilizer_and_236h(self):
         cr = card_rows()
         r = cr[("Section 236G", "Sales to distributors — fertilizer")]
-        self.assertEqual((r[3], r[4]), ("0.7%", "1.4%"))
-        self.assertIn("0.25%", r[6])
+        self.assertEqual((r[3], r[4]), ("0.25%", "0.7%"))       # Batch 50: FBR card
+        self.assertIn("both ATLs", r[6])
         self.assertNotIn(("Section 236H", "Sales to wholesalers"), cr)
 
     def test_148_rows_on_rate_card(self):

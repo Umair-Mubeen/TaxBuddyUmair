@@ -22,7 +22,8 @@ class LawEvidenceTests(SimpleTestCase):
         self.assertEqual({k: v for k, v in missing.items() if v}, {})
 
     def test_known_corrections(self):
-        self.assertEqual(W.EXPECT["153_export_svc_2627"]["filer"], 1.25)          # Division IV(3), s.153(2)
+        self.assertEqual(W.EXPECT["153_export_svc_2627"]["filer"], 1)             # Batch 50: FBR card; law text 1.25%
+        self.assertIn("1.25%", W.CARD_OVER["153_export_svc_2627"]["law"])
         self.assertEqual(W.expected_non_filer("154A_it_2627"), 0.25)               # Tenth Schedule rule 10(ca)
         self.assertEqual(W.expected_non_filer("154_goods_2627"), 1.25)             # Tenth Schedule rule 10(c)
         self.assertEqual(W.expected_non_filer("153_fmcg_2627"), 11)                # (24C) needs both ATLs

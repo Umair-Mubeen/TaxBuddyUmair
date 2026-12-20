@@ -25,7 +25,7 @@ class Command(BaseCommand):
         gaps = [r for r in res if r["evidence_missing"]]
         review = [r["uid"] for r in res if r["review"]]
         have = {r.uid for r in rows}
-        missing_rows = [n for n in list(W.NEW_ROWS) + list(W.B49_ROWS) if n[0] not in have]
+        missing_rows = [n for n in list(W.NEW_ROWS) + list(W.B49_ROWS) + list(W.B50_ROWS) + list(W.B52_ROWS) if n[0] not in have]
         retired = sorted(r.uid for r in rows if r.uid in W.RETIRED and r.is_active)
         unchecked = sorted(have - set(W.EXPECT) - set(W.RETIRED))
 
@@ -41,6 +41,8 @@ class Command(BaseCommand):
             self.stdout.write(f"Non-ATL rate not settled by the text (filer rate checked only): {', '.join(review)}")
         for uid in retired:
             self.stdout.write(self.style.ERROR(f"  ✗ {uid}: still shown, but {W.RETIRED[uid]}"))
+        for uid, c in W.CARD_OVER.items():
+            self.stdout.write(f"  card {uid}: FBR card {c['filer']:g} / {c['non_filer']:g} used; law text: {c['law']}")
         if unchecked:
             self.stdout.write(f"Not covered by the audit: {', '.join(unchecked)}")
 

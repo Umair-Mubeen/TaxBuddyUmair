@@ -13,6 +13,8 @@ Non-ATL rate (Tenth Schedule, rule 1): the rate is "increased by hundred percent
   * s.231AB: charged only on non-ATL persons (0.8%);
   * s.153 reduced rates of the Second Schedule need BOTH ATLs, so a non-ATL person pays the normal rate x2.
 Rows the law does not settle clearly are marked "review" and only their filer rate is checked.
+Batch 50: where the FBR WHT rate card 2026-27 differs from the law text, the row follows the card (owner's
+decision, 20 Dec 2026) and says what the law text reads (CARD_OVER).
 
 Law: ITO 2001 as amended by the Finance Act 2026 (law_texts/ito_2001.txt).
 """
@@ -148,9 +150,6 @@ NEW_ROWS = [
      ("Drug Regulatory Authority of Pakistan shall be 4%",)),
     ("148_ev_ckd_2627", "148", "imports", "Import — CKD kits of electric vehicles", "Proviso (c)",
      "percentage", 1, 1, 2, "Advance Tax", "Minimum Tax", ("battery or below shall be one percent",)),
-    ("236G_fert_atl_2627", "236G", "distribution", "Sales to distributors — fertilizer (on both ATLs)",
-     "Only if on the income tax AND sales tax ATLs", "percentage", 0.25, 0.25, 1.4, "Advance Tax", "Adjustable",
-     ("fertilizer shall be 0.25%, if they are already appearing on both the Active Taxpayers",)),
     ("235_dom_2627", "235", "other", "Electricity — domestic (monthly bill Rs 25,000 or more)",
      "Domestic consumers on the ATL are outside s.235(1)", "percentage", 0, 0, 7.5, "Advance Tax", "Adjustable",
      ("7.5% if the amount of monthly bill is Rs. 25,000 or more", "shall not apply to a domestic consumer of electricity if his name appears")),
@@ -257,8 +256,75 @@ for row in B49_ROWS:
 for _uid in ("151_sukuk_co_2627", "151_sukuk_hi_2627", "151_sukuk_lo_2627"):
     EXPECT[_uid]["tax_type"] = None      # s.7B covers s.151(1)(a)-(d) only, not (1A) sukuk: regime not settled, rate only
 
+# ── Batch 52 (20 Dec 2026): the FBR card's remaining s.152 rows. s.152(1) / (1C): tax under s.6 on the
+#    gross amount, First Schedule Part I Division IV; s.152(1DB): non-resident sukuk holders, Division IB of
+#    Part III, final tax (s.152(1E)). Rule 10(b): no non-ATL increase for s.152 other than (2A)(a)-(c).
+B52_ROWS = [
+    ("152_1_2627", "152(1)", "services", "Non-resident — royalty / fees for technical services",
+     "Tax under s.6 on the gross amount; no non-ATL increase (rule 10(b))", "percentage", 15, 15, 15, "WHT",
+     "Separate Block", ("15% of the gross amount of royalty or fee for technical services",
+                        "chargeable to tax under section 6 shall deduct tax"), None, None, None),
+    ("152_1C_2627", "152(1C)", "services", "Non-resident — fee for offshore digital services (bank remittance)",
+     "Deducted by the bank remitting abroad; not where Digital Presence Proceeds tax was collected", "percentage",
+     15, 15, 15, "WHT", "Separate Block", ("or fee of offshore digital services and 10% in any other case",
+                                            "fee for offshore digital services, chargeable to tax under section 6"),
+     None, None, None),
+    ("152_1DB_co_2627", "152(1DB)", "banking", "Non-resident sukuk holder — company", "Final tax (s.152(1E))",
+     "percentage", 25, 25, 25, "WHT", "Final Tax", ("25% in case the sukuk-holder is a company",
+                                                    "return on investment in sukuks to a non-resident sukuk holder"),
+     None, None, None),
+    ("152_1DB_hi_2627", "152(1DB)", "banking", "Non-resident sukuk holder — individual / AOP, return above Rs 1 million",
+     "Final tax (s.152(1E))", "percentage", 12.5, 12.5, 12.5, "WHT", "Final Tax",
+     ("12.5% in case the sukuk-holder is an individual",), None, None, None),
+    ("152_1DB_lo_2627", "152(1DB)", "banking", "Non-resident sukuk holder — individual / AOP, return up to Rs 1 million",
+     "Final tax (s.152(1E))", "percentage", 10, 10, 10, "WHT", "Final Tax",
+     ("10% in case the sukuk-holder is an individual and an",), None, None, None),
+]
+for row in B52_ROWS:
+    EXPECT[row[0]] = E(row[6], row[8], row[10], row[11])
+for _uid in ("152_1_2627", "152_1C_2627"):
+    EXPECT[_uid]["tax_type"] = None      # s.6 charges the gross amount; the text names no final / minimum regime
+
+# ── Batch 50 (20 Dec 2026): owner's decision — WHT rates follow the FBR WHT rate card 2026-27
+#    (sources/fbr_wht_rate_card_2026_27.pdf). Where the card differs from the law text, the row carries the
+#    card rate and its "sub" says what the law text reads, so the user is told both. The law words stay as
+#    evidence of what the text says; audit() checks the card figure.
+CARD_OVER = {
+    "153_export_svc_2627": dict(
+        filer=1, non_filer=2,
+        sub="s.153(2), Division IV(3) of Part III. FBR rate card 2026-27: 1% / 2%; the law text reads 1.25%",
+        law="First Schedule Part III Division IV para (3): 1.25%"),
+    "236G_fert_2627": dict(
+        filer=0.25, non_filer=0.7,
+        sub="FBR rate card 2026-27: ATL 0.25%, non-ATL 0.70%. The law text reads 0.7%, and 0.25% only if on "
+            "BOTH Active Taxpayers' Lists (income tax and sales tax)",
+        law="First Schedule Part IV Division XIV: 0.7%; proviso 0.25% if on both ATLs"),
+    "152_1C_2627": dict(          # Batch 52
+        filer=10, non_filer=10,
+        sub="Deducted by the bank remitting abroad; not where Digital Presence Proceeds tax was collected. "
+            "FBR rate card 2026-27: 10%; the law text (Part I Division IV) reads 15% for offshore digital services",
+        law="First Schedule Part I Division IV: 15% (royalty, technical services or offshore digital services)"),
+}
+for _uid, _c in CARD_OVER.items():
+    EXPECT[_uid].update(filer=_c["filer"], non_filer=_c["non_filer"], sub=_c["sub"])
+    EXPECT[_uid]["card"] = _c["law"]
+
+# Batch 50: rows the FBR card has and the seed lacked (same tuple shape as B49_ROWS)
+B50_ROWS = [
+    # s.149(1A) pension from a former employer — First Schedule Part I Division I proviso; rule 10(a): no non-ATL increase
+    ("149P_s1_2627", "149(1A)", "salary", "Pension from former employer — up to Rs 10 million", "0%",
+     "slab", 0, 0, 0, "WHT", "Adjustable", ("pension received by an individual from a former employer",), 0, 10000000, 0),
+    ("149P_s2_2627", "149(1A)", "salary", "Pension from former employer — above Rs 10 million",
+     "5% of the amount above Rs 10 million, plus 10% surcharge on that tax (s.4AB) as the FBR card shows",
+     "slab", 5, 5, 5, "WHT", "Adjustable", ("pension received by an individual from a former employer",
+                                             "5% of the amount exceeding"), 10000001, None, 0),
+]
+for row in B50_ROWS:
+    EXPECT[row[0]] = E(row[6], row[8], row[10], row[11])
+
 # Rows that must not be shown any more (set inactive by seed_wht_calc_2026 and audit_wht_rates --apply)
 RETIRED = {
+    "236G_fert_atl_2627": "Batch 50: FBR rate card shows one fertilizer row (ATL 0.25% / non-ATL 0.70%), see 236G_fert_2627",
     "235_comm_2627": "Batch 49: replaced by the Part IV Division IV slab rows 235c_s1-s3 (Rs 1,950 base and 10% band)",
     "235_ind_2627": "Batch 49: replaced by the Part IV Division IV slab rows 235i_s1-s3",
     "148_comm_2627": "old s.148 table (footnote only); now Twelfth Schedule Part II/III commercial importer",

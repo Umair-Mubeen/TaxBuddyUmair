@@ -88,6 +88,7 @@ ROWS = [
     ('banking', 'Section 151(1A)', 'Sukuk return — individual/AOP (return under Rs 1M)', '10%', '20%', 'SPV / company', 'Final tax'),
     ('banking', 'Section 151A', 'Capital gain on debt securities', '20%', '40%', 'Custodian', 'On the gain'),
     ('banking', 'Section 151B', 'Life insurance / takaful payout (within 1 year)', '15%', '30%', 'Insurance company', '1–4 yrs: 10% / 20%'),
+    ('banking', 'Section 151B', 'Life insurance / takaful payout (after 1 and before 4 years)', '10%', '20%', 'Insurance company', 'Final tax; non-resident: no non-ATL increase'),
     ('banking', 'Section 231AB', 'Cash withdrawal from bank', '0%', '0.8%', 'Bank', 'Exceeding Rs 50,000 per day'),
     ('banking', 'Section 236Y', 'Foreign card payments (debit/credit/prepaid)', '0.5%', '1%', 'Bank', 'International card transactions'),
 
@@ -96,9 +97,15 @@ ROWS = [
     ('other', 'Section 150', 'Dividend — Independent Power Producers (pass-through)', '7.5%', '15%', 'Payer of dividend', 'Final tax'),
     ('other', 'Section 150', 'Dividend — company with no tax payable (exemption/losses/credit)', '25%', '50%', 'Payer of dividend', 'Final tax'),
     ('other', 'Section 150', 'Dividend — Real Estate Investment Trust (REIT)', '15%', '30%', 'Payer of dividend', 'Final tax'),
+    ('other', 'Section 150', 'Dividend — mutual fund, part from debt securities', '25%', '50%', 'Payer of dividend', 'Final tax; 29% where a company receives it'),
+    ('other', 'Section 150', 'Dividend — mutual fund, part from equities', '15%', '30%', 'Payer of dividend', 'Final tax'),
+    ('other', 'Section 150', 'Dividend — REIT scheme from a Special Purpose Vehicle', '0%', '0%', 'SPV', 'Final tax'),
+    ('other', 'Section 150', 'Dividend — others from a Special Purpose Vehicle', '35%', '70%', 'SPV', 'Final tax'),
 
     # ---------- SALARY ----------
     ('salary', 'Section 149', 'Salary — tax deducted by employer', 'Per salary slab (0%–35%)', 'Same slab (no non-filer surcharge)', 'Employer', 'Annual tax spread over 12 months'),
+    ('salary', 'Section 149(1A)', 'Pension from former employer — up to Rs 10 million', '0%', '0%', 'Pension payer', 'No non-ATL increase (rule 10(a))'),
+    ('salary', 'Section 149(1A)', 'Pension from former employer — above Rs 10 million', '5%', '5%', 'Pension payer', 'Of amount over Rs 10 million, plus 10% surcharge (s.4AB)'),
 
     # ---------- PROPERTY RENT (155) ----------
     # non-ATL: Tenth Schedule rule 1 (rate increased by 100%) — same as the WHT calculator
@@ -139,7 +146,7 @@ ROWS = [
     # ---- 153(2A) E-commerce ----
     ('business', 'Section 153(2A)', 'E-commerce — digitally ordered goods/services (digital/banking payment)', '1%', '2%', 'Payment intermediary', 'Adjustable'),
     ('business', 'Section 153(2A)', 'E-commerce — Cash on Delivery (collected by courier)', '2%', '4%', 'Courier business', 'Adjustable'),
-    ('business', 'Section 153', 'Export house — services of stitching/dyeing/printing/embroidery/washing/sizing/weaving', '1.25%', '2.5%', 'Exporter / export house', 'Minimum tax'),
+    ('business', 'Section 153', 'Export house — services of stitching/dyeing/printing/embroidery/washing/sizing/weaving', '1%', '2%', 'Exporter / export house', 'Minimum tax. FBR rate card 2026-27; the law text (Part III Division IV para (3)) reads 1.25%'),
 
     # ---------- IMPORTS / EXPORTS ----------
     ('advance', 'Section 148', 'Import — goods in Part I, Twelfth Schedule', '1%', '2%', 'Customs', 'Minimum (varies for industrial own-use)'),
@@ -154,6 +161,22 @@ ROWS = [
     ('advance', 'Section 154', 'Sale of goods to an exporter (inland back-to-back)', '1.25%', '1.25%', 'Banking company', 'Minimum tax'),
     ('advance', 'Section 154A', 'Export of IT / IT-enabled services (foreign remittance)', '0.25%', '0.25%', 'Authorized dealer (bank)', 'Final (reduced rate, conditions)'),
     ('advance', 'Section 152(2A)', 'Payments to PE of non-resident — sale of goods (company)', '5%', '10%', 'Payer', 'Minimum, subject to conditions'),
+    ('advance', 'Section 152(2A)', 'Payments to PE of non-resident — sale of goods (other than company)', '5.5%', '11%', 'Payer', 'Minimum tax'),
+    ('advance', 'Section 152(2A)', 'Payments to PE of non-resident — IT / IT-enabled services', '4%', '8%', 'Payer', 'Minimum tax'),
+    ('advance', 'Section 152(2A)', 'Payments to PE of non-resident — transport, manpower, security, advertising and other listed services', '8%', '16%', 'Payer', 'Minimum tax'),
+    ('advance', 'Section 152(2A)', 'Payments to PE of non-resident — other services', '15%', '30%', 'Payer', 'Minimum tax'),
+    ('advance', 'Section 152(2A)', 'Payments to PE of non-resident — contract (sportspersons)', '15%', '30%', 'Payer', 'Minimum tax'),
+    ('advance', 'Section 152(2A)', 'Payments to PE of non-resident — contract (other)', '8%', '16%', 'Payer', 'Minimum tax'),
+    ('advance', 'Section 152(1)', 'Non-resident — royalty / fees for technical services', '15%', '15%', 'Payer', 'Tax under s.6 on the gross amount; no non-ATL increase'),
+    ('advance', 'Section 152(1C)', 'Non-resident — fee for offshore digital services', '10%', '10%', 'Bank remitting abroad', 'FBR rate card 2026-27; the law text (Part I Division IV) reads 15%'),
+    ('advance', 'Section 152(1A)', 'Non-resident — construction / assembly / installation contract', '7%', '7%', 'Payer', 'Minimum tax; no non-ATL increase'),
+    ('banking', 'Section 152(1DB)', 'Non-resident sukuk holder — company', '25%', '25%', 'SPV / company', 'Final tax'),
+    ('banking', 'Section 152(1DB)', 'Non-resident sukuk holder — individual/AOP (return over Rs 1M)', '12.5%', '12.5%', 'SPV / company', 'Final tax'),
+    ('banking', 'Section 152(1DB)', 'Non-resident sukuk holder — individual/AOP (return up to Rs 1M)', '10%', '10%', 'SPV / company', 'Final tax'),
+    ('advance', 'Section 152(1AA)', 'Non-resident — insurance / re-insurance premium', '5%', '5%', 'Payer', 'Minimum tax; no non-ATL increase'),
+    ('advance', 'Section 152(1AAA)', 'Non-resident media — advertisement services relayed from abroad', '10%', '10%', 'Payer', 'Minimum tax; no non-ATL increase'),
+    ('advance', 'Section 152(1BA)', 'Non-resident — foreign-produced commercials for TV / media', '20%', '20%', 'Payer', 'Final tax; no non-ATL increase'),
+    ('advance', 'Section 152(1D)', 'Non-resident — capital gain on securities (incl. FCVA / NRVA)', '10%', '10%', 'Payer', 'Of the capital gain; final tax'),
 
     # ---------- VEHICLES: 234 token ----------
     ('advance', 'Section 234', 'Motor vehicle token — up to 1,000 CC', 'Rs 800', 'Rs 1,600', 'Excise & taxation', 'Annual, by engine capacity'),
@@ -175,6 +198,9 @@ ROWS = [
     ('advance', 'Section 231B', 'Vehicle registration — 2,501–3,000 CC', '9%', '27%', 'Registration authority', '% of vehicle value'),
     ('advance', 'Section 231B', 'Vehicle registration — above 3,000 CC', '12%', '36%', 'Registration authority', '% of vehicle value'),
     ('advance', 'Section 231B', 'Vehicle leasing to a non-ATL person', '4%', '4%', 'Leasing co / bank / NBFC', 'On lease amount'),
+    ('advance', 'Section 231B(2A)', 'Vehicle — advance tax under s.231B(2A), up to 1,000 CC', 'Rs 100,000', 'Rs 300,000', 'Registration authority', 'Fixed amount'),
+    ('advance', 'Section 231B(2A)', 'Vehicle — advance tax under s.231B(2A), 1,001–2,000 CC', 'Rs 200,000', 'Rs 600,000', 'Registration authority', 'Fixed amount'),
+    ('advance', 'Section 231B(2A)', 'Vehicle — advance tax under s.231B(2A), above 2,000 CC', 'Rs 400,000', 'Rs 1,200,000', 'Registration authority', 'Fixed amount'),
 
     # ---------- UTILITIES: 235 electricity, 236 phone ----------
     ('advance', 'Section 235', 'Electricity bill — up to Rs 500', 'Nil', 'Nil', 'Electricity supplier', 'Commercial / industrial'),
@@ -196,7 +222,7 @@ ROWS = [
     ('other', 'Section 233', 'Brokerage & commission — others', '12%', '24%', 'The principal', 'Minimum tax'),
     ('other', 'Section 236A', 'Sale by auction (goods/property)', '10%', '20%', 'Auction authority', 'On auction value'),
     ('other', 'Section 236A', 'Auction of immovable property', '5%', '10%', 'Auction authority', 'On auction value'),
-    ('other', 'Section 236G', 'Sales to distributors — fertilizer', '0.7%', '1.4%', 'Manufacturer / commercial importer', '0.25% if the buyer is on both ATLs (income tax and sales tax)'),
+    ('other', 'Section 236G', 'Sales to distributors — fertilizer', '0.25%', '0.7%', 'Manufacturer / commercial importer', 'FBR rate card 2026-27. The law text reads 0.7%, and 0.25% only if the buyer is on both ATLs (income tax and sales tax)'),
     ('other', 'Section 236G', 'Sales to distributors — other than fertilizer', '0.1%', '2%', 'Manufacturer / commercial importer', 'On sales amount'),
     ('other', 'Section 236H', 'Sales to retailers', '0.5%', '2.5%', 'Manufacturer / distributor', 'On sales amount'),
     ('other', 'Section 231C', 'Foreign domestic workers — visa issuance/renewal', 'Rs 200,000', 'Rs 400,000', 'Visa-issuing authority', 'Per visa (agency/sponsor)'),

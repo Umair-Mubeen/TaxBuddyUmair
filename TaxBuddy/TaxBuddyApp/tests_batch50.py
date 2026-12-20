@@ -71,4 +71,4 @@ class PromptTests(SimpleTestCase):
     def test_prompt_says_card_rates(self):
         p = ai_views.SYSTEM_PROMPT
         self.assertIn("FBR WHT rate card 2026-27", p)
-        self.assertIn("fbrcard-50", ai_views.PROMPT_VERSION)
+        self.assertTrue(ai_views.PROMPT_VERSION >= "2026-12-20")
