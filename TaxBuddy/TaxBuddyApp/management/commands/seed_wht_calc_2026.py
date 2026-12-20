@@ -151,8 +151,6 @@ ROWS = [
     ('236Z_2627', '236Z', 'other', 'Bonus shares issued (value)', '', 'percentage', 10, 10, 20, 'WHT', 'Final Tax', None, None, None),
 
     # ---- UTILITIES (235 electricity, 236 phone) — percentage ----
-    ('235_comm_2627', '235', 'other', 'Electricity — commercial (over Rs 20,000)', 'Rs 1,950 + 12% over Rs 20,000. Non-company: minimum tax on bills up to Rs 360,000 a year, adjustable above Rs 30,000 a month; company: adjustable (s.235(4))', 'percentage', 12, 12, 12, 'Advance Tax', 'Minimum Tax', None, None, None),
-    ('235_ind_2627', '235', 'other', 'Electricity — industrial (over Rs 20,000)', 'Rs 1,950 + 5% over Rs 20,000. Non-company: minimum tax on bills up to Rs 360,000 a year, adjustable above Rs 30,000 a month; company: adjustable (s.235(4))', 'percentage', 5, 5, 5, 'Advance Tax', 'Adjustable', None, None, None),
     ('236_tel_2627', '236', 'other', 'Telephone bill over Rs 1,000', '', 'percentage', 10, 10, 10, 'Advance Tax', 'Adjustable', None, None, None),
     ('236_net_2627', '236', 'other', 'Internet / prepaid / mobile', '', 'percentage', 15, 15, 15, 'Advance Tax', 'Adjustable', None, None, None),
     # ---- added after the law audit (wht_law_audit.NEW_ROWS, Dec 2026) ----
@@ -166,6 +164,11 @@ ROWS = [
     ('236G_fert_atl_2627', '236G', 'distribution', 'Sales to distributors — fertilizer (on both ATLs)', 'Only if on the income tax AND sales tax ATLs', 'percentage', 0.25, 0.25, 1.4, 'Advance Tax', 'Adjustable', None, None, None),
     ('235_dom_2627', '235', 'other', 'Electricity — domestic (monthly bill Rs 25,000 or more)', 'Domestic consumers on the ATL are outside s.235(1)', 'percentage', 0, 0, 7.5, 'Advance Tax', 'Adjustable', None, None, None),
 ]
+
+# Batch 49: rows from the FBR WHT card 2026-27, each checked against the law text (evidence words kept in
+# wht_law_audit.B49_ROWS); s.235 commercial / industrial now as the Division IV slab table.
+from TaxBuddyApp.wht_law_audit import B49_ROWS            # noqa: E402
+ROWS = ROWS + [r[:11] + r[12:15] for r in B49_ROWS]
 
 
 class Command(BaseCommand):

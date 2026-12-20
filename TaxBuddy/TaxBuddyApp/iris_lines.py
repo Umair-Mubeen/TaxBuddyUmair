@@ -65,8 +65,9 @@ IRIS_LINES = [
      "what": "Collected with the electricity bill of a domestic consumer who is not on the ATL, when the "
              "monthly bill is Rs 25,000 or more."},
     {"label": "Electricity bill of commercial consumer u/s 235",
-     "uid": "235_comm_2627",
-     "what": "Collected with the electricity bill of a commercial consumer."},
+     "uid": "235c_s3_2627",
+     "what": "Collected with the electricity bill of a commercial consumer: 10% of a bill from Rs 501 to "
+             "Rs 20,000; above Rs 20,000, Rs 1,950 plus 12% of the amount over Rs 20,000."},
     {"label": "Functions / gatherings charges u/s 236CB",
      "uid": "236CB_2627",
      "what": "Collected on the bill for a marriage hall, marquee, hotel or club function."},

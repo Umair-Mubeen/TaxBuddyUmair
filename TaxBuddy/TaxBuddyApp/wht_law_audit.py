@@ -110,10 +110,6 @@ EXPECT = {
     "236H_ret_2627": E(0.5, 2.5, None, ("on the gross amount of sales shall be 0.5%", "on the gross amount of sale to retailers 2.5%")),
     "231C_2627": E(200000, REVIEW, "Adjustable", ("a tax of two hundred thousand rupees",)),
     "236Z_2627": E(10, D, None, ("shall withhold ten percent of the bonus shares",)),   # non-ATL x2 (R.1; FBR card 2026-27: 20%)
-    "235_comm_2627": E(12, REVIEW, "Minimum Tax", ("Rs. 1950 plus 12% of the amount exceeding Rs.20,000 for commercial",),
-                       sub="Rs 1,950 + 12% over Rs 20,000. Non-company: minimum tax on bills up to Rs 360,000 a year, adjustable above Rs 30,000 a month; company: adjustable (s.235(4))"),
-    "235_ind_2627": E(5, REVIEW, "Adjustable", ("Rs. 1950 plus 5% of the amount exceeding Rs.20,000 for industrial",),
-                      sub="Rs 1,950 + 5% over Rs 20,000. Non-company: minimum tax on bills up to Rs 360,000 a year, adjustable above Rs 30,000 a month; company: adjustable (s.235(4))"),
     "236_tel_2627": E(10, REVIEW, None, ("10% of the",)),
     "236_net_2627": E(15, REVIEW, None, ("15% of mobile telephone",)),
 }
@@ -162,8 +158,109 @@ NEW_ROWS = [
 for row in NEW_ROWS:
     EXPECT[row[0]] = E(row[6], row[8], row[10], row[11])
 
+# ── Batch 49 (20 Dec 2026): rows from the FBR WHT card 2026-27 (sources/fbr_wht_rate_card_2026_27.pdf), each
+#    checked against the law text. Non-ATL: Tenth Schedule rule 1 doubles; rule 10(b) leaves s.152 other than
+#    (2A)(a)-(c) unchanged; rule 10(aa) leaves s.151B payouts to non-residents unchanged; rule 10(i) s.235.
+B49_ROWS = [
+    # s.235 commercial / industrial bills: First Schedule Part IV Division IV table (replaces 235_comm / 235_ind)
+    ("235c_s1_2627", "235 (commercial)", "other", "Electricity — commercial: bill up to Rs 500", "Nil",
+     "slab", 0, 0, 0, "Advance Tax", "Minimum Tax", ("upto rs. 500 rs. 0",), 0, 500, 0),
+    ("235c_s2_2627", "235 (commercial)", "other", "Electricity — commercial: bill Rs 501–20,000",
+     "10% of the whole bill (Rs 50 base + 10% above Rs 500)", "slab", 10, 10, 10, "Advance Tax", "Minimum Tax",
+     ("exceeds rs. 500 but 10% of the amount",), 501, 20000, 50),
+    ("235c_s3_2627", "235 (commercial)", "other", "Electricity — commercial: bill above Rs 20,000",
+     "Rs 1,950 + 12% above Rs 20,000. Non-company: minimum tax on bills up to Rs 360,000 a year, adjustable above "
+     "Rs 30,000 a month; company: adjustable (s.235(4))", "slab", 12, 12, 12, "Advance Tax", "Minimum Tax",
+     ("rs. 1950 plus 12% of the amount exceeding",), 20001, None, 1950),
+    ("235i_s1_2627", "235 (industrial)", "other", "Electricity — industrial: bill up to Rs 500", "Nil",
+     "slab", 0, 0, 0, "Advance Tax", "Adjustable", ("upto rs. 500 rs. 0",), 0, 500, 0),
+    ("235i_s2_2627", "235 (industrial)", "other", "Electricity — industrial: bill Rs 501–20,000",
+     "10% of the whole bill (Rs 50 base + 10% above Rs 500)", "slab", 10, 10, 10, "Advance Tax", "Adjustable",
+     ("exceeds rs. 500 but 10% of the amount",), 501, 20000, 50),
+    ("235i_s3_2627", "235 (industrial)", "other", "Electricity — industrial: bill above Rs 20,000",
+     "Rs 1,950 + 5% above Rs 20,000. Non-company: minimum tax on bills up to Rs 360,000 a year, adjustable above "
+     "Rs 30,000 a month; company: adjustable (s.235(4))", "slab", 5, 5, 5, "Advance Tax", "Adjustable",
+     ("rs. 1950 plus 5% of the amount exceeding",), 20001, None, 1950),
+    # s.152 payments to non-residents — Division II of Part III; s.152(1B) minimum, (1E) final, (2B) minimum
+    ("152_1A_2627", "152(1A)", "other", "Non-resident — construction / assembly / installation contract",
+     "Minimum tax (s.152(1B)); no non-ATL increase (Tenth Schedule rule 10(b))", "percentage", 7, 7, 7, "WHT",
+     "Minimum Tax", ("7% of the gross amount payable", "shall be a minimum tax on the income of the non-resident"), None, None, None),
+    ("152_1AA_2627", "152(1AA)", "other", "Non-resident — insurance / re-insurance premium",
+     "Minimum tax (s.152(1B)); rule 10(b)", "percentage", 5, 5, 5, "WHT", "Minimum Tax",
+     ("shall be 5% of the gross amount paid",), None, None, None),
+    ("152_1AAA_2627", "152(1AAA)", "other", "Non-resident media — advertisement services relayed from abroad",
+     "Minimum tax (s.152(1B)); rule 10(b)", "percentage", 10, 10, 10, "WHT", "Minimum Tax",
+     ("shall be 10% of the gross amount paid",), None, None, None),
+    ("152_1BA_2627", "152(1BA)", "other", "Non-resident — foreign-produced commercials for TV / media",
+     "Final tax (s.152(1BA)); rule 10(b)", "percentage", 20, 20, 20, "WHT", "Final Tax",
+     ("deduct tax at the rate of twenty percent from the gross amount paid",), None, None, None),
+    ("152_1D_2627", "152(1D)/(1DA)", "other", "Non-resident — capital gain on securities (incl. FCVA / NRVA)",
+     "10% of the capital gain; final tax (s.152(1E)); rule 10(b)", "percentage", 10, 10, 10, "WHT", "Final Tax",
+     ("shall be 10% of the amount of capital gain",), None, None, None),
+    ("152_2Aa_co_2627", "152(2A)(a)", "goods", "PE of non-resident — sale of goods (company)",
+     "Minimum tax (s.152(2B)), except goods sold by a manufacturer company", "percentage", 5, 5, 10, "WHT",
+     "Minimum Tax", ("in case of a company, 5% of the gross amount payable",), None, None, None),
+    ("152_2Aa_ot_2627", "152(2A)(a)", "goods", "PE of non-resident — sale of goods (other than company)",
+     "Minimum tax (s.152(2B))", "percentage", 5.5, 5.5, 11, "WHT", "Minimum Tax",
+     ("in any other case, 5.5% of the gross amount payable",), None, None, None),
+    ("152_2Ab_it_2627", "152(2A)(b)", "services", "PE of non-resident — IT / IT-enabled services",
+     "Minimum tax (s.152(2B))", "percentage", 4, 4, 8, "WHT", "Minimum Tax",
+     ("rate of tax shall be 4% in case of it services",), None, None, None),
+    ("152_2Ab_listed_2627", "152(2A)(b)", "services", "PE of non-resident — transport, manpower, security, "
+     "advertising, engineering and other listed services", "Division II para (5)(i); minimum tax (s.152(2B))",
+     "percentage", 8, 8, 16, "WHT", "Minimum Tax", ("8% of the gross amount payable",), None, None, None),
+    ("152_2Ab_oth_2627", "152(2A)(b)", "services", "PE of non-resident — other services",
+     "Division II para (5)(ii); minimum tax (s.152(2B))", "percentage", 15, 15, 30, "WHT", "Minimum Tax",
+     ("shall be 15% of the gross amount payable",), None, None, None),
+    ("152_2Ac_sport_2627", "152(2A)(c)", "contracts", "PE of non-resident — contract (sportspersons)",
+     "Minimum tax (s.152(2B))", "percentage", 15, 15, 30, "WHT", "Minimum Tax",
+     ("15% of the gross amount payable in case of sportspersons",), None, None, None),
+    ("152_2Ac_oth_2627", "152(2A)(c)", "contracts", "PE of non-resident — contract (other)",
+     "Minimum tax (s.152(2B))", "percentage", 8, 8, 16, "WHT", "Minimum Tax",
+     ("8% of the gross amount payable",), None, None, None),
+    # s.151 sukuk — Division IB of Part III
+    ("151_sukuk_co_2627", "151(1A)", "banking", "Return on sukuk — company holder", "",
+     "percentage", 25, 25, 50, "WHT", "Adjustable", ("25% in case the sukuk-holder is a company",), None, None, None),
+    ("151_sukuk_hi_2627", "151(1A)", "banking", "Return on sukuk — individual / AOP, return above Rs 1 million", "",
+     "percentage", 12.5, 12.5, 25, "WHT", "Adjustable", ("12.5% in case the sukuk-holder is an individual",), None, None, None),
+    ("151_sukuk_lo_2627", "151(1A)", "banking", "Return on sukuk — individual / AOP, return up to Rs 1 million", "",
+     "percentage", 10, 10, 20, "WHT", "Adjustable", ("10% in case the sukuk-holder is an individual and an",), None, None, None),
+    # s.151B life insurance / takaful payouts — Division IC of Part III; final tax (s.151B(4))
+    ("151B_1y_2627", "151B", "banking", "Life insurance / takaful payout within one year (resident)",
+     "Final tax (s.151B(4)); a non-resident pays 15% with no increase (rule 10(aa))", "percentage", 15, 15, 30,
+     "WHT", "Final Tax", ("within one 15%", "shall be treated as final tax on the income arising from such payout"), None, None, None),
+    ("151B_4y_2627", "151B", "banking", "Life insurance / takaful payout after 1 and before 4 years (resident)",
+     "Final tax (s.151B(4)); a non-resident pays 10% with no increase (rule 10(aa))", "percentage", 10, 10, 20,
+     "WHT", "Final Tax", ("after one 10%",), None, None, None),
+    # s.150 — Division I of Part III, clauses (ba) and (c)
+    ("150_mf_debt_2627", "150", "dividends", "Dividend — mutual fund, part from debt securities",
+     "25%; 29% where a company receives it (proviso to clause (ba))", "percentage", 25, 25, 50, "WHT", "Final Tax",
+     ("25% and 15%, in case of mutual funds",), None, None, None),
+    ("150_mf_eq_2627", "150", "dividends", "Dividend — mutual fund, part from equities", "",
+     "percentage", 15, 15, 30, "WHT", "Final Tax", ("25% and 15%, in case of mutual funds",), None, None, None),
+    ("150_spv_reit_2627", "150", "dividends", "Dividend — REIT scheme from a Special Purpose Vehicle", "",
+     "percentage", 0, 0, 0, "WHT", "Final Tax",
+     ("0% in case of dividend received by a reit scheme from special purpose vehicle and 35%",), None, None, None),
+    ("150_spv_oth_2627", "150", "dividends", "Dividend — others from a Special Purpose Vehicle", "",
+     "percentage", 35, 35, 70, "WHT", "Final Tax",
+     ("0% in case of dividend received by a reit scheme from special purpose vehicle and 35%",), None, None, None),
+    # s.231B(2A) — Division VII of Part IV, para (3); non-ATL x3 (rule 1, first proviso)
+    ("231B2A_1000_2627", "231B(2A)", "vehicles", "Vehicle — advance tax under s.231B(2A), up to 1,000 CC", "",
+     "fixed", 100000, 100000, 300000, "Advance Tax", "Adjustable", ("up to 1000cc rs. 100,000",), None, None, None),
+    ("231B2A_2000_2627", "231B(2A)", "vehicles", "Vehicle — advance tax under s.231B(2A), 1,001–2,000 CC", "",
+     "fixed", 200000, 200000, 600000, "Advance Tax", "Adjustable", ("1001cc to 2000cc rs.200,000",), None, None, None),
+    ("231B2A_over2000_2627", "231B(2A)", "vehicles", "Vehicle — advance tax under s.231B(2A), above 2,000 CC", "",
+     "fixed", 400000, 400000, 1200000, "Advance Tax", "Adjustable", ("2001cc and above rs.400,000",), None, None, None),
+]
+for row in B49_ROWS:
+    EXPECT[row[0]] = E(row[6], row[8], row[10], row[11])
+for _uid in ("151_sukuk_co_2627", "151_sukuk_hi_2627", "151_sukuk_lo_2627"):
+    EXPECT[_uid]["tax_type"] = None      # s.7B covers s.151(1)(a)-(d) only, not (1A) sukuk: regime not settled, rate only
+
 # Rows that must not be shown any more (set inactive by seed_wht_calc_2026 and audit_wht_rates --apply)
 RETIRED = {
+    "235_comm_2627": "Batch 49: replaced by the Part IV Division IV slab rows 235c_s1-s3 (Rs 1,950 base and 10% band)",
+    "235_ind_2627": "Batch 49: replaced by the Part IV Division IV slab rows 235i_s1-s3",
     "148_comm_2627": "old s.148 table (footnote only); now Twelfth Schedule Part II/III commercial importer",
     "148_coal_2627": "old s.148 table (footnote only)",
     "148_ship_2627": "old s.148 table (footnote only)",
