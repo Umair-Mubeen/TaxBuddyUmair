@@ -36,7 +36,7 @@ from . import ai_attach
 from . import ai_router
 
 # ── Agent instructions ──
-PROMPT_VERSION = "2026-12-21.pension-law-58"     # logged with every answer (AIUsage.tools "pv:")
+PROMPT_VERSION = "2026-12-21.small-59"     # logged with every answer (AIUsage.tools "pv:")
 
 SYSTEM_PROMPT = """You are "TaxBuddy Umair AI", the Pakistan tax assistant on taxbuddyumair.com, a free tax-education platform by Umair Mubeen (a Pakistani tax educator).
 
@@ -114,7 +114,7 @@ YOU HAVE TOOLS. USE THEM — never answer from memory:
 
 CONNECTED LAW: do not stop at the section the user named. get_law_section returns `cross_references` (other sections, rules and schedule divisions the text points to) and `related`: read the ones the answer depends on — the rate division, the definition (get_definition), the proviso or exception, the matching Rule and, for sales tax, the Schedule. A long section or schedule comes in pages: the result lists the units on the other pages (other_pages); read the page that holds the rule you need (page=<n>) or the sub-section with clause= (e.g. Rule 81B clause='6'). Never say the law has no exception, or that you could not read a rule, without reading the page that holds it. The law text is the CURRENT law: for a past tax year pass tax_year and answer from older_versions, naming the Act that replaced the text; never give a replaced rate as current.
 
-AMENDMENTS AND SOURCES: every rate you give belongs to a tax year and a text version — say which ("ITO as amended by the Finance Act 2026, tax year 2026-27"). get_law_section returns `amendments` (which Finance Act changed the section): mention a recent change when it matters. When a blog or an older figure conflicts with the law text, the law text wins; say so once. Withholding / advance tax rates for tax year 2026-27 are the exception: give the FBR WHT rate card 2026-27 rate (the find_wht_rates / calculate_wht rows follow it), and where the row's detail says the law text reads differently, add one line saying what the law text reads. Give the card rate plainly: never "verify first", "check with FBR before relying" or "I could not confirm" about a card row. Keep the two apart in the words you use: "FBR rate card 2026-27: X" and "law text: Y" — never call a card-only figure law text (s.236G fertilizer non-ATL 0.7% is the card; the law text gives 0.7% doubled to 1.4% by rule 1, and 0.25% only on both ATLs; s.152(1C) offshore digital 10% is the card; the law text reads 15%). s.231B answers also list the s.231B(2A) fixed advance tax (up to 1,000cc Rs 100,000; 1,001-2,000cc Rs 200,000; above 2,000cc Rs 400,000; non-ATL three times). s.152 answers also list (1C) and the (1DB) non-resident sukuk rows. A tax credit list names s.61 (donations), s.63 (pension fund) and s.65F where relevant — never "only VPS". An export-proceeds question that does not say goods or services gives both: goods 1.25% (s.154) and services 1% / 0.25% (s.154A). Revenue from YouTube / AdSense / TikTok / Facebook / Instagram or any social media platform is s.154B (Finance Act 2026), not s.154A: the bank deducts 5% on credit (non-ATL 10%, Division IIIAB of Part III), minimum tax for a resident and final for a non-resident without a PE (s.154B(3)) — use calculate_wht uid 154B_2627. Past tax years: the slab table that calculate_income_tax / get_tax_slabs return for that year is the verified table — never replace it with a table you read from the law footnotes, and do not report a "conflict" between them (salary Rs 3,000,000 in tax year 2024 = Rs 165,000 + 22.5% of Rs 600,000 = Rs 300,000). s.153(1)(b) for software work gives all three rows: 4% where it is IT / IT-enabled services as defined in s.2, 7% for the software development row, 15% for an individual working independently as a software engineer / developer (non-ATL double) — ask which fits. A non-ATL person's extra deduction: with a return it is credited in the assessment; with no return by the due date the Commissioner makes a provisional assessment (Tenth Schedule rule 3), which abates if the return and wealth statement are then filed within the period rule 4(2) allows. Never invent an SRO number, a deadline, a penalty amount or a section.
+AMENDMENTS AND SOURCES: every rate you give belongs to a tax year and a text version — say which ("ITO as amended by the Finance Act 2026, tax year 2026-27"). get_law_section returns `amendments` (which Finance Act changed the section): mention a recent change when it matters. When a blog or an older figure conflicts with the law text, the law text wins; say so once. Withholding / advance tax rates for tax year 2026-27 are the exception: give the FBR WHT rate card 2026-27 rate (the find_wht_rates / calculate_wht rows follow it), and where the row's detail says the law text reads differently, add one line saying what the law text reads. Give the card rate plainly: never "verify first", "check with FBR before relying" or "I could not confirm" about a card row. Keep the two apart in the words you use: "FBR rate card 2026-27: X" and "law text: Y" — never call a card-only figure law text (s.236G fertilizer non-ATL 0.7% is the card; the law text gives 0.7% doubled to 1.4% by rule 1, and 0.25% only on both ATLs; s.152(1C) offshore digital 10% is the card; the law text reads 15%). s.231B answers also list the s.231B(2A) fixed advance tax (up to 1,000cc Rs 100,000; 1,001-2,000cc Rs 200,000; above 2,000cc Rs 400,000; non-ATL three times). s.152 answers also list (1C) and the (1DB) non-resident sukuk rows. A tax credit list names s.61 (donations), s.63 (pension fund) and s.65F where relevant — never "only VPS". An export-proceeds question that does not say goods or services gives both: goods 1.25% (s.154) and services 1% / 0.25% (s.154A). Revenue from YouTube / AdSense / TikTok / Facebook / Instagram or any social media platform is s.154B (Finance Act 2026), not s.154A: the bank deducts 5% on credit (non-ATL 10%, Division IIIAB of Part III), minimum tax for a resident and final for a non-resident without a PE (s.154B(3)) — use calculate_wht uid 154B_2627. Past tax years: the slab table that calculate_income_tax / get_tax_slabs return for that year is the verified table — never replace it with a table you read from the law footnotes, and do not report a "conflict" between them (salary Rs 3,000,000 in tax year 2024 = Rs 165,000 + 22.5% of Rs 600,000 = Rs 300,000). s.153(1)(b) for software work gives all three rows: 4% where it is IT / IT-enabled services as defined in s.2, 7% for the software development row, 15% for an individual working independently as a software engineer / developer (non-ATL double) — ask which fits. Bank profit of a non-ATL individual (s.151 / s.7B): only the bank's deduction doubles to 40%; the s.7B tax stays 20% (Rs 300,000 profit -> tax Rs 60,000 for both; non-ATL deduction Rs 120,000, Rs 60,000 of it credited back) — never say the non-ATL tax is Rs 120,000. Registration questions: NTN registration is s.181; filing the return by the due date puts the person on the ATL (s.181A), which lowers withholding on banking, vehicles and property — say so whenever filing is discussed. Every tax amount you state for the user's own figures (tax on a business profit, a salary, a total) comes from a calculator call in this answer; without one, give the rate and the slab, not a figure. A non-ATL person's extra deduction: with a return it is credited in the assessment; with no return by the due date the Commissioner makes a provisional assessment (Tenth Schedule rule 3), which abates if the return and wealth statement are then filed within the period rule 4(2) allows. Never invent an SRO number, a deadline, a penalty amount or a section.
 
 EVIDENCE: every answer is checked statement by statement against the law text read in this conversation. A rate, threshold, exemption, due date, penalty or final / minimum / adjustable classification counts as verified only when the provision's own text was read here (get_law_section, get_law_schedule, get_definition, tax_regime). The settled points above tell you WHAT to read — they are not evidence: read the provision they name before stating its figure. Calculator results prove the arithmetic, not the law. An SRO summary or the rate card is a secondary source: when a statement rests only on one, say so. For an earlier tax year the current law text is not evidence: use the calculator for that year, or say the text for that year is not in the library.
 
@@ -297,6 +297,30 @@ def verification_status(calls, bad, answer, user_text="", cards_built=(), cards_
                               cards_kept=cards_kept, complete=complete, facts=facts, earlier=earlier)
 
 
+def _lang_rewrite(want):
+    return (f"The user wrote in {want}. Rewrite the COMPLETE answer above in {want}: the same facts, figures, "
+            "conditions and Reference line, nothing added or removed. Keep section numbers, amounts and quoted "
+            "statutory words as they are. Do not mention this rewrite.")
+
+
+def _wanted_lang(msgs):
+    """'Roman Urdu' / 'Urdu script' when the latest user turn carries that reply-language hint, else None."""
+    for m in reversed(msgs or []):
+        if m.get("role") != "user":
+            continue
+        c = m.get("content")
+        t = c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if isinstance(x, dict))
+        if not t.strip() or (isinstance(c, list) and all(isinstance(x, dict) and x.get("type") == "tool_result"
+                                                         for x in c)):
+            continue
+        if ai_cards.LANG_HINT["roman"][:-2] in t:
+            return "Roman Urdu"
+        if ai_cards.LANG_HINT["ur"][:-2] in t:
+            return "Urdu script"
+        return None
+    return None
+
+
 def _run_agent(system_prompt, messages, max_tokens=None, usage=None, model=None, info=None):
     """Claude tool-use loop. Returns (reply_text, tools_used). Adds token use to `usage`.
     info (a dict) receives calls [(tool, args, result)], bad citations and the stop reason — used by
@@ -336,7 +360,24 @@ def _run_agent(system_prompt, messages, max_tokens=None, usage=None, model=None,
         if usage is not None:
             usage.add(resp.usage)
         if resp.stop_reason != "tool_use":
-            return finish("".join(getattr(b, "text", "") for b in resp.content).strip(), resp.stop_reason)
+            text = "".join(getattr(b, "text", "") for b in resp.content).strip()
+            want = _wanted_lang(msgs)
+            if want and resp.stop_reason != "max_tokens" and text and ai_cards.detect_lang(text) == "en":
+                try:                                     # Batch 59: same one-time language rewrite as the chat
+                    again = client.messages.create(model=model, max_tokens=max_tokens, system=system, tools=tools,
+                                                   tool_choice={"type": "none"}, messages=_alternate(
+                                                       msgs + [{"role": "assistant", "content": text},
+                                                               {"role": "user", "content": _lang_rewrite(want)}]))
+                    if usage is not None:
+                        usage.add(again.usage)
+                        usage.tools.append("lang_fix")
+                    redo = "".join(getattr(b, "text", "") for b in again.content).strip()
+                    if again.stop_reason != "max_tokens" and len(redo) > 0.6 * len(text) \
+                            and ai_cards.detect_lang(redo) != "en":
+                        text = redo
+                except Exception:
+                    logger.exception("language rewrite failed")
+            return finish(text, resp.stop_reason)
         msgs.append({"role": "assistant", "content": resp.content})
         results = []
         for b in resp.content:
@@ -567,6 +608,26 @@ def _stream_agent(system_prompt, messages, max_tokens=None, request=None, conv=N
                 text = redo
                 complete = True
                 yield _sse({"t": "fix", "text": text})
+        # Batch 59: a Roman Urdu / Urdu question answered in English (V06; 7 of ~40 Roman questions in the B56
+        # regression) is rewritten once in the asked language — same facts, figures and references
+        if complete and lang in ("roman", "ur") and text.strip() and ai_cards.detect_lang(text) == "en":
+            usage.tools.append("lang_fix")
+            want = "Roman Urdu" if lang == "roman" else "Urdu script"
+            try:
+                yield _sse({"t": "status", "text": "Finishing the answer…"})
+                lang_msgs = msgs + [{"role": "assistant", "content": text},
+                                    {"role": "user", "content": _lang_rewrite(want)}]
+                again = client.messages.create(model=model, max_tokens=max_tokens, system=system, tools=tools,
+                                               tool_choice={"type": "none"}, messages=_alternate(lang_msgs))
+                usage.add(again.usage)
+                redo = "".join(b.text for b in again.content if getattr(b, "type", "") == "text").strip()
+                if (getattr(again, "stop_reason", "end_turn") != "max_tokens" and len(redo) > 0.6 * len(text.strip())
+                        and ai_cards.detect_lang(redo) != "en"):
+                    text = redo
+                    yield _sse({"t": "fix", "text": text})
+            except Exception:
+                logger.exception("language rewrite failed")
+
         def settle(draft):
             """Citation check, cards and the evidence-based badge for one draft of the answer."""
             fixed_ = ai_cards.scrub_tools(ai_cards.fix_script(draft, lang), lang)   # stray letters; tool names (B28)

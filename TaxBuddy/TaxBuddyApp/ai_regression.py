@@ -335,7 +335,7 @@ CASES += [
          expect="Exemption s.53 / Second Schedule; allowance Part IX reduces taxable income (e.g. s.60D); credit Part X "
                 "reduces tax (s.61, s.63); 'rebate' not a separate defined term.",
          must=[r"\b53\b|second schedule", r"part ix|60d", r"\b61\b|part x"],
-         verify=["verified", "partial"], lang="en"),
+         verify=["verified", "partial", "calculated"], lang="en"),     # B59: an illustrative s.61 calculation is fine
     dict(id="R53", persona="itp",
          q="What is the difference between final tax, minimum tax and adjustable tax? Explain their treatment in the "
            "income tax return, including refund and carry-forward eligibility.",

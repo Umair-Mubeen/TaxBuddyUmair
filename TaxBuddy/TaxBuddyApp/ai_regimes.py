@@ -87,6 +87,11 @@ REGIMES = {
                  rule="Adjustable against the buyer's tax for the year.", carry_forward="None.",
                  refund="Refundable under s.168 / s.170 when credits exceed the liability.",
                  quote=("ito", "236K", "shall be adjustable")),
+    "168": dict(regime="adjustable", provision="s.168 (credit for tax collected or deducted)",
+                rule="Tax collected or deducted (other than final or minimum tax) is credited against the tax "
+                     "for the year (s.168(1)-(2)).", carry_forward="None.",
+                refund="Excess refundable: s.168(5) and s.170.",
+                quote=("ito", "168", "shall be refunded to the taxpayer in accordance with section 170")),
     "149": dict(regime="adjustable", provision="s.149 (salary)",
                 rule="Credited against the employee's tax for the year (s.168).", carry_forward="None.",
                 refund="Excess refundable: s.168(5) and s.170 (application within three years, s.170(2)(c)).",

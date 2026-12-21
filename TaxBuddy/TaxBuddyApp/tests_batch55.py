@@ -142,3 +142,44 @@ class Batch58Tests(SimpleTestCase):
         sub = next(r for r in ROWS if r[0] == "153_svc7_2627")[4]
         self.assertIn("4%", sub)
         self.assertIn("15%", sub)
+
+
+class Batch59Tests(SimpleTestCase):
+    """Batch 59 — small regression items: language rewrite (V06), generic regime sentence (R53), calculator
+    differences past the derivation cut (R56), prompt rules (V06 non-ATL tax, R62, R70), R52 key."""
+
+    def test_wanted_lang_from_hint(self):
+        from . import ai_cards
+        msgs = [{"role": "user", "content": "Mera bank profit 3 lakh hai\n\n" + ai_cards.LANG_HINT["roman"]}]
+        self.assertEqual(ai_views._wanted_lang(msgs), "Roman Urdu")
+        self.assertIsNone(ai_views._wanted_lang([{"role": "user", "content": "Tax?\n\n" + ai_cards.LANG_HINT["en"]}]))
+        tool_turn = {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "x", "content": "{}"}]}
+        self.assertEqual(ai_views._wanted_lang(msgs + [{"role": "assistant", "content": "..."}, tool_turn]), "Roman Urdu")
+
+    def test_english_answer_detected(self):
+        from . import ai_cards
+        self.assertEqual(ai_cards.detect_lang("Bottom line: Rs 60,000 tax on Rs 300,000 bank profit for tax year "
+                                              "2026-27, if you are on the Active Taxpayers List."), "en")
+
+    def test_generic_regime_sentence_not_contradicted(self):
+        from .tests_ai_evidence import evaluate, claims
+        calls = [(n, a, agent_tools.run_tool(n, a)) for n, a in (
+            ("tax_regime", {"provision": "169"}), ("tax_regime", {"provision": "153"}),
+            ("tax_regime", {"provision": "113"}))]
+        v = evaluate(calls, "Adjustable tax is a credit against your year's tax, and any excess is refunded.")
+        self.assertFalse([c for c in claims(v) if c["result"] == "contradicted"])
+
+    def test_named_provision_still_contradicted(self):
+        from .tests_ai_evidence import evaluate, claims
+        calls = [("tax_regime", {"provision": "169"}, agent_tools.run_tool("tax_regime", {"provision": "169"}))]
+        v = evaluate(calls, "Tax under s.169 is adjustable against the year's liability.")
+        self.assertTrue([c for c in claims(v) if c["result"] == "contradicted"])
+
+    def test_168_in_regime_table(self):
+        self.assertEqual(agent_tools.run_tool("tax_regime", {"provision": "168"}).get("regime"), "adjustable")
+
+    def test_prompt_rules(self):
+        p = ai_views.SYSTEM_PROMPT
+        for words in ("never say the non-ATL tax is Rs 120,000", "NTN registration is s.181", "(s.181A)",
+                      "comes from a calculator call in this answer"):
+            self.assertIn(words, p)

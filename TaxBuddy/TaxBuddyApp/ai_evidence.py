@@ -463,7 +463,10 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
     engine_amounts |= {round(x / 12) for x in list(engine_amounts) if x >= 12_000}   # Batch 45: "Rs 47,500 a month"
     # sums / differences of the user's figures, calculator results and figures in the law text are
     # arithmetic (checked by the calculation dimension), not separate legal claims
-    base = sorted(a for a in (user_amounts | engine_amounts | {x for s in primary for x in s.amts}) if a >= 100)[:200]
+    # Batch 59: the calculator's and the user's figures always enter; law-text figures fill up to 200 (R56: the
+    # TY2025 and TY2027 salary tax, Rs 230,000 - Rs 156,000 = Rs 74,000, fell past the cut)
+    mine = sorted(a for a in (user_amounts | engine_amounts) if a >= 100)
+    base = mine + sorted(a for a in {x for s in primary for x in s.amts} if a >= 100 and a not in mine)[:max(0, 200 - len(mine))]
     derived = {x + y for i, x in enumerate(base) for y in base[i:]} | {abs(x - y) for i, x in enumerate(base)
                                                                      for y in base[i:]}
     conditions_mentioned = bool(_CONDITION_WORDS.search(answer))
@@ -944,7 +947,10 @@ def _judge_regime(c, word, sentence, refs, primary, secondary, prim_for, conditi
     hedged = bool(_HEDGE.search(sentence or "")) or any("condition" in (s.regime or "") for s in table)
     # Batch 29: a sentence (or flattened table row) naming several provisions compares regimes; it is not a
     # claim about one provision, so the regime table cannot contradict it
-    if table and not agree and not statute_says and not hedged and len(nums) <= 1:
+    # Batch 59: a sentence naming no provision ("Adjustable tax is a credit against your year's tax") read
+    # beside several regime rows defines a term; it is not a claim about the first row read (R53)
+    one_row = bool(nums) or len({s.provision for s in table}) == 1
+    if table and not agree and not statute_says and not hedged and len(nums) <= 1 and one_row:
         s = table[0]
         c["evidence"].append(_ev(s, "contradicts", None, f"regime of {s.provision}: {s.regime}"))
         c["result"], c["reason"] = "contradicted", f"the regime table says {s.provision} is {s.regime}, not {want}"
