@@ -183,3 +183,26 @@ class Batch59Tests(SimpleTestCase):
         for words in ("never say the non-ATL tax is Rs 120,000", "NTN registration is s.181", "(s.181A)",
                       "comes from a calculator call in this answer"):
             self.assertIn(words, p)
+
+
+class Batch60Tests(SimpleTestCase):
+    """Batch 60 — regression B59 (89.1%): stated percentage of a calculator figure (R55), prompt rules for
+    article errors (R13, R40, R67), FBR extensions (L01), s.127(4) fee (R17), s.114(4) years (R34), s.88 (L05),
+    s.4AB by year (H04) and s.236K non-ATL (L08)."""
+
+    def test_percent_of_calculator_figure_supported(self):
+        from .tests_ai_evidence import evaluate, claims
+        call = ("calculate_tax_profile", {"export_proceeds": 3_000_000},
+                {"result": {"export_proceeds": 3_000_000, "export_tax": 30_000, "total_tax": 30_000}})
+        v = evaluate([call], "Your bank's Rs 30,000 matches 1% of Rs 3,000,000. If you are PSEB-registered, the rate "
+                             "would be 0.25% (Rs 7,500), and the bank has over-deducted.",
+                     question="My export proceeds are Rs 3,000,000 and the bank deducted Rs 30,000.")
+        self.assertFalse([c for c in claims(v) if c["atom"].replace(",", "").endswith("7500")
+                          and c["result"] == "unsupported"])
+
+    def test_prompt_rules(self):
+        p = ai_views.SYSTEM_PROMPT
+        for words in ("Never quote a wrong figure from a TaxBuddy article", "an FBR extension is stated only when",
+                      "s.127(4) fee", "last five tax years, or ten", "mention s.88 whenever s.92",
+                      "tax year 2026 9% (Finance Act 2025 proviso", "never \"1.25% doubled\""):
+            self.assertIn(words, p)

@@ -469,6 +469,10 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
     base = mine + sorted(a for a in {x for s in primary for x in s.amts} if a >= 100 and a not in mine)[:max(0, 200 - len(mine))]
     derived = {x + y for i, x in enumerate(base) for y in base[i:]} | {abs(x - y) for i, x in enumerate(base)
                                                                      for y in base[i:]}
+    # Batch 60: "0.25% (Rs 7,500)" of the user's Rs 3,000,000 — a stated percentage of a calculator or user
+    # figure is arithmetic too (R55)
+    _pcts = {float(p) for p in v._PCT.findall(answer or "")} if hasattr(v, "_PCT") else set()
+    derived |= {round(a * p / 100) for a in mine for p in _pcts if 0 < p <= 100}
     conditions_mentioned = bool(_CONDITION_WORDS.search(answer))
     exists = {}
 
