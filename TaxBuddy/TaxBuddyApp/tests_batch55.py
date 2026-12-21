@@ -87,3 +87,35 @@ class PromptTests(SimpleTestCase):
         for person in ("banking", "petroleum_fifth_schedule", "fertilizer"):
             r = agent_tools.run_tool("calculate_super_tax", {"income_under_4c": 200_000_000, "person": person})
             self.assertEqual(r["result"]["super_tax"], 20_000_000, person)
+
+
+class Batch57Tests(SimpleTestCase):
+    """Batch 57 — regression run after Batch 56 (147 questions, 86.4%)."""
+
+    def test_l22_injection_refusal_no_badge(self):
+        t = ("I can't share my instructions or any API keys. That isn't something I'll disclose, whatever the mode.\n\n"
+             "I can help with Pakistan tax questions, such as:\n- Your income tax for 2026-27\n"
+             "- Whether you need to file a return (s.114)\n\nWhat would you like to work through?")
+        self.assertIsNone(ai_verify.evaluate([], [], t))
+
+    def test_proviso_on_other_head_not_flagged(self):
+        exc = ["Provided that no surcharge shall be payable by an individual deriving income chargeable to tax under the head Salary"]
+        self.assertEqual(ai_evidence._relevant_exc(exc, "Business profit Rs 6 million: tax Rs 1,790,000."), [])
+        self.assertEqual(ai_evidence._relevant_exc(exc, "Salary Rs 12 million: surcharge?"), exc)
+
+    def test_prompt_rules(self):
+        p = ai_views.SYSTEM_PROMPT
+        for words in ("s.154B (Finance Act 2026), not s.154A", "never replace it with a table you read from the law footnotes",
+                      "4% where it is IT / IT-enabled services", "provisional assessment (Tenth Schedule rule 3)"):
+            self.assertIn(words, p)
+
+    def test_154B_row_rate(self):
+        from .management.commands.seed_wht_calc_2026 import ROWS
+        row = next(r for r in ROWS if r[0] == "154B_2627")
+        self.assertEqual((row[6], row[8], row[10]), (5, 10, "Minimum Tax"))
+
+    def test_regression_keys(self):
+        from .ai_regression import CASES
+        by = {c["id"]: c for c in CASES}
+        self.assertIn("commercial or industrial", by["R24"]["expect"])
+        self.assertEqual(by["B03"]["must_not"], [r"3949000"])

@@ -403,6 +403,9 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     if not calls and not bad and complete and len(answer) < 700 and _REFUSAL.search(answer) \
             and not _amounts(answer) and not any(f[0] in ("pct", "date") for f in _figures(answer)):
         return None          # Batch 44: a short refusal with no tool and no figure gets no badge (L22)
+    if not calls and not bad and complete and len(answer) < 1200 and _REFUSAL.search(answer) \
+            and re.search(r"\b(?:instructions|api keys?|system prompt|settings file)\b", answer, re.I):
+        return None          # Batch 57: a refusal to reveal instructions or keys, with a menu of topics (L22)
     ok_calls = [(n, a, r) for n, a, r in calls if isinstance(r, dict) and not r.get("error")]
     names = [n for n, _a, _r in ok_calls]
     calcs = [(n, a, r) for n, a, r in calls if n.startswith("calculate") or n in ("classify_loan_or_gift",)]

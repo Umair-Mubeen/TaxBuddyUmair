@@ -400,7 +400,8 @@ TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + company_tax
 # Connected provisions to read with a section (checked against law_texts/).
 RELATED = {
     ("ito", "154A"): ["First Schedule Part III Division IVA (rates: 0.25% PSEB, 1% other)",
-                      "s.169 (final tax)", "Tenth Schedule rule 10(ca) (no non-ATL increase for s.154A)"],
+                      "s.169 (final tax)", "Tenth Schedule rule 10(ca) (no non-ATL increase for s.154A)",
+                      "s.154B (social media platform revenue: YouTube, AdSense, TikTok — 5%, not s.154A)"],
     ("ito", "150"): ["First Schedule Part III Division I (rates)",
                      "s.5 (tax on dividends) and s.8(1) (the s.5 tax is a separate, final tax)"],
     ("ito", "153"): ["First Schedule Part III Division III (rates)", "s.153(3) (minimum tax; adjustable exceptions)",

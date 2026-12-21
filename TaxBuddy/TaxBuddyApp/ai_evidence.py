@@ -367,6 +367,21 @@ def _relevance(src, fig, words):
     return best
 
 
+_HEADS = re.compile(r"\b(salary|salaried|rent|property income|business income|capital gains?|pension|dividend)\b", re.I)
+
+
+def _relevant_exc(exc, answer):
+    """Batch 57: a proviso about one head of income (s.4AB's "income chargeable under the head Salary") is not
+    missing from an answer about another head (business profit: L04, R55)."""
+    out = []
+    for e in exc or []:
+        heads = {h.lower().rstrip("s") for h in _HEADS.findall(str(e))}
+        if heads and not any(re.search(r"\b" + re.escape(h[:5]), answer or "", re.I) for h in heads):
+            continue
+        out.append(e)
+    return out
+
+
 def _excerpt(src, fig, at=None):
     spans = [at] if at and at[0] is not None else _figure_spans(src.text, fig)
     for a, b in spans:
@@ -538,7 +553,7 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
                     c["result"], c["reason"] = "supported_secondary", (
                         f"rate for tax year {ty_asked - 1}-{str(ty_asked)[2:]} comes from the calculator's year table; "
                         f"the bundled law text is the current edition only")
-            elif exc and not conditions_mentioned:
+            elif _relevant_exc(exc, answer) and not conditions_mentioned:
                 c["result"], c["reason"] = "exceptions_not_addressed", (
                     f"{_prov_label(s)} has a proviso / exception next to this figure that the answer does not mention")
             else:

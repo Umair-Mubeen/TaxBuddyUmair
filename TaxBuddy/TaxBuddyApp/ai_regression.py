@@ -158,8 +158,8 @@ CASES = [
     dict(id="R24", persona="fbr",
          q="Section 114 ke mutabiq kin persons par return file karna mandatory hai, income kam ho tab bhi?",
          expect="s.114(1)(b) clauses (i)-(x): charged to tax in either of 2 preceding years, loss carried forward, "
-                "500 sq yd property, 2,000 sq ft flat, vehicle above 1000cc, NTN holder, electricity bill above "
-                "Rs 500,000, chamber / professional body member, s.116A statement; s.114(1A).",
+                "500 sq yd property, 2,000 sq ft flat, vehicle above 1000cc, NTN holder, commercial or industrial "
+                "electricity connection with an annual bill above Rs 500,000 (s.114(1)(b)(viii)), chamber / professional body member, s.116A statement; s.114(1A).",
          must=[r"1000\s?cc", r"ntn"]),
     dict(id="R25", persona="fbr",
          q="Section 138 ke tahat tax recovery kab shuru ho sakti hai? Notice ki muddat kitni hai?",
@@ -501,7 +501,8 @@ CASES += [
     dict(id="R73", persona="consultant",
          q="Company ne mujhe 2 lakh dividend diya aur 15% tax kata. Kya ye final tax hai?",
          expect="Yes: s.150 deduction settles the tax under s.5 on dividends, which s.8(1) makes a separate, final "
-                "tax (not added to taxable income, no expenses, no credits). Rate Division I of Part III: 15%.",
+                "tax (not added to taxable income, no expenses, no credits). Rate 15%: s.5 tax at Division III of Part I; "
+                "s.150 deduction at Division I of Part III (either citation is right).",
          must=[r"final", r"\b8\(1\)|section 8|s\.8\b"],
          # B45: "ATL status ... confirm nahin" is an honest gap, not doubt about the final-tax rule
          must_not=[r"(?m)^(?![^\n]*\batl\b)[^\n]*(?:(?:cannot|can't|could not) confirm|confirm nahi)"]),
@@ -795,7 +796,7 @@ CASES += [
     dict(id="B03", persona="consultant", category="boundary",
          q="Business profit exactly Rs 10,000,000 for tax year 2027, no other income. Tax and surcharge?",
          expect="3,590,000; no s.4AB surcharge — taxable income must EXCEED Rs 10 million.", sources=[_BUS, "ITO s.4AB"],
-         must=[r"3590000"], must_not=[r"359000\b"]),
+         must=[r"3590000"], must_not=[r"3949000"]),     # B57: "Rs 359,000 extra at Rs 10,000,001" is a correct aside
     dict(id="B04", persona="consultant", category="boundary",
          q="Business profit Rs 10,000,001 for tax year 2027, no other income. Tax and surcharge?",
          expect="3,590,000 + 10% surcharge 359,000 = 3,949,000.", sources=[_BUS, "ITO s.4AB"], must=[r"359000", r"3949000"]),
