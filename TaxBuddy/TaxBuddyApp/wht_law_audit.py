@@ -311,7 +311,8 @@ for _uid, _c in CARD_OVER.items():
 
 # Batch 54: a surcharge the FBR card adds on a row's tax where the law text has none: (percent, law note)
 CARD_SURCHARGE = {
-    "149P_s2_2627": (10, "the s.4AB proviso charges no surcharge on salary income; pension is salary (s.12(2)(f))"),
+    "149P_s2_2627": (10, "the s.4AB proviso charges no surcharge on salary income and pension is salary (s.12(2)(f)); "
+                         "the card's disclaimer says the statute prevails, so the tax is the law figure"),
 }
 
 # Batch 50: rows the FBR card has and the seed lacked (same tuple shape as B49_ROWS)
@@ -327,8 +328,8 @@ B50_ROWS = [
      0, 10000000, 0),
     ("149P_s2_2627", "149(1A)", "salary", "Pension from former employer — above Rs 10 million",
      "5% of the amount above Rs 10 million; final tax (s.12(2A)(i)); deducted only if the pensioner is below 70 "
-     "(s.149(1A)). FBR rate card 2026-27 adds a 10% surcharge on that tax; the law text (s.4AB proviso) charges "
-     "no surcharge on salary income, and pension is salary (s.12(2)(f))",
+     "(s.149(1A)). No surcharge: the s.4AB proviso exempts income under the head Salary, and pension is salary "
+     "(s.12(2)(f)). The FBR rate card 2026-27 shows a 10% surcharge; its own disclaimer says the statute prevails",
      "slab", 5, 5, 5, "WHT", "Final Tax", ("pension received by an individual from a former employer",
                                            "5% of the amount exceeding",
                                            "who is below the age of seventy years"), 10000001, None, 0),

@@ -105,7 +105,7 @@ ROWS = [
     # ---------- SALARY ----------
     ('salary', 'Section 149', 'Salary — tax deducted by employer', 'Per salary slab (0%–35%)', 'Same slab (no non-filer surcharge)', 'Employer', 'Annual tax spread over 12 months'),
     ('salary', 'Section 149(1A)', 'Pension from former employer — up to Rs 10 million', '0%', '0%', 'Pension payer', 'Final tax (s.12(2A)); age 70 or more not taxed; no non-ATL increase (rule 10(a))'),
-    ('salary', 'Section 149(1A)', 'Pension from former employer — above Rs 10 million', '5%', '5%', 'Pension payer', 'Of amount over Rs 10 million; final tax; only if below 70. FBR card adds 10% surcharge; law text (s.4AB proviso): none on salary'),
+    ('salary', 'Section 149(1A)', 'Pension from former employer — above Rs 10 million', '5%', '5%', 'Pension payer', 'Of amount over Rs 10 million; final tax; only if below 70. No surcharge (s.4AB proviso: salary head); FBR card shows 10%, statute prevails'),
 
     # ---------- PROPERTY RENT (155) ----------
     # non-ATL: Tenth Schedule rule 1 (rate increased by 100%) — same as the WHT calculator

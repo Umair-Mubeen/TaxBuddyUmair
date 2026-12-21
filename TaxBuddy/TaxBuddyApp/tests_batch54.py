@@ -119,7 +119,7 @@ class BadgeTests(SimpleTestCase):
 class PromptTests(SimpleTestCase):
     def test_rules(self):
         p = ai_views.SYSTEM_PROMPT
-        for words in ("s.12(2A)(i)", "total_per_fbr_card", "8% of the whole income once it exceeds Rs 500 million",
+        for words in ("s.12(2A)(i)", "statute prevails",   # B58: law figure first "8% of the whole income once it exceeds Rs 500 million",
                       "10.5% / 14.5% / 18.5%", "never the payer", "s.231B(2A) fixed advance tax",
                       "never \"verify first\"", "never call a card-only figure law text", "s.65F"):
             self.assertIn(words, p)

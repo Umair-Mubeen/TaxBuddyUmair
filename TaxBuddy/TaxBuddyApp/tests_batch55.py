@@ -119,3 +119,26 @@ class Batch57Tests(SimpleTestCase):
         by = {c["id"]: c for c in CASES}
         self.assertIn("commercial or industrial", by["R24"]["expect"])
         self.assertEqual(by["B03"]["must_not"], [r"3949000"])
+
+
+class Batch58Tests(SimpleTestCase):
+    """Batch 58 — owner's decision 21 Dec 2026: pension tax is the law figure (no s.4AB surcharge on salary-head
+    income); the FBR card's 10% is a note. R49: the 7% software row names the 4% and 15% rows."""
+
+    def test_pension_prompt_law_first(self):
+        p = ai_views.SYSTEM_PROMPT
+        self.assertIn("none on pension", p)
+        self.assertIn("Rs 1.2 crore -> Rs 100,000", p)
+        self.assertNotIn("give the card figure and that one law line", p)
+
+    def test_pension_engine_working(self):
+        from . import tax_engine as T
+        r = T.income_tax("pension", 12_000_000)
+        self.assertEqual(r["result"]["annual_tax"], 100_000)
+        self.assertTrue(" ".join(r["working"]).find("No surcharge") >= 0)
+
+    def test_software_row_names_other_rows(self):
+        from .management.commands.seed_wht_calc_2026 import ROWS
+        sub = next(r for r in ROWS if r[0] == "153_svc7_2627")[4]
+        self.assertIn("4%", sub)
+        self.assertIn("15%", sub)

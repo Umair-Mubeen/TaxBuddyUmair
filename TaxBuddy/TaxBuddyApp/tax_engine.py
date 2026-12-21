@@ -280,9 +280,9 @@ def pension_tax(amount, tax_year=CURRENT_TAX_YEAR, pensioner_age=None, works_for
         working.append(f"5% × ({_rs(amount)} − {_rs(PENSION_FREE)}) = {_rs(tax)}")
         sur = round(tax * PENSION_CARD_SURCHARGE)
         result.update({"surcharge_per_fbr_card": sur, "total_per_fbr_card": tax + sur})
-        working.append(f"FBR WHT rate card 2026-27: plus 10% surcharge = {_rs(sur)}; total {_rs(tax + sur)}. "
-                       "Law text: the s.4AB proviso charges no surcharge on salary income, and pension is salary "
-                       f"(s.12(2)(f)), so the law text gives {_rs(tax)}.")
+        working.append(f"No surcharge: the s.4AB proviso exempts income under the head Salary, and pension is salary "
+                       f"(s.12(2)(f)) -> tax {_rs(tax)}. (The FBR WHT rate card 2026-27 shows a 10% surcharge, "
+                       f"{_rs(sur)}, total {_rs(tax + sur)}; the card's disclaimer says the statute prevails.)")
         if age is None:
             notes.append("Assumes the pensioner is below 70. At 70 or more the pension is not taxed (s.12(2A)(i)).")
     else:
