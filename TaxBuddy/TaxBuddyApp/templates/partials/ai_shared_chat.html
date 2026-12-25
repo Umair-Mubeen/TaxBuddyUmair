@@ -49,7 +49,11 @@
 <main class="sc">
   <div class="sc-head"><div class="sc-logo">T</div><h1>{{ conv.title }}</h1></div>
   <p class="sc-sub">Shared chat with TaxBuddy Umair AI · read-only · {{ conv.updated|date:"j M Y" }}</p>
-  <div id="scBody"></div>
+  {# Batch 65: the text is also in the HTML, so link previews, crawlers and a blocked CDN still show the chat;
+     the script below replaces it with the formatted version #}
+  <div id="scBody">{% for m in messages_json %}
+    <div class="sc-msg{% if m.role == 'user' %} user{% endif %}">{% if m.role == 'user' %}<div class="sc-bub">{{ m.content }}</div>{% else %}<div class="sc-av">T</div><div class="sc-md" style="white-space:pre-wrap">{{ m.content|cut:"**" }}</div>{% endif %}</div>{% endfor %}
+  </div>
   <div class="sc-cta">
     <p>Have your own Pakistan tax question?</p>
     <a href="{% url 'ai_tax_assistant' %}">Ask TaxBuddy Umair AI — free</a>
@@ -67,6 +71,8 @@
 (function(){
   var msgs = JSON.parse(document.getElementById('sc-data').textContent || '[]');
   var box = document.getElementById('scBody');
+  if (!(window.marked && window.DOMPurify)) return;     // Batch 65: keep the server-rendered text
+  box.innerHTML = '';
   function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':s; return d.innerHTML; }
   function rs(n){ return typeof n==='number' ? 'Rs '+Math.round(n).toLocaleString('en-US') : esc(n); }
   function isUrdu(t){ var u=(String(t||'').match(/[\u0600-\u06FF]/g)||[]).length, a=(String(t||'').match(/[A-Za-z]/g)||[]).length; return u>8 && u>a; }

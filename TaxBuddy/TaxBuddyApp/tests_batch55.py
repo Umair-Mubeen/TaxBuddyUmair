@@ -6,7 +6,7 @@
       is EXCLUDED from turnover, not the regime of s.113.
   Q28 / Q32: prompt facts for banking-company rates by year, a bank's s.113 row, and the 10% super tax for
       banks, Fifth Schedule petroleum and fertilizer persons."""
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from . import agent_tools, ai_cards, ai_evidence, ai_verify, ai_views
 
@@ -336,3 +336,20 @@ class Batch64Tests(SimpleTestCase):
         p = ai_views.SYSTEM_PROMPT
         self.assertIn("15% in other cases", p)
         self.assertNotIn("the older 15% applies only to tax year 2025", p)
+
+
+class Batch65Tests(TestCase):
+    """Batch 65 — a shared chat must show its text without JavaScript (Google's AI saw a blank page)."""
+
+    def test_shared_chat_text_in_html(self):
+        from .models import AIConversation, AIMessage
+        conv = AIConversation.objects.create(owner="o" * 20, cid="abc123", title="Salary limit",
+                                             share_token="gYpuXXuP6BcgoDWRI8pKIA")
+        AIMessage.objects.create(conversation=conv, role="user", content="What is the tax-free salary limit?")
+        AIMessage.objects.create(conversation=conv, role="assistant", content="**Bottom line:** Rs 600,000 <b>x</b>")
+        html = self.client.get("/ai-chat/s/gYpuXXuP6BcgoDWRI8pKIA/").content.decode()
+        body = html.split('id="scBody">', 1)[1].split("</main>", 1)[0]
+        self.assertIn("What is the tax-free salary limit?", body)
+        self.assertIn("Bottom line: Rs 600,000", body)
+        self.assertIn("&lt;b&gt;x&lt;/b&gt;", body)          # escaped, never raw HTML
+        self.assertNotIn("<b>x</b>", body)
