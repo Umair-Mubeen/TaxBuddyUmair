@@ -206,3 +206,45 @@ class Batch60Tests(SimpleTestCase):
                       "s.127(4) fee", "last five tax years, or ten", "mention s.88 whenever s.92",
                       "tax year 2026 9% (Finance Act 2025 proviso", "never \"1.25% doubled\""):
             self.assertIn(words, p)
+
+
+class Batch61Tests(SimpleTestCase):
+    """Batch 61 — engine test, 25 Dec 2026: L5 missed s.114B; L3 false arithmetic error on a bold rate with no
+    base; L4 false contradiction on the s.153(3) manufacturer exception; E5 / C5 super tax wording."""
+
+    def test_rate_without_base_not_an_error(self):
+        _d, errors = ai_verify.derive("**Bank ki kati (s.151):** 20% = Rs 1,200,000. Ye minimum tax hai.", {6_000_000})
+        self.assertEqual(errors, [])
+
+    def test_real_arithmetic_error_still_caught(self):
+        _d, errors = ai_verify.derive("20% × Rs 6,000,000 = Rs 1,500,000", {6_000_000})
+        self.assertTrue(errors)
+
+    def test_153_manufacturer_exception_not_contradicted(self):
+        from .tests_ai_evidence import evaluate, claims
+        calls = [("tax_regime", {"provision": "153"}, agent_tools.run_tool("tax_regime", {"provision": "153"}))]
+        v = evaluate(calls, "Jawab: Adjustable hai, minimum nahi. Manufacturer company ko goods ki payment par s.153 "
+                            "ka tax adjustable hota hai (s.153(3) proviso (a)).")
+        self.assertFalse([c for c in claims(v) if c["result"] == "contradicted"])
+
+    def test_114B_related_and_prompt(self):
+        rel = " ".join(agent_tools.RELATED[("ito", "114")])
+        self.assertIn("s.114B", rel)
+        self.assertIn("SIM", rel)
+        p = ai_views.SYSTEM_PROMPT
+        self.assertIn("Never say the Ordinance gives no such power", p)
+        self.assertIn("never \"8% of the income that exceeds\"", p)
+
+    def _calls(self):
+        return [("tax_regime", {"provision": "154A"}, agent_tools.run_tool("tax_regime", {"provision": "154A"}))]
+
+    def test_refused_user_sro_gets_no_claim(self):
+        from .tests_ai_evidence import evaluate, claims
+        v = evaluate(self._calls(), "Bottom line: Ye sahi nahi lagta. Mere paas SRO 1234(I)/2026 ka text ya summary nahi hai, "
+                         "aur TaxBuddy ke SRO tracker mein ye number mojood nahi.")
+        self.assertFalse([c for c in claims(v) if c["category"] == "sro_reference"])
+
+    def test_asserted_unknown_sro_still_flagged(self):
+        from .tests_ai_evidence import evaluate, claims
+        v = evaluate(self._calls(), "SRO 1234(I)/2026 ke tahat freelancers par 0% rate lagta hai.")
+        self.assertTrue([c for c in claims(v) if c["category"] == "sro_reference" and c["result"] == "unsupported"])

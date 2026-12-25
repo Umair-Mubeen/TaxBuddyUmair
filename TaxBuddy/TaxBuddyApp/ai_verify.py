@@ -222,6 +222,8 @@ def derive(answer, pool):
             except (ValueError, SyntaxError, ZeroDivisionError, TypeError):
                 continue
             stated = float(m.group(1).replace(",", "")) * _UNIT.get((m.group(2) or "").lower(), 1)
+            if not any(o >= 100 for o in operands) and stated >= 100:
+                continue    # Batch 61: "**Bank ki kati (s.151):** 20% = Rs 1,200,000" — a rate with no base (L3)
             sourced = all(o < 100 or _near(round(o), known) for o in operands)
             chained = False
             if _CONTINUES.match(answer, m.end()):

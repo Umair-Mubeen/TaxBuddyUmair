@@ -659,7 +659,7 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
             c = _claim(claims, cid, sentence, "regime", atom=mreg.group(1).lower(), refs=refs, tax_year=tax_year_label)
             if c is not None:
                 _judge_regime(c, mreg.group(1).lower(), sentence, refs, primary, secondary, prim_for,
-                              conditions_mentioned)
+                              conditions_mentioned, answer)
         if penalty and not figs and not v._amounts(sentence) and not example:
             c = _claim(claims, cid, sentence, "penalty", atom=_PENALTY.search(sentence).group(1), refs=refs,
                        tax_year=tax_year_label)
@@ -783,6 +783,10 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
         if ("sro",) + key in seen:
             continue
         seen.add(("sro",) + key)
+        _end = answer.find(".", m.end())
+        _around = answer[answer.rfind(".", 0, m.start()) + 1:_end if _end >= 0 else len(answer)]
+        if key not in sro_found and key not in sro_in_law and _SRO_DENIED.search(_around):
+            continue     # Batch 61: "Mere paas SRO 1234(I)/2026 ka text nahi" — the answer refuses a user's SRO (H2)
         c = _claim(claims, cid, m.group(0), "sro_reference", atom=f"SRO {key[0]}(I)/{key[1]}",
                    tax_year=tax_year_label)
         if c is None:
@@ -936,7 +940,11 @@ def _conditional(text, rx):
     return True
 
 
-def _judge_regime(c, word, sentence, refs, primary, secondary, prim_for, conditions_mentioned):
+_SRO_DENIED = re.compile(r"\bnahi\b|\bnahin\b|\bnot\b|\bno\b|\bcannot\b|\bcan't\b|\bunable\b|"
+                         r"\bmojood nahi|\bconfirm\b|\bverify\b|\btasdeeq\b", re.I)
+
+
+def _judge_regime(c, word, sentence, refs, primary, secondary, prim_for, conditions_mentioned, answer=""):
     want = _REGIME_WORD.get(word, word)
     nums = {n for _b, n in refs}
     table = [s for s in secondary if s.tool == "tax_regime" and s.regime and
@@ -954,7 +962,14 @@ def _judge_regime(c, word, sentence, refs, primary, secondary, prim_for, conditi
     # Batch 59: a sentence naming no provision ("Adjustable tax is a credit against your year's tax") read
     # beside several regime rows defines a term; it is not a claim about the first row read (R53)
     one_row = bool(nums) or len({s.provision for s in table}) == 1
-    if table and not agree and not statute_says and not hedged and len(nums) <= 1 and one_row:
+    # Batch 61: the table row itself names the regime as its exception ("adjustable instead for goods sold by a
+    # manufacturer company", s.153) — a sentence giving that exception is not contradicted by it (L4)
+    def _exception_named(src):
+        m = re.search(_w + r"[^.]{0,120}", src.text or "", re.I)
+        words = {w[:7] for w in re.findall(r"[a-z]{6,}", m.group(0).lower())[1:]} if m else set()
+        return any(w in ((sentence or "") + " " + (answer or "")).lower() for w in words - {"instead", "contrac"})
+    in_rule = any(_exception_named(s) for s in table)
+    if table and not agree and not statute_says and not hedged and len(nums) <= 1 and one_row and not in_rule:
         s = table[0]
         c["evidence"].append(_ev(s, "contradicts", None, f"regime of {s.provision}: {s.regime}"))
         c["result"], c["reason"] = "contradicted", f"the regime table says {s.provision} is {s.regime}, not {want}"

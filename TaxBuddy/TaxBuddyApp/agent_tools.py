@@ -426,7 +426,10 @@ RELATED = {
     ("ito", "149"): ["First Schedule Part I Division I clause (2) (salary rates, 75% test)", "s.12 (salary)",
                      "s.161 (employer personally liable for tax not deducted)", "s.162 (recovery from the employee)"],
     ("ito", "92"): ["s.88 (the member's exempt share is counted to fix the rate on the member's other income: (A/B) x C)"],
-    ("ito", "114"): ["s.114(5) (a s.114(4) notice may cover the last five completed tax years; ten where no return "
+    ("ito", "114"): ["s.114B (Board's income tax general order for persons liable to file but not on the ATL: "
+                     "disabling mobile phones / SIMs, discontinuing electricity or gas connections, restricting "
+                     "foreign travel; restoration once the return is filed)",
+                     "s.114(5) (a s.114(4) notice may cover the last five completed tax years; ten where no return "
                      "was filed for any of the last five)", "s.118 (due dates)"],
 }
 
