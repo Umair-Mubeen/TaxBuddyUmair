@@ -399,6 +399,18 @@ TOOLS = [tax_profile.SCHEMA, ai_facts.SCHEMA] + tax_engine.SCHEMAS + company_tax
 
 # Connected provisions to read with a section (checked against law_texts/).
 RELATED = {
+    # Batch 66: facts the prompt alone did not hold (live R01 cited "Rules 4 to 7"; T02 answered income tax only)
+    ("it_rules", "3"): ["Rules 3 to 5 are the salary valuation rules: r.3 perquisites generally, r.4 accommodation, "
+                        "r.5 conveyance (Rules 6 to 9 do not appear in the current edition — never cite them)"],
+    ("it_rules", "4"): ["Rules 3 to 5 are the salary valuation rules (Rules 6 to 9 do not appear in the current "
+                        "edition — never cite a range such as 'Rules 4 to 7')"],
+    ("it_rules", "5"): ["Rules 3 to 5 are the salary valuation rules (Rules 6 to 9 do not appear in the current "
+                        "edition)"],
+    ("ito", "181"): ["Sales tax registration is separate: STA s.14, Sales Tax Rules r.5 (application, Form STR-1) "
+                     "and r.6 (compulsory registration by the Commissioner) — when the question does not say "
+                     "which tax, name both"],
+    ("st_rules", "6"): ["Income tax registration is separate: ITO s.181(2) with Income Tax Rules r.81A "
+                        "(registration by the Commissioner) — when the question does not say which tax, name both"],
     ("ito", "154A"): ["First Schedule Part III Division IVA (rates: 0.25% PSEB, 1% other)",
                       "s.169 (final tax)", "Tenth Schedule rule 10(ca) (no non-ATL increase for s.154A)",
                       "s.154B (social media platform revenue: YouTube, AdSense, TikTok — 5%, not s.154A)"],

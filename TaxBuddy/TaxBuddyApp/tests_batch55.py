@@ -353,3 +353,12 @@ class Batch65Tests(TestCase):
         self.assertIn("Bottom line: Rs 600,000", body)
         self.assertIn("&lt;b&gt;x&lt;/b&gt;", body)          # escaped, never raw HTML
         self.assertNotIn("<b>x</b>", body)
+
+
+class Batch66Tests(SimpleTestCase):
+    """Batch 66 — related notes for R01 (salary valuation rules) and T02 (income tax vs sales tax registration)."""
+
+    def test_related_notes(self):
+        self.assertIn("Rules 3 to 5", " ".join(agent_tools.RELATED[("it_rules", "4")]))
+        self.assertIn("r.6 (compulsory registration", " ".join(agent_tools.RELATED[("ito", "181")]))
+        self.assertIn("s.181(2)", " ".join(agent_tools.RELATED[("st_rules", "6")]))
