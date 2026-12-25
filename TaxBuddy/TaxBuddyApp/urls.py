@@ -28,6 +28,10 @@ sitemaps = {
 }
 
 urlpatterns = [
+    # Batch 69: URLs Google reports as 404 (Coverage, 25 Dec 2026) — old slug and a guessed hub address
+    path('articles/section-115-persons-not-required-to-furnish-return-of-income/',
+         RedirectView.as_view(url='/articles/section-115-persons-not-required-to-file-return/', permanent=True)),
+    path('calculators/', RedirectView.as_view(url='/tax-calculators/', permanent=True)),
 
     # ── PUBLIC PAGES ──────────────────────────────────────────
     path('', views.index, name='index'),

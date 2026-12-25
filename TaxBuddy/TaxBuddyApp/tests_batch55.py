@@ -409,3 +409,23 @@ class Batch68Tests(SimpleTestCase):
         self.assertTrue(ai_evidence._schedule_rule(a2, "10", "ga"))
         a3 = "Rule 5(1), Sales Tax Rules 2006, with the Sixth Schedule."
         self.assertFalse(ai_evidence._schedule_rule(a3, "5", "1"))
+
+
+class Batch69Tests(TestCase):
+    """Batch 69 — Search Console coverage: MCQ topic pages returned 500; 404 page said 500; two 404 URLs."""
+
+    def test_mcq_topic_single_page(self):
+        from .models import Question
+        Question.objects.create(question_text="Q1?", category="Minimum Tax")
+        self.assertEqual(self.client.get("/income-tax-mcqs-pakistan/minimum-tax/").status_code, 200)
+
+    def test_404_page_says_404(self):
+        r = self.client.get("/no-such-page-xyz/")
+        self.assertEqual(r.status_code, 404)
+        self.assertIn("Page Not Found (404)", r.content.decode())
+
+    def test_redirects(self):
+        r = self.client.get("/articles/section-115-persons-not-required-to-furnish-return-of-income/")
+        self.assertEqual((r.status_code, r["Location"]), (301, "/articles/section-115-persons-not-required-to-file-return/"))
+        r = self.client.get("/calculators/")
+        self.assertEqual((r.status_code, r["Location"]), (301, "/tax-calculators/"))
