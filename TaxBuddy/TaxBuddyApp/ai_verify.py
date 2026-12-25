@@ -412,6 +412,9 @@ _REFUSAL = re.compile(r"\b(?:can't|cannot|can not|won't|unable to)\s+(?:share|re
                       r"\b(?:nahi bata sakta|share nahi kar sakta|sirf pakistan tax)", re.I)
 
 
+_CANNOT_CONFIRM = re.compile(r"\b(?:could not|cannot|can't|unable to) (?:confirm|find|give you|say)\b|"
+                             r"\bnot (?:in|stated in) the (?:law )?text I read\b|confirm nahi", re.I)
+_TRACKER_CLAIM = re.compile(r"\bSTGO\s*\d|\bS\.?R\.?O\.?\s*\d+\s*\(I\)|\bCircular No\.?\s*\d", re.I)
 _REFUSAL_OPEN = re.compile(r"\b(?:can'?t|cannot|can not|won'?t|unable to|not able to)\b|nahi kar sakta|nahi de sakta|"
                            r"nahi bata sakta|share nahi", re.I)
 _REFUSAL_SCOPE = re.compile(r"only help with Pakistan tax|other users?'?s?\b|another user|chat ids?|conversation ids?|"
@@ -644,6 +647,10 @@ def _strict(checks, calls, bad, answer, user_text, facts, earlier, names, calcs,
         key, reason = "insufficient", "no law text or calculator was used"
     else:
         key, reason = "partial", dims["legal"]["reason"]
+    if key == "verified" and _CANNOT_CONFIRM.search(answer[:600]):
+        key, reason = "partial", "the answer could not confirm the point asked"   # Batch 67 (STR due date)
+    elif key == "verified" and "find_sro" in names and _TRACKER_CLAIM.search(answer):
+        key, reason = "partial", "a point rests on an SRO tracker summary, not the law text"   # Batch 67 (STGO)
     dims["overall"] = {"status": key, "reason": reason}
     return {"status": key, "label": LABELS[key].format(why=reason), "checks": checks, "dimensions": dims,
             "evidence": ledger}

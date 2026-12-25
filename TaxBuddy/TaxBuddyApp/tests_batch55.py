@@ -362,3 +362,37 @@ class Batch66Tests(SimpleTestCase):
         self.assertIn("Rules 3 to 5", " ".join(agent_tools.RELATED[("it_rules", "4")]))
         self.assertIn("r.6 (compulsory registration", " ".join(agent_tools.RELATED[("ito", "181")]))
         self.assertIn("s.181(2)", " ".join(agent_tools.RELATED[("st_rules", "6")]))
+
+
+class Batch67Tests(TestCase):
+    """Batch 67 — 20-question shared chat audit: return-date extensions, s.2(9) / r.18(9), s.231AB, s.114(1A),
+    badge rules."""
+
+    def test_extension_attached_to_s118(self):
+        import datetime
+        from .models import Instrument
+        Instrument.objects.create(instrument_type="circular", number="Circular No. 04 of 2026-27", statute="income_tax",
+                                  issue_date=datetime.date(2026, 10, 15), effective_date=datetime.date(2026, 10, 31),
+                                  subject="Extension in Date of Filing of Income Tax Returns for Tax Year 2026",
+                                  summary="FBR extended the deadline for filing returns for tax year 2026 to 31 October 2026.",
+                                  related_sections="114")
+        ext = agent_tools.filing_extensions()
+        self.assertEqual(ext[0]["number"], "Circular No. 04 of 2026-27")
+        res = agent_tools._with_extensions("ito", "118", {"section": "118", "text": "x"})
+        self.assertEqual(res["filing_date_extensions"][0]["effective_date"], "2026-10-31")
+        self.assertNotIn("filing_date_extensions", agent_tools._with_extensions("ito", "153", {"section": "153"}))
+
+    def test_related_notes(self):
+        self.assertIn("s.2(9)", " ".join(agent_tools.RELATED[("sta", "26")]))
+        self.assertIn("by the 18th", " ".join(agent_tools.RELATED[("sta", "26")]))
+        self.assertIn("never describe", " ".join(agent_tools.RELATED[("ito", "231AB")]))
+        self.assertIn("Rs 400,000", " ".join(agent_tools.RELATED[("ito", "114")]))
+        self.assertIn("18.5%", " ".join(agent_tools.RELATED[("ito", "236K")]))
+
+    def test_prompt_rules(self):
+        self.assertIn("filing_date_extensions", ai_views.SYSTEM_PROMPT)
+        self.assertIn('("I have removed"', ai_views.SYSTEM_PROMPT)
+
+    def test_cannot_confirm_regex(self):
+        self.assertTrue(ai_verify._CANNOT_CONFIRM.search("I could not confirm from the law text the general due date"))
+        self.assertTrue(ai_verify._TRACKER_CLAIM.search("STGO 01/2026 (30 March 2026)"))

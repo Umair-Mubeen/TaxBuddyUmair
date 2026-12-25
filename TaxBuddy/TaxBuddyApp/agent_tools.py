@@ -255,6 +255,36 @@ def search_law(query, book=None):
     return {"results": res} if res else {"results": [], "message": "Nothing found. Try other words."}
 
 
+# Batch 67: income tax return-date extensions (s.214A circulars) held in the SRO tracker are attached to the
+# provisions a due-date answer reads (live audit: "86 days late" counted from 30 Sep although Circular No. 04 of
+# 2026-27 extended tax year 2026 to 31 Oct 2026)
+_FILING_DATE_SECTIONS = {("ito", "114"), ("ito", "118"), ("ito", "182"), ("ito", "182A"), ("ito", "214A")}
+
+
+def filing_extensions(limit=4):
+    try:
+        qs = (Instrument.objects.filter(is_active=True, statute="income_tax", subject__icontains="extension")
+              .filter(Q(subject__icontains="return") | Q(summary__icontains="return")).order_by("-issue_date"))
+        return [{"number": i.number, "issue_date": i.issue_date.isoformat(),
+                 "effective_date": i.effective_date.isoformat() if i.effective_date else None,
+                 "subject": i.subject, "new_rule": (i.new_rule or "")[:300],
+                 "official_text": (i.pdf.url if i.pdf else "") or i.fbr_link or None, "url": f"/sros/{i.slug}/"}
+                for i in qs[:limit]]
+    except Exception:
+        return []
+
+
+def _with_extensions(book, number, res):
+    if (book, str(number).upper()) not in _FILING_DATE_SECTIONS or not isinstance(res, dict):
+        return res
+    ext = filing_extensions()
+    if not ext:
+        return res
+    return dict(res, filing_date_extensions=ext,
+                filing_date_note="Board extensions under s.214A on record (SRO tracker). The latest one for the tax "
+                                 "year is the due date: count lateness, s.182 and s.182A from it, cite its number.")
+
+
 def get_law_section(book, number, focus=None, clause=None, page=None, tax_year=None):
     """A section / rule, or one sub-unit of it: number '81B(6)' or clause='6' reads sub-rule (6) only."""
     m = re.match(r"^\s*(?:s\.|section|rule)?\s*(\d+[A-Z]{0,4})\s*\((\w+)\)", str(number), re.I)
@@ -271,7 +301,7 @@ def get_law_section(book, number, focus=None, clause=None, page=None, tax_year=N
         if rel:
             res = dict(res, related=rel, related_note="Read these too before answering: the rate, the final / "
                                                       "adjustable rule and the non-ATL rule live there.")
-        return res
+        return _with_extensions(book, res.get("section") or number, res)
     hist = law_search.history(book, number)
     if any(re.search(r"\b(?:omitted|deleted)\b", h, re.I) for h in hist):
         return {"section": str(number), "omitted": True, "history": hist,
@@ -406,6 +436,16 @@ RELATED = {
                         "edition — never cite a range such as 'Rules 4 to 7')"],
     ("it_rules", "5"): ["Rules 3 to 5 are the salary valuation rules (Rules 6 to 9 do not appear in the current "
                         "edition)"],
+    # Batch 67: definitions and band limits lost in summaries (20-question shared chat audit)
+    ("sta", "26"): ["s.2(9) (due date: the 15th day of the month after the tax period, or another date the Board "
+                    "notifies)", "Sales Tax Rules r.18(9) (where the due date is the 15th: pay by the 15th, file "
+                    "electronically by the 18th; the r.18 table gives other dates for listed categories)",
+                    "STR-1 is the registration application (r.5), not the return"],
+    ("st_rules", "18"): ["STA s.2(9) (due date: the 15th of the month after the tax period unless the Board notifies "
+                         "another date)"],
+    ("ito", "231AB"): ["Rate 0.8% of the cash withdrawn by a person not on the ATL, worked on the sum total of the "
+                       "day's withdrawals once that total exceeds Rs 50,000 — Rs 50,000 is a threshold, never describe "
+                       "it as an exempt slab or tax only the excess"],
     ("ito", "181"): ["Sales tax registration is separate: STA s.14, Sales Tax Rules r.5 (application, Form STR-1) "
                      "and r.6 (compulsory registration by the Commissioner) — when the question does not say "
                      "which tax, name both"],
@@ -426,7 +466,9 @@ RELATED = {
     ("ito", "37"): ["First Schedule Part I Division VIII (property CGT rates)", "s.236C (advance tax on sale)",
                     "s.75A (cash purchase)"],
     ("ito", "236C"): ["s.37 (capital gains)", "Tenth Schedule (non-ATL table)"],
-    ("ito", "236K"): ["First Schedule Part IV Division XVIII (rate)", "Tenth Schedule (non-ATL table)"],
+    ("ito", "236K"): ["First Schedule Part IV Division XVIII (rate)", "Tenth Schedule (non-ATL table)",
+                      "Tenth Schedule second proviso: non-ATL rates by fair market value — 10.5% up to Rs 50 million, "
+                      "14.5% above Rs 50 million up to Rs 100 million, 18.5% above Rs 100 million (Batch 67)"],
     ("ito", "169"): ["s.168 (credit for tax deducted)", "s.170 (refunds)"],
     ("sta", "8B"): ["s.7 (input tax)", "s.8 (inadmissible input)", "s.73 (banking channel)"],
     ("sta", "7"): ["s.8", "s.8B", "s.73"],
@@ -438,7 +480,8 @@ RELATED = {
     ("ito", "149"): ["First Schedule Part I Division I clause (2) (salary rates, 75% test)", "s.12 (salary)",
                      "s.161 (employer personally liable for tax not deducted)", "s.162 (recovery from the employee)"],
     ("ito", "92"): ["s.88 (the member's exempt share is counted to fix the rate on the member's other income: (A/B) x C)"],
-    ("ito", "114"): ["s.114B (Board's income tax general order for persons liable to file but not on the ATL: "
+    ("ito", "114"): ["s.114(1A) covers business income above Rs 300,000 but not above Rs 400,000 — always give both "
+                     "limits", "s.114B (Board's income tax general order for persons liable to file but not on the ATL: "
                      "disabling mobile phones / SIMs, discontinuing electricity or gas connections, restricting "
                      "foreign travel; restoration once the return is filed)",
                      "s.114(5) (a s.114(4) notice may cover the last five completed tax years; ten where no return "
