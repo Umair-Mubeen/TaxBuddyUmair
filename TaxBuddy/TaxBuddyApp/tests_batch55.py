@@ -324,5 +324,15 @@ class Batch63Tests(SimpleTestCase):
         self.assertNotEqual(v["checks"]["calculation"][0], "fail")
 
     def test_sukuk_prompt_line(self):
-        self.assertIn("follows Division IB instead", ai_views.SYSTEM_PROMPT)
+        self.assertIn("s.5AA / Division IIIB instead", ai_views.SYSTEM_PROMPT)
         self.assertNotIn("Profit on debt and sukuk: Division IA", ai_views.SYSTEM_PROMPT)
+
+
+class Batch64Tests(SimpleTestCase):
+    """Batch 64 — Division IIIA keeps 15% for "other cases" (government securities held by an individual);
+    Batch 62's line said 15% applied only up to tax year 2025, which is wrong."""
+
+    def test_division_iiia_three_rates(self):
+        p = ai_views.SYSTEM_PROMPT
+        self.assertIn("15% in other cases", p)
+        self.assertNotIn("the older 15% applies only to tax year 2025", p)
