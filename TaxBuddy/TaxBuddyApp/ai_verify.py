@@ -18,6 +18,7 @@ actually ran on the finished answer:
 
 Statuses (most severe first): not_verified, partial, review, conditional, calculated, verified.
 """
+import json
 import re
 
 from . import tax_engine
@@ -366,7 +367,7 @@ def claim_support(answer, calls, user_text="", facts=None):
 _EXAMPLE = re.compile(r"\b(?:for example|for instance|e\.g\.|example|maslan|misaal|misal|masalan|illustration)\b", re.I)
 
 
-def example_amounts(answer, pool=None):
+def example_amounts(answer, pool=None, pcts_ok=None):
     """Amounts of a self-checked "P% of A = C" inside one sentence. Without an example word, A must itself be
     a calculator amount (Batch 55: "at Rs 500,000,001 ... about Rs 40 million (8% of Rs 500 million)", Q33)."""
     out = set()
@@ -380,6 +381,8 @@ def example_amounts(answer, pool=None):
         if marked and not pcts:
             pcts = all_pcts       # Batch 62: "Misal: Rs 550 million par Rs 44 million" — the rate is stated earlier (Y19)
         for p in pcts:
+            if not marked and pcts_ok is not None and p not in pcts_ok:
+                continue          # Batch 63: an unmarked "P% of A" needs a rate some tool returned (W05)
             for a in amts:
                 if not marked and not _near(a, pool):
                     continue
@@ -487,9 +490,17 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     pool |= derived
     # Batch 62: "non-filer 11.5%, about Rs 460,000" of the user's Rs 40 lakh (live U1); Batch 60 did this in
     # ai_evidence only
+    # Batch 63: only a rate that a tool returned (law text, rate card, calculator) — a stated wrong rate times the
+    # user's figure must not pass (live W05: 15% on a sukuk return whose rate is 12.5% got the calculator badge)
     _base = [a for a in pool if a >= 1000]
-    pool |= {round(a * p / 100) for a in _base for p in {float(x) for x in _PCT.findall(answer)} if 0 < p <= 100}
-    pool |= example_amounts(answer, set(pool))           # Batch 54/55: self-checked worked examples
+    _tool_text = " ".join(json.dumps(r, default=str) for _n, _a, r in calls if isinstance(r, dict))
+    _tool_pcts = {float(x) for x in _PCT.findall(_tool_text)}
+    for x in re.findall(r'"[a-z_]*rate[a-z_]*":\s*"?(\d+(?:\.\d+)?)', _tool_text):
+        x = float(x)
+        _tool_pcts |= {x, round(x * 100, 4)} if x <= 1 else {x}     # "rate": 0.125 or 12.5
+    pool |= {round(a * p / 100) for a in _base for p in {float(x) for x in _PCT.findall(answer)} & _tool_pcts
+             if 0 < p <= 100}
+    pool |= example_amounts(answer, set(pool), _tool_pcts if calls else None)   # Batch 54/55/63: worked examples
     # Batch 45: "Rs 570,000, about Rs 47,500 a month" — a calculator figure divided by 12 is not a new amount
     pool |= {round(v / 12) for v in list(pool) if v >= 12_000}
     stray = sorted({v for v in stated if not _near(v, pool)})

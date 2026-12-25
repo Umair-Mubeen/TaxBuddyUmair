@@ -305,3 +305,24 @@ class Batch62Tests(SimpleTestCase):
         self.assertIn("never replace it with the current s.4AB text", p)
         self.assertIn("never invent a head of income", p)
         self.assertIn("Perquisite valuation is Rules 3 to 5", p)
+
+
+class Batch63Tests(SimpleTestCase):
+    """Batch 63 hotfix — live re-check of Batch 62, 25 Dec 2026: W05 got the calculator badge for a wrong 15%."""
+
+    def _calc(self, rate):
+        return [("calculate_wht", {"amount": 1_500_000}, {"result": {"rate": rate, "tax": 1_500_000 * float(rate.rstrip('%')) / 100}})]
+
+    def test_wrong_rate_times_user_figure_is_stray(self):
+        v = ai_verify.evaluate(self._calc("12.5%"), [], "Sukuk return Rs 15 lakh par 15% = Rs 225,000 katega.",
+                               user_text="sukuk ka return 15 lakh")
+        self.assertEqual(v["checks"]["calculation"][0], "fail")
+
+    def test_tool_rate_times_user_figure_passes(self):
+        v = ai_verify.evaluate(self._calc("12.5%"), [], "Sukuk return Rs 15 lakh par 12.5% = Rs 187,500. Non-filer: 25%, yani Rs 375,000.",
+                               user_text="sukuk ka return 15 lakh")
+        self.assertNotEqual(v["checks"]["calculation"][0], "fail")
+
+    def test_sukuk_prompt_line(self):
+        self.assertIn("follows Division IB instead", ai_views.SYSTEM_PROMPT)
+        self.assertNotIn("Profit on debt and sukuk: Division IA", ai_views.SYSTEM_PROMPT)
