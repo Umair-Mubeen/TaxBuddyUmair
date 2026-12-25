@@ -102,10 +102,41 @@ def _today():
     return time.strftime("%Y%m%d")
 
 
+# Batch 62: the owner's own browsers (tests, audits) never use up the public daily cap (25 Dec 2026: a
+# 137-question audit tripped "busy today" for every visitor). AI_EXEMPT_OWNERS = comma-separated starts of
+# the browser id shown as "Browser N (xxxxxxxx)" by `manage.py ai_questions`; at least 8 characters each.
+def _exempt_prefixes():
+    raw = str(_s("AI_EXEMPT_OWNERS", "") or "")
+    return [p.strip().lower() for p in raw.split(",") if len(p.strip()) >= 8]
+
+
+def is_exempt(request):
+    prefixes = _exempt_prefixes()
+    if not prefixes:
+        return False
+    try:
+        raw = request.COOKIES.get("tbai_uid", "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{20,64}", raw or ""):
+            return False
+        owner = _hash("uid:" + raw, "owner").lower()
+    except Exception:
+        return False
+    return any(owner.startswith(p) for p in prefixes)
+
+
+def _warn_near_cap(c, day, used, cap, what):
+    """Log once a day when a site-wide cap passes 80% (shows in the Gunicorn log / error emails)."""
+    if cap and used >= 0.8 * cap and c.add(f"ai:warn:{what}:{day}", 1, 60 * 60 * 26):
+        logger.warning("AI guard: daily %s at %d of %d (80%% reached); real users are blocked at 100%%",
+                       what, used, cap)
+
+
 def check_limits(request):
     """Return None if the request may go ahead, else a user-facing message.
     Counts this request against the hourly and daily question limits."""
     c = _cache()
+    if is_exempt(request):
+        return None          # Batch 62: owner / test browser — no hourly or daily limit, not counted
     hour = time.strftime("%Y%m%d%H")
     sid = _hash(session_id(request))
     if _bump(f"ai:s:{sid}:{hour}", 3700) > SESSION_HOURLY:
@@ -120,7 +151,10 @@ def check_limits(request):
         return "The AI assistant is busy today. Please try again tomorrow."
     if DAILY_BUDGET_USD and (c.get(f"ai:usd_micro:{day}") or 0) >= DAILY_BUDGET_USD * 1_000_000:
         return "The AI assistant is busy today. Please try again tomorrow."
-    if _bump(f"ai:q:{day}", 60 * 60 * 26) > DAILY_QUESTIONS:
+    asked = _bump(f"ai:q:{day}", 60 * 60 * 26)
+    _warn_near_cap(c, day, asked, DAILY_QUESTIONS, "questions")
+    _warn_near_cap(c, day, c.get(f"ai:tok:{day}") or 0, DAILY_TOKENS, "tokens")
+    if asked > DAILY_QUESTIONS:
         return "The AI assistant is busy today. Please try again tomorrow."
     return None
 
@@ -169,17 +203,18 @@ def record(request, endpoint, usage, status="ok", question=""):
         c = _cache()
         day = _today()
         ttl = 60 * 60 * 26
-        if not c.add(f"ai:tok:{day}", usage.tokens, ttl):
+        pub = "" if not is_exempt(request) else "owner_"     # Batch 62: owner tests use their own counters
+        if not c.add(f"ai:{pub}tok:{day}", usage.tokens, ttl):
             try:
-                c.incr(f"ai:tok:{day}", usage.tokens)
+                c.incr(f"ai:{pub}tok:{day}", usage.tokens)
             except ValueError:
-                c.set(f"ai:tok:{day}", usage.tokens, ttl)
+                c.set(f"ai:{pub}tok:{day}", usage.tokens, ttl)
         micro = int(round(usage.cost_usd * 1_000_000))
-        if micro and not c.add(f"ai:usd_micro:{day}", micro, ttl):
+        if micro and not c.add(f"ai:{pub}usd_micro:{day}", micro, ttl):
             try:
-                c.incr(f"ai:usd_micro:{day}", micro)
+                c.incr(f"ai:{pub}usd_micro:{day}", micro)
             except ValueError:
-                c.set(f"ai:usd_micro:{day}", micro, ttl)
+                c.set(f"ai:{pub}usd_micro:{day}", micro, ttl)
 
         from .models import AIUsage
         AIUsage.objects.create(

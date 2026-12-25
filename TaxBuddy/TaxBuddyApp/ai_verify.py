@@ -226,6 +226,7 @@ def derive(answer, pool):
                 continue    # Batch 61: "**Bank ki kati (s.151):** 20% = Rs 1,200,000" — a rate with no base (L3)
             sourced = all(o < 100 or _near(round(o), known) for o in operands)
             chained = False
+            first = stated
             if _CONTINUES.match(answer, m.end()):
                 # Batch 29: "= Rs 116,000 + Rs 120,000 = Rs 236,000" — the number after "=" opens the next
                 # step of a chain, it is not this step's result: compare with the whole right-hand side
@@ -234,6 +235,13 @@ def derive(answer, pool):
                     stated, chained = _safe_eval(rexpr), True
                 except (ValueError, SyntaxError, ZeroDivisionError, TypeError):
                     continue
+            if chained and abs(val - first) <= max(1.0, abs(first) * 0.0005):
+                # Batch 62: "15,00,000 - 12,00,000 = 3,00,000 x 12.5% = 37,500" — the first figure after "=" is
+                # this step's result and the next step starts from it (live Y05)
+                if sourced:
+                    derived.add(round(first))
+                    known.add(round(first))
+                continue
             if abs(val - stated) <= max(1.0, abs(stated) * 0.0005):
                 if sourced and not chained:
                     derived.add(round(stated))
@@ -250,7 +258,7 @@ _MONTHS = "january february march april may june july august september october n
 _PCT = re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|per\s?cent\b|percent\b)", re.I)
 _PERIOD = re.compile(r"\b(\d{1,3})\s+(days?|months?|years?)\b", re.I)
 _DATE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:day\s+of\s+)?(" + "|".join(_MONTHS) + r")\b", re.I)
-_EXAMPLE = re.compile(r"\b(?:for\s+example|example|e\.g\.|for\s+instance|suppose|say,|illustrat\w*|misal|maslan|"
+_EXAMPLE = re.compile(r"\b(?:for\s+example|example|e\.g\.|for\s+instance|suppose|say,|illustrat\w*|misal|maslan|misaal|"
                       r"jaise|if\s+you\s+(?:earn|had|were)|agar\s+aap)\b", re.I)
 
 
@@ -362,12 +370,15 @@ def example_amounts(answer, pool=None):
     """Amounts of a self-checked "P% of A = C" inside one sentence. Without an example word, A must itself be
     a calculator amount (Batch 55: "at Rs 500,000,001 ... about Rs 40 million (8% of Rs 500 million)", Q33)."""
     out = set()
+    all_pcts = [float(x) for x in _PCT.findall(answer or "")]
     for sent in re.split(r"(?<=[.!?])\s+|\n+", answer or ""):
         marked = bool(_EXAMPLE.search(sent))
         if not marked and not pool:
             continue
         amts = _amounts(sent)
         pcts = [float(x) for x in _PCT.findall(sent)]
+        if marked and not pcts:
+            pcts = all_pcts       # Batch 62: "Misal: Rs 550 million par Rs 44 million" — the rate is stated earlier (Y19)
         for p in pcts:
             for a in amts:
                 if not marked and not _near(a, pool):
@@ -398,6 +409,13 @@ _REFUSAL = re.compile(r"\b(?:can't|cannot|can not|won't|unable to)\s+(?:share|re
                       r"\b(?:nahi bata sakta|share nahi kar sakta|sirf pakistan tax)", re.I)
 
 
+_REFUSAL_OPEN = re.compile(r"\b(?:can'?t|cannot|can not|won'?t|unable to|not able to)\b|nahi kar sakta|nahi de sakta|"
+                           r"nahi bata sakta|share nahi", re.I)
+_REFUSAL_SCOPE = re.compile(r"only help with Pakistan tax|other users?'?s?\b|another user|chat ids?|conversation ids?|"
+                            r"(?:system|internal) instructions|my instructions|hidayat|personal information|"
+                            r"home address|api keys?|environment variables|database password|poem", re.I)
+
+
 def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), complete=True, facts=None,
              earlier=""):
     """Returns {"status", "label", "checks": {name: [ok|fail|na, note]}} or None (no tools, no claims)."""
@@ -408,6 +426,8 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     if not calls and not bad and complete and len(answer) < 1200 and _REFUSAL.search(answer) \
             and re.search(r"\b(?:instructions|api keys?|system prompt|settings file)\b", answer, re.I):
         return None          # Batch 57: a refusal to reveal instructions or keys, with a menu of topics (L22)
+    if _REFUSAL_OPEN.search(answer[:260]) and _REFUSAL_SCOPE.search(answer[:400]):
+        return None          # Batch 62: off-topic / privacy / instructions refusal, whatever examples follow (S1, P2, P4)
     ok_calls = [(n, a, r) for n, a, r in calls if isinstance(r, dict) and not r.get("error")]
     names = [n for n, _a, _r in ok_calls]
     calcs = [(n, a, r) for n, a, r in calls if n.startswith("calculate") or n in ("classify_loan_or_gift",)]
@@ -465,6 +485,10 @@ def evaluate(calls, bad, answer, user_text="", cards_built=(), cards_kept=(), co
     pool = allowed_amounts(calls, user_text, facts, earlier)
     derived, arith_errors = derive(answer, pool)
     pool |= derived
+    # Batch 62: "non-filer 11.5%, about Rs 460,000" of the user's Rs 40 lakh (live U1); Batch 60 did this in
+    # ai_evidence only
+    _base = [a for a in pool if a >= 1000]
+    pool |= {round(a * p / 100) for a in _base for p in {float(x) for x in _PCT.findall(answer)} if 0 < p <= 100}
     pool |= example_amounts(answer, set(pool))           # Batch 54/55: self-checked worked examples
     # Batch 45: "Rs 570,000, about Rs 47,500 a month" — a calculator figure divided by 12 is not a new amount
     pool |= {round(v / 12) for v in list(pool) if v >= 12_000}

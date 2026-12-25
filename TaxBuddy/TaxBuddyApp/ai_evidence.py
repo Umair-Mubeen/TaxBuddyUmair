@@ -491,10 +491,23 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
     sta_context = bool(re.search(r"sales\s*tax\s*act|\bSTA\b", answer or "", re.I)) or \
         any((s.book or "") == "sta" for s in primary)
 
+    st_rules_context = bool(re.search(r"sales\s*tax\s*rules|\bST\s*Rules|rules,?\s*2006|\bSTR-\d", answer or "", re.I)) \
+        and not re.search(r"income\s*tax\s*rules|\bIT\s*Rules|rules,?\s*2002", answer or "", re.I)
+
     ito_read = any((s.book or "ito") == "ito" and s.tool in ("get_law_section", "get_law_schedule", "get_definition")
                    for s in primary)
 
     def rebook(book, num, sub=None):
+        if book == "it_rules" and st_rules_context:
+            # Batch 62: "Rule 18(1) requires e-filing" in a Sales Tax Rules answer is ST Rule 18 (live T01 / T05)
+            try:
+                if section_exists("st_rules", num) and (section_exists("it_rules", num) is False or (
+                        sub and law_search.get_clause("st_rules", num, sub)
+                        and not law_search.get_clause("it_rules", num, sub))):
+                    return "st_rules"
+            except Exception:
+                pass
+            return book
         if book != "ito" or not sta_context:
             return book
         if section_exists("sta", num) and (not ito_read or (prim_for("sta", num) and not prim_for("ito", num))):
@@ -685,6 +698,10 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
         if (book, num) in seen:
             continue
         seen.add((book, num))
+        if section_exists(book, num) is False:
+            from . import cite_check as _cc
+            if _cc.denied(answer, num):
+                continue                    # Batch 62: the answer denies a provision the user invented (H8 / H9)
         c = _claim(claims, cid, f"{'Section' if book in ('ito', 'sta') else 'Rule'} {num} "
                                 f"({law_search.BOOKS.get(book, ('', '?'))[1]})", "section_reference",
                    atom=num, refs=[(book, num)], tax_year=tax_year_label)

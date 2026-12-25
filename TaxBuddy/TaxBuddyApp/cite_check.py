@@ -262,6 +262,21 @@ def checker_reads(answer, tracker, limit=CHECKER_LIMIT):
     return out
 
 
+# Batch 62: "I cannot find a section 236ZZ", "section 99A mojood nahi hai" — the answer denies a provision the
+# user invented; that is not a fabricated citation (live H8 / H9)
+_NOT_EXIST = re.compile(r"cannot find|can'?t find|could not find|couldn'?t find|does not exist|doesn'?t exist|"
+                        r"no such (?:section|rule|provision)|not exist|is no section|there is no|"
+                        r"mojood nahi|maujood nahi|nahi mil(?:a|ta)|exist nahi", re.I)
+
+
+def denied(answer, num):
+    """True when a sentence of the answer that names this number says the provision does not exist."""
+    for sent in re.split(r"(?<=[.!?])\s+|\n+", answer or ""):
+        if re.search(r"(?<![\w.])" + re.escape(num) + r"(?![\w])", sent) and _NOT_EXIST.search(sent):
+            return True
+    return False
+
+
 def _exists(book, num):
     try:
         return num in set(law_search.sections_in(book))
@@ -285,6 +300,8 @@ def check(answer, tracker):
             continue
         if law_search.omitted_note(book, num) and law_search.says_omitted(answer, num):
             continue                     # Batch 23a: correctly cited as omitted (e.g. "s.7E was omitted by FA2026")
+        if not _exists(book, num) and denied(answer, num):
+            continue                     # Batch 62: the answer says this provision does not exist
         seen.add((book, num))
         bad.append((book, num, _exists(book, num)))
     if not bad:

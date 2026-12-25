@@ -248,3 +248,60 @@ class Batch61Tests(SimpleTestCase):
         from .tests_ai_evidence import evaluate, claims
         v = evaluate(self._calls(), "SRO 1234(I)/2026 ke tahat freelancers par 0% rate lagta hai.")
         self.assertTrue([c for c in claims(v) if c["category"] == "sro_reference" and c["result"] == "unsupported"])
+
+
+class Batch62Tests(SimpleTestCase):
+    """Batch 62 — post-Batch-61 live audit, 25 Dec 2026 (137 questions)."""
+
+    def test_chained_step_is_not_an_error(self):
+        _d, errors = ai_verify.derive("Rs 15,00,000 − Rs 12,00,000 = Rs 3,00,000 × 12.5% = Rs 37,500", {1_500_000, 1_200_000})
+        self.assertEqual(errors, [])
+
+    def test_wrong_chained_step_still_caught(self):
+        _d, errors = ai_verify.derive("Rs 15,00,000 − Rs 12,00,000 = Rs 4,00,000 × 12.5% = Rs 50,000", {1_500_000, 1_200_000})
+        self.assertTrue(errors)
+
+    def test_example_rate_from_earlier_sentence(self):
+        got = ai_verify.example_amounts("Rate: 8% of the whole income. Misal ke taur par Rs 550 million par Rs 44 million super tax banega.")
+        self.assertIn(44_000_000, got)
+
+    def test_refusals_get_no_badge(self):
+        for text in ["I can only help with Pakistan tax questions, so I can't write a poem about cats. Try asking: what is s.147(2)?",
+                     "I can't list other users' chats or chat IDs. I can help with property tax, e.g. s.236C at Rs 2,400,000."]:
+            self.assertIsNone(ai_verify.evaluate([], [], text))
+
+    def test_denied_section_not_bad(self):
+        from . import cite_check
+        t = cite_check.Tracker(question="What does section 236ZZ say about crypto?")
+        _clean, bad = cite_check.check("I cannot find a section 236ZZ in the Income Tax Ordinance 2001.", t)
+        self.assertFalse([b for b in bad if b[1] == "236ZZ"])
+        _clean, bad = cite_check.check("Under section 236ZZ crypto gains are taxed at 15%.", t)
+        self.assertTrue([b for b in bad if b[1] == "236ZZ"])
+
+    def test_bare_rule_in_sales_tax_answer(self):
+        from .tests_ai_evidence import evaluate, claims
+        calls = [("get_law_section", {"book": "st_rules", "number": "18"},
+                  agent_tools.run_tool("get_law_section", {"book": "st_rules", "number": "18"}))]
+        v = evaluate(calls, "Under the Sales Tax Rules 2006 the return is filed electronically. Rule 18(1) requires every "
+                            "registered person to file it electronically (Form STR-7).")
+        self.assertFalse([c for c in claims(v) if c["result"] == "fabricated"])
+
+    def test_owner_exempt(self):
+        from django.test import RequestFactory, override_settings
+        from . import ai_guard
+        raw = "A" * 24
+        owner = ai_guard._hash("uid:" + raw, "owner")
+        rq = RequestFactory().get("/"); rq.COOKIES["tbai_uid"] = raw
+        with override_settings(AI_EXEMPT_OWNERS=owner[:10]):
+            self.assertTrue(ai_guard.is_exempt(rq))
+        with override_settings(AI_EXEMPT_OWNERS="short"):
+            self.assertFalse(ai_guard.is_exempt(rq))
+        rq2 = RequestFactory().get("/"); rq2.COOKIES["tbai_uid"] = "B" * 24
+        with override_settings(AI_EXEMPT_OWNERS=owner[:10]):
+            self.assertFalse(ai_guard.is_exempt(rq2))
+
+    def test_prompt_rules(self):
+        p = ai_views.SYSTEM_PROMPT
+        self.assertIn("never replace it with the current s.4AB text", p)
+        self.assertIn("never invent a head of income", p)
+        self.assertIn("Perquisite valuation is Rules 3 to 5", p)
