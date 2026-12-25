@@ -429,3 +429,20 @@ class Batch69Tests(TestCase):
         self.assertEqual((r.status_code, r["Location"]), (301, "/articles/section-115-persons-not-required-to-file-return/"))
         r = self.client.get("/calculators/")
         self.assertEqual((r.status_code, r["Location"]), (301, "/tax-calculators/"))
+
+
+class Batch70Tests(TestCase):
+    """Batch 70 — shorter titles and descriptions for high-impression, low-click pages (Search Console)."""
+    PAGES = ["/SalaryCalculator/", "/motor-vehicle-tax-calculator/", "/section-153-withholding-tax-calculator/", "/atl-check/"]
+
+    def test_title_and_description_lengths(self):
+        import re
+        for url in self.PAGES:
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            html = r.content.decode()
+            title = re.search(r"<title>(.*?)</title>", html, re.S).group(1).strip()
+            desc = re.search(r'<meta name="description" content="(.*?)">', html, re.S).group(1)
+            self.assertLessEqual(len(title), 60, (url, title))
+            self.assertLessEqual(len(desc), 155, (url, desc))
+            self.assertGreaterEqual(len(desc), 120, (url, desc))
