@@ -396,3 +396,16 @@ class Batch67Tests(TestCase):
     def test_cannot_confirm_regex(self):
         self.assertTrue(ai_verify._CANNOT_CONFIRM.search("I could not confirm from the law text the general due date"))
         self.assertTrue(ai_verify._TRACKER_CLAIM.search("STGO 01/2026 (30 March 2026)"))
+
+
+class Batch68Tests(SimpleTestCase):
+    """Batch 68 — "Tenth Schedule rule 10(ga)" was checked as Income Tax Rule 10 (live Q8, false ✕)."""
+
+    def test_schedule_rule_detected(self):
+        from . import ai_evidence
+        a = "The Tenth Schedule rule 1 doubling does not apply. Rule 10(ga) excludes tax deducted under s.231AB from that increase."
+        self.assertTrue(ai_evidence._schedule_rule(a, "10", "ga"))    # schedule named in the previous sentence
+        a2 = "Rule 10(ga) of the Tenth Schedule excludes tax deducted under s.231AB from that increase."
+        self.assertTrue(ai_evidence._schedule_rule(a2, "10", "ga"))
+        a3 = "Rule 5(1), Sales Tax Rules 2006, with the Sixth Schedule."
+        self.assertFalse(ai_evidence._schedule_rule(a3, "5", "1"))

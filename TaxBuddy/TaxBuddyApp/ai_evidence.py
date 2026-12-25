@@ -414,6 +414,21 @@ def _cites(text):
     return [(b, n) for b, n, _u, _l in cite_check.extract(text)]
 
 
+def _schedule_rule(answer, num, sub):
+    """True when "rule N(sub)" sits in a sentence that names a Schedule (Tenth Schedule rule 10(ga), Second
+    Schedule clause ...) and not the Income Tax / Sales Tax Rules."""
+    pat = re.compile(r"\b(?:rules?|r\.)\s*" + re.escape(num) + r"\s*\(" + re.escape(sub) + r"\)", re.I)
+    sents = re.split(r"(?<=[.!?])\s+|\n+", answer or "")
+    for i, sent in enumerate(sents):
+        if not pat.search(sent):
+            continue
+        near = (sents[i - 1] + " " if i else "") + sent          # "Tenth Schedule rule 1 ... Rule 10(ga) ..."
+        if re.search(r"\bSchedule\b", near) and not re.search(
+                r"income\s*tax\s*rules|sales\s*tax\s*rules|\b(?:IT|ST)\s*Rules|rules,?\s*(?:2002|2006)", near, re.I):
+            return True
+    return False
+
+
 def _subrefs(text):
     """[(book, section, first sub-unit)] for 's.153(1)(b)', 'section 37(1A)', 'Rule 81B(6)'."""
     from . import cite_check
@@ -759,6 +774,8 @@ def build(calls, bad, answer, user_text="", facts=None, earlier="", settled_text
         if key in seen:
             continue
         seen.add(key)
+        if book in ("it_rules", "st_rules") and _schedule_rule(answer, num, sub):
+            continue                     # Batch 68: "Tenth Schedule rule 10(ga)" is not Income Tax Rule 10 (live Q8)
         if section_exists(book, num) is False:
             continue                                   # already reported as a fabricated section
         c = _claim(claims, cid, f"{'s.' if book in ('ito', 'sta') else 'r.'}{num}({sub})", "subsection_reference",
